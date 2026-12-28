@@ -94,6 +94,7 @@ import {
 } from "./Movements";
 import { standingLocally } from "./Offices"; // SOCIETY (r11)
 import { campaignBoost, seekCourt, writeToCrown } from "./Politics";
+import { notePrayer, PRAYER, prayerEase } from "./Prayer"; // PEOPLE (r27)
 import { readPapers } from "./Press"; // POWER (r12)
 import {
   buyHouse,
@@ -271,7 +272,7 @@ export const ACTS: ActDef[] = [
     key: "pray",
     places: ["church", "village"],
     label: "Pray",
-    text: "An hour with God (or the spirits). Calms the mind; teaches faith.",
+    text: "An hour with God (or the spirits). Calms the mind, the month's first prayers most (a few points a month in all; a little more for the zealous and the deeply faithful); teaches faith.", // PEOPLE (r27)
     cooldown: 7,
     skill: "faith",
     child: true,
@@ -869,6 +870,13 @@ export function actLabel(s: GameState, life: Life, def: ActDef): string {
   // LIFE (r21): the priest, the minister, the dominie: by your church.
   if (def.key === "study")
     return `Study with the ${clergyWord(meOf(s, life)?.religion)}: letters, learning, faith`;
+  // PEOPLE (r27): what the next prayer would ease, this month.
+  if (def.key === "pray") {
+    const p = prayerEase(s, life);
+    return p.ease > 0
+      ? `Pray: eases ${p.ease} stress`
+      : "Pray: no more ease this month";
+  }
   if (def.key === "house") {
     const v = houseCheck(s, life);
     return v.next
@@ -1161,8 +1169,18 @@ export function doAct(
       return null;
     }
     case "pray": {
-      addStress(g, life, hasTrait(me, "zealous") ? -12 : -7);
-      gainXp(g, life, "faith", 7);
+      // PEOPLE (r27): a month's prayers ease a few points between them, the
+      // first most (Prayer.ts); every one still teaches faith.
+      const p = prayerEase(s, life);
+      notePrayer(s, life, p.ease);
+      addStress(g, life, -p.ease);
+      gainXp(g, life, "faith", PRAYER.xp);
+      if (p.ease === 0)
+        journal(
+          g,
+          life,
+          `You pray, and rise no lighter: this month's prayers have given what ease they can (${p.cap} at most a month). It comes again with the new month.`,
+        );
       if (g.rng.chance(0.03)) {
         addRenown(g, life, 1);
         journal(

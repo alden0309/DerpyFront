@@ -182,6 +182,19 @@ export interface Scheme {
   exposed: boolean;
 }
 
+/** PEOPLE (r27): a month's prayers so far (Prayer.ts): which month, and the stress they've eased. */
+export interface PrayerMonth {
+  /** The month: year × 12 + month. */
+  m: number;
+  eased: number;
+  n: number;
+}
+
+export interface Life {
+  /** PEOPLE (r27): this month's prayers (absent in older saves: none yet). */
+  prayed?: PrayerMonth;
+}
+
 /** Something a character remembers about another, for or against. */
 export interface Memory {
   /** Who it's about (character id), or -1 for the governor's office. */

@@ -122,7 +122,7 @@ Whatever takes health (a wound, a fever, a brawl, a month's wear) takes more of 
 ${stressTable()}
 
 - **Raises it**: hard work and overtime, debt, grief, scandal, threats, living beneath your station.
-- **Eases it**: rest at home, a room at the tavern (1 coin), prayer, drink and listen, an evening with your family, shirking at work, a gift to the town, living comfortably, a house of your own, reaching an ambition, a chaplain, an evening at the bawdy house.
+- **Eases it**: rest at home, a room at the tavern (1 coin), prayer (a few points a month between all your prayers, the first most: 4, or 5 for the zealous, and 1 more with Faith 12), drink and listen, an evening with your family, shirking at work, a gift to the town, living comfortably, a house of your own, reaching an ambition, a chaplain, an evening at the bawdy house.
 
 > Tip: When stress passes 40, every wound costs nearly a third more: ease to steady work and spend a week at home before you fight anyone.`;
 
