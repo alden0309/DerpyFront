@@ -307,6 +307,16 @@ and Incheon (landing on it if lost), China's three after the mark; Thirteen
 Colonies 1776: Britain's army at New York, Boston and Charleston, and France
 at Yorktown or Newport with a fleet.
 
+**Loyalist colonies** (Thirteen Colonies 1776's rule, editions 5 and 6):
+a computer-run New York, New Jersey, North or South Carolina or Georgia
+whose capital falls to Britain's side declares for the King and joins
+Britain's side for good (`events_display.scenario_loyalists`). From minute
+10 of the game's clock (5 on a Compact map) each one that has turned gets a
+British garrison, once: 0.6M troops (half on a Compact map) with its troop
+cap raised by as much, like a wave (`COLONIES_1776_LOYALIST_GARRISON`; the
+mark `garrison:<key>`; `events_display.scenario_loyalist_garrison`). One
+that turns later gets it as it turns.
+
 Add a hook there if a scenario needs another; it runs on every client, so
 keep it deterministic (the game's ticks and state, integer or plain
 arithmetic, DetMath for anything else; no clocks, no Math.random).

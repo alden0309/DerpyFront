@@ -356,7 +356,7 @@ export const COLONIES_1776_WAVES: ScenarioWave[] = [
  * colony among these whose capital falls to Britain's side (its capital
  * gone, and the spot it started on held by Britain's side) joins Britain's
  * side for good, and everyone hears ("New York declares for the King"),
- * and (edition 6) a British garrison lands there
+ * and (edition 6) a British garrison lands there from minute 10
  * (COLONIES_1776_LOYALIST_GARRISON). A player's colony never changes
  * sides. New York and the south, where the Loyalists were strongest.
  */
@@ -379,13 +379,34 @@ export const COLONIES_1776_LOYALISTS_FROM = { minute: 0 };
  * the King gets a garrison of British troops, once: `troops` as the data
  * counts them (a tenth of the engine's, like a wave's; half on a Compact
  * map), and its troop cap raised by as much for good, as a British wave
- * raises Britain's. The mark `garrison:<key>` (garrisonMark) holds the tick
- * it landed: a restored game lands it only once and keeps the cap raise.
+ * raises Britain's. It lands from `minute` of the game's clock (from the end
+ * of the spawn phase, like the goals'; half, rounded up, on a Compact map),
+ * not at the moment the colony turns; a colony that turns later gets it at
+ * once. The mark `garrison:<key>` (garrisonMark) holds the tick it landed:
+ * it lands only once, a restored game too, and the cap raise comes with it.
  */
-export const COLONIES_1776_LOYALIST_GARRISON = { troops: 600_000 };
+export const COLONIES_1776_LOYALIST_GARRISON = { troops: 600_000, minute: 10 };
 
 export function garrisonMark(key: string): string {
   return `garrison:${key}`;
+}
+
+/** The minute the garrisons land from on this game's map (5 on Compact). */
+export function loyalistGarrisonMinute(game: Game): number {
+  const minute = COLONIES_1776_LOYALIST_GARRISON.minute;
+  const scenario = game.scenario();
+  return scenario !== null && scenario.scale > 1
+    ? Math.ceil(minute / 2)
+    : minute;
+}
+
+/**
+ * Each second: Loyalist colonies whose capital has fallen join Britain, and
+ * those that have joined get their garrison once it is due.
+ */
+function colonies1776Loyalists(game: Game): void {
+  turnColonies1776Loyalists(game);
+  landColonies1776Garrisons(game);
 }
 
 /** Loyalist colonies whose capital has fallen this second join Britain. */
@@ -406,13 +427,12 @@ function turnColonies1776Loyalists(game: Game): void {
     const holder = game.owner(spawn);
     if (!holder.isPlayer() || holder.team() !== side) continue;
     p.setTeam(side);
-    const troops = landLoyalistGarrison(game, p, key);
     game.displayMessage(
       "events_display.scenario_loyalists",
       MessageType.ALLIANCE_ACCEPTED,
       null,
       undefined,
-      { name: p.displayName(), side, troops: renderTroops(troops) },
+      { name: p.displayName(), side, minute: loyalistGarrisonMinute(game) },
       undefined,
       p.id(),
     );
@@ -420,22 +440,41 @@ function turnColonies1776Loyalists(game: Game): void {
 }
 
 /**
- * Loyalist colony `p` (nation `key`) gets its British garrison, unless it
- * has had it: the troops it got, in the engine's count (0 if none).
+ * From the garrisons' minute, each Loyalist colony that has joined Britain
+ * (and is still in the war) gets its British garrison, once.
  */
-function landLoyalistGarrison(game: Game, p: Player, key: string): number {
+function landColonies1776Garrisons(game: Game): void {
   const scenario = game.scenario();
-  if (scenario === null) return 0;
-  const mark = garrisonMark(key);
-  if (game.scenarioMark(mark) !== undefined) return 0;
-  // The mark first: it raises the cap (loyalistGarrisonCap), so the troops
-  // don't fall back to the old one.
-  game.setScenarioMark(mark, game.ticks());
-  const troops =
-    (COLONIES_1776_LOYALIST_GARRISON.troops * 10) /
-    (scenario.scale > 1 ? 2 : 1);
-  p.addTroops(troops);
-  return troops;
+  if (scenario === null) return;
+  // The game's clock, like the goals' and the armistice's.
+  const clock = Math.round(game.elapsedGameSeconds() * 10);
+  if (clock < loyalistGarrisonMinute(game) * 600) return;
+  const side = scenarioPlayer(game, "great_britain")?.team() ?? null;
+  if (side === null) return;
+  for (const p of game.players()) {
+    const key = scenario.nationOf(p)?.key;
+    if (key === undefined || !COLONIES_1776_LOYALISTS.includes(key)) continue;
+    if (p.type() !== PlayerType.Nation || !p.isAlive()) continue;
+    if (p.team() !== side) continue;
+    const mark = garrisonMark(key);
+    if (game.scenarioMark(mark) !== undefined) continue;
+    // The mark first: it raises the cap (loyalistGarrisonCap), so the troops
+    // don't fall back to the old one.
+    game.setScenarioMark(mark, game.ticks());
+    const troops =
+      (COLONIES_1776_LOYALIST_GARRISON.troops * 10) /
+      (scenario.scale > 1 ? 2 : 1);
+    p.addTroops(troops);
+    game.displayMessage(
+      "events_display.scenario_loyalist_garrison",
+      MessageType.NAVAL_INVASION_INBOUND,
+      null,
+      undefined,
+      { name: p.displayName(), troops: renderTroops(troops) },
+      undefined,
+      p.id(),
+    );
+  }
 }
 
 /**
@@ -458,7 +497,7 @@ export const SCENARIO_RULES: Record<string, ScenarioRule> = {
   colonies1776: {
     tick: (game) => {
       landWaves(game, COLONIES_1776_WAVES, COLONIES_1776_PLACES);
-      turnColonies1776Loyalists(game);
+      colonies1776Loyalists(game);
     },
     troopCapBonus: (game, player) =>
       waveCap(game, COLONIES_1776_WAVES, player) +
@@ -468,7 +507,7 @@ export const SCENARIO_RULES: Record<string, ScenarioRule> = {
   // too since SCEN3 r27), with their garrisons (edition 6).
   colonies1776_loyalists: {
     tick: (game) => {
-      turnColonies1776Loyalists(game);
+      colonies1776Loyalists(game);
     },
     troopCapBonus: (game, player) => loyalistGarrisonCap(game, player),
   },
