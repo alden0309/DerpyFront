@@ -6,7 +6,7 @@
 // turns. A pious nature and deep faith raise the month's most a little. The
 // prayers still teach faith, every one of them.
 
-import { dateOf } from "./Calendar";
+import { monthKey } from "./Calendar";
 import { meOf, skillLevel } from "./LifeQueries";
 import { hasTrait } from "./Queries";
 import type { GameState, Life, Part } from "./Types";
@@ -22,12 +22,6 @@ export const PRAYER = {
   /** Faith each prayer teaches (unchanged). */
   xp: 7,
 };
-
-/** The month a day falls in, as one number. */
-export function monthKey(day: number): number {
-  const d = dateOf(day);
-  return d.year * 12 + d.month;
-}
 
 /** The most a month's prayers can ease for this character, and why. */
 export function prayerCap(

@@ -62,7 +62,12 @@ import {
 } from "../../src/conquest/engine/LifeRules";
 import { ordinal, ordinalWord } from "../../src/conquest/engine/Ordinal";
 import { ageOf, settlers } from "../../src/conquest/engine/Queries";
-import { isKindness, REGARD } from "../../src/conquest/engine/Regard";
+import {
+  HISTORY,
+  historyOf,
+  isFavour,
+  REGARD,
+} from "../../src/conquest/engine/Regard";
 import {
   bodyguardPlot,
   physicianDeath,
@@ -220,25 +225,28 @@ describe("opinion has to be earned", () => {
       expect(adds[i]).toBeLessThan(adds[i - 1] + 0.001);
     expect(gift()!.n).toBe(5);
     expect(gives[4]).toBeLessThanOrEqual(12);
-    // The kindnesses together: in full to 25, half beyond.
+    // PEOPLE (r27): the favours together count in full only as far as your
+    // history with them lets (it was 25, and half beyond), 1 in 5 past it.
     c.memories.push(
-      { of: life.c, why: "Courted me", value: 20, until: 0 },
+      { of: life.c, why: "Flattered me", value: 8, until: 0 },
       { of: life.c, why: "Generous to the poor", value: 10, until: 0 },
     );
+    const capLine = (b: { parts: { label: string; value: number }[] }) =>
+      b.parts.find((p) => p.label.startsWith("Favours only go so far"));
     const op = opinionOf(g.s, c, life);
-    const soft = op.parts.find((p) => p.label === "Kindnesses only go so far");
+    const soft = capLine(op);
     expect(soft).toBeDefined();
-    const kind = c.memories
-      .filter((m) => m.of === life.c && m.value > 0 && isKindness(m.why))
+    const fav = c.memories
+      .filter((m) => m.of === life.c && m.value > 0 && isFavour(m.why))
       .reduce((a, m) => a + m.value, 0);
-    expect(soft!.value).toBeCloseTo(-(kind - REGARD.soft) * REGARD.softRate, 0);
-    // Anything else they remember counts in full (a life saved isn't a kindness worn thin).
+    const cap = historyOf(g.s, c, life).cap;
+    expect(soft!.value).toBeCloseTo(-(fav - cap) * (1 - HISTORY.over), 0);
+    // Anything else they remember counts in full (a life saved isn't a
+    // kindness worn thin), and it's history: the favours count further.
     c.memories.push({ of: life.c, why: "Saved my life", value: 40, until: 0 });
-    expect(
-      opinionOf(g.s, c, life).parts.find(
-        (p) => p.label === "Kindnesses only go so far",
-      )!.value,
-    ).toBe(soft!.value);
+    const op2 = opinionOf(g.s, c, life);
+    expect(op2.total - op.total).toBeGreaterThanOrEqual(40);
+    expect(capLine(op2)!.value).toBeGreaterThan(soft!.value);
   });
 
   test("friendship needs a few conversations first", () => {

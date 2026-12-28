@@ -165,6 +165,9 @@ export class ConquestGame {
     mendOldCampaign(this);
     // LIFE (r21): an old save's skill progress carried onto the longer road.
     carryAllSkills(state);
+    // PEOPLE (r27): a save from before acquaintances were kept: whoever
+    // remembers a player's character now counts as long known (Regard.ts).
+    if (state.acqFrom === undefined) state.acqFrom = Math.max(1, state.day);
     this.seenId = state.nextId;
     // Players start from the whole state as it is now: later changes to
     // anything in it go out as just the fields that changed.

@@ -195,6 +195,38 @@ export interface Life {
   prayed?: PrayerMonth;
 }
 
+/**
+ * PEOPLE (r27): how long and how often someone has met a played character in
+ * person (Regard.ts): the history that lets favours count for more.
+ */
+export interface Acquaintance {
+  /** The played character met. */
+  of: number;
+  /** The day you first met in person. */
+  since: number;
+  /** Days you've met in person. */
+  n: number;
+  /** Months in which you've met (a sustained acquaintance, not one meeting long ago). */
+  months: number;
+  /** The last month you met (year × 12 + month), and the last day. */
+  lastM: number;
+  last: number;
+}
+
+export interface Character {
+  /** PEOPLE (r27): the played characters they've met in person, and how often. */
+  acq?: Acquaintance[];
+}
+
+export interface GameState {
+  /**
+   * PEOPLE (r27): the day acquaintances began to be kept: 0 in a game begun
+   * with them; in an older save, the day it was loaded (whoever remembered
+   * you then counts as long known).
+   */
+  acqFrom?: number;
+}
+
 /** Something a character remembers about another, for or against. */
 export interface Memory {
   /** Who it's about (character id), or -1 for the governor's office. */

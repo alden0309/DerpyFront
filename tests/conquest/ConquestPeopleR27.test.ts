@@ -5,20 +5,43 @@
 import { describe, expect, test } from "vitest";
 import { dayOf } from "../../src/conquest/engine/Calendar";
 import { ConquestGame } from "../../src/conquest/engine/Game";
+import { interactionView } from "../../src/conquest/engine/Interactions";
 import {
   ACT_BY_KEY,
   actCheck,
   actLabel,
   doAct,
 } from "../../src/conquest/engine/LifeActs";
-import { meOf } from "../../src/conquest/engine/LifeQueries";
+import {
+  meOf,
+  opinionOf,
+  peopleHere,
+} from "../../src/conquest/engine/LifeQueries";
+import { LOAN_THANKS } from "../../src/conquest/engine/LoanCore";
+import {
+  forgivenWorth,
+  lendTo,
+  meansFor,
+} from "../../src/conquest/engine/Loans";
 import {
   easedThisMonth,
   PRAYER,
   prayerCap,
 } from "../../src/conquest/engine/Prayer";
-import type { Life } from "../../src/conquest/engine/Types";
-import { lifeOf, map, world } from "./LifeUtil";
+import { ageOf, hasTrait } from "../../src/conquest/engine/Queries";
+import {
+  HISTORY,
+  historyOf,
+  isFavour,
+  metInPerson,
+} from "../../src/conquest/engine/Regard";
+import type {
+  Character,
+  Life,
+  PersonAct,
+  TraitId,
+} from "../../src/conquest/engine/Types";
+import { lifeOf, map, plan, world } from "./LifeUtil";
 
 /** Pray whenever you can for `days` days (stress held high so nothing floors it). */
 function prayFor(
@@ -110,5 +133,259 @@ describe("prayer eases a few points a month", () => {
     doAct(g2, l2, "church", "pray");
     expect(l2.stress).toBe(48);
     expect(l2.prayed?.n).toBe(1);
+  });
+});
+
+// ---------------------------------------------------------------- opinion
+
+/** A grown townsman here, a stranger: your faith and people, of no great means, nobody's sour or soft touch, not played. */
+function stranger(g: ConquestGame, life: Life, skip: number[] = []): Character {
+  const me = meOf(g.s, life)!;
+  const c = peopleHere(g.s, life.prov, life).find(
+    (c) =>
+      !skip.includes(c.id) &&
+      ageOf(g.s, c) >= 20 &&
+      ageOf(g.s, c) <= 40 &&
+      !g.s.lives.some((l) => l.c === c.id) &&
+      c.religion === me.religion &&
+      c.culture === me.culture &&
+      !hasTrait(c, "generous") &&
+      !hasTrait(c, "cruel") &&
+      meansFor(g.s, c) <= 20,
+  );
+  if (!c) throw new Error("no stranger here");
+  return c;
+}
+
+/** Everything you can do to win someone over, every day you can, for `days` days. */
+function push(
+  g: ConquestGame,
+  life: Life,
+  c: Character,
+  days: number,
+): { friends: number } {
+  let friends = -1;
+  let lent = false;
+  const p = (act: PersonAct, arg?: number): boolean => {
+    const v = interactionView(g.s, g.w, life, c.id, act, arg);
+    if (!v.check.ok || v.will === false) return false;
+    g.lifeCommand("s1", { k: "person", c: c.id, act, arg });
+    return true;
+  };
+  for (let d = 0; d <= days; d++) {
+    p("talk");
+    p("flatter");
+    p("gift", 20);
+    if (!lent)
+      lent =
+        g.lifeCommand("s1", {
+          k: "econ",
+          act: "lend",
+          c: c.id,
+          sum: 20,
+          months: 12,
+          free: true,
+        }) === null;
+    if (p("befriend") && friends < 0) friends = d;
+    g.s.day++;
+  }
+  return { friends };
+}
+
+function persuader(trait?: TraitId): { g: ConquestGame; life: Life } {
+  const g = world({
+    start: 1700,
+    plans: [
+      { seat: "s1", name: "A", plan: plan({ traits: trait ? [trait] : [] }) },
+    ],
+  });
+  g.aiEnabled = false;
+  const life = lifeOf(g);
+  life.skills.persuasion = 20;
+  life.purse = 2000;
+  return { g, life };
+}
+
+describe("opinion has to be built with real history", () => {
+  // Measured before the change, the same push: 85 within the month (91 for
+  // the charming), friends inside three weeks.
+  test("the best month's push on a stranger comes to the thirties or forties, and no friendship", () => {
+    for (const trait of [undefined, "charming" as TraitId]) {
+      const { g, life } = persuader(trait);
+      const c = stranger(g, life);
+      const start = opinionOf(g.s, c, life).total;
+      const r = push(g, life, c, 30);
+      const op = opinionOf(g.s, c, life);
+      expect(r.friends).toBe(-1);
+      expect(op.total).toBeLessThanOrEqual(50);
+      expect(op.total).toBeGreaterThanOrEqual(trait ? 35 : 25);
+      // Honest effort still shows: well up on where it began.
+      expect(op.total - start).toBeGreaterThanOrEqual(15);
+      expect(
+        op.parts.some((p) => p.label.startsWith("Favours only go so far")),
+      ).toBe(true);
+      // A loan without interest is a modest favour.
+      expect(
+        c.memories.find(
+          (m) =>
+            m.of === life.c && m.why === "Lent me money, and asked no interest",
+        )?.value,
+      ).toBe(LOAN_THANKS.near[1]);
+    }
+  });
+
+  test("80 and more takes a year and more of real acquaintance", () => {
+    const { g, life } = persuader();
+    const c = stranger(g, life);
+    push(g, life, c, 180);
+    const half = opinionOf(g.s, c, life).total;
+    expect(half).toBeLessThan(80);
+    push(g, life, c, 220);
+    const year = opinionOf(g.s, c, life);
+    expect(life.ties[c.id]).toBe("friend");
+    expect(year.total).toBeGreaterThanOrEqual(75);
+    expect(year.parts.find((p) => p.label === "Friends")?.value).toBe(
+      HISTORY.friendYear,
+    );
+  });
+
+  test("what favours count to grows with the months and days you meet; deeds count in full", () => {
+    const { g, life } = persuader();
+    const c = stranger(g, life);
+    expect(historyOf(g.s, c, life).cap).toBe(HISTORY.never);
+    metInPerson(g, life, c.id);
+    metInPerson(g, life, c.id); // the same day counts once
+    let h = historyOf(g.s, c, life);
+    expect(h.n).toBe(1);
+    expect(h.months).toBe(1);
+    expect(h.cap).toBeCloseTo(
+      HISTORY.base + HISTORY.perMonth + HISTORY.perMeeting,
+      0,
+    );
+    for (let m = 0; m < 14; m++) {
+      g.s.day += 31;
+      metInPerson(g, life, c.id);
+    }
+    h = historyOf(g.s, c, life);
+    expect(h.months).toBe(15);
+    expect(h.cap).toBeCloseTo(
+      HISTORY.base +
+        HISTORY.months * HISTORY.perMonth +
+        HISTORY.meetings * HISTORY.perMeeting,
+      0,
+    );
+    // A deed isn't a favour: it counts in full, and it's history together.
+    c.memories.push({ of: life.c, why: "Saved my life", value: 40, until: 0 });
+    expect(isFavour("Saved my life")).toBe(false);
+    expect(historyOf(g.s, c, life).shared).toBe(1);
+    expect(
+      opinionOf(g.s, c, life).parts.find((p) => p.label === "Saved my life")
+        ?.value,
+    ).toBe(40);
+  });
+
+  test("by post it counts for less: a loan by post, and the lower most of never having met", () => {
+    const { g, life } = persuader();
+    // Someone grown in another town, never met.
+    const far = Object.values(g.s.chars).find(
+      (c) =>
+        c.alive &&
+        !c.abroad &&
+        ageOf(g.s, c) >= 25 &&
+        c.home !== undefined &&
+        c.home !== life.prov &&
+        !g.s.lives.some((l) => l.c === c.id) &&
+        !peopleHere(g.s, life.prov, life).some((x) => x.id === c.id),
+    )!;
+    expect(far).toBeDefined();
+    const r = lendTo(g, life, far.id, 10, 12, true);
+    if (r === null) {
+      const m = far.memories.find((x) => x.of === life.c);
+      if (m) {
+        expect(m.why).toBe("Lent me money by post, and asked no interest");
+        expect(m.value).toBe(LOAN_THANKS.far[1]);
+      }
+    }
+    far.memories.push(
+      { of: life.c, why: "A kind letter", value: 4, until: 0 },
+      { of: life.c, why: "Introduced by letter", value: 5, until: 0 },
+    );
+    const op = opinionOf(g.s, far, life);
+    const line = op.parts.find((p) =>
+      p.label.startsWith("Favours only go so far"),
+    );
+    expect(line?.label).toMatch(/never met in person/);
+    expect(historyOf(g.s, far, life).cap).toBe(HISTORY.never);
+  });
+
+  test("a small debt forgiven is a favour; a big one, for them, is a deed", () => {
+    expect(forgivenWorth(5, 40)).toEqual({
+      why: "Forgave me a small debt",
+      value: 5,
+      years: 3,
+    });
+    expect(isFavour("Forgave me a small debt")).toBe(true);
+    const big = forgivenWorth(40, 40);
+    expect(big.why).toBe("Forgave my debt");
+    expect(big.value).toBe(30);
+    expect(isFavour(big.why)).toBe(false);
+  });
+
+  test("friendship and sweethearts wait on weeks of acquaintance", () => {
+    const { g, life } = persuader("charming");
+    const c = stranger(g, life);
+    metInPerson(g, life, c.id);
+    c.memories.push({ of: life.c, why: "Saved my life", value: 60, until: 0 });
+    const v = interactionView(g.s, g.w, life, c.id, "befriend");
+    expect(
+      v.accept?.parts.find((p) => /known each other/.test(p.label))?.value,
+    ).toBe(HISTORY.friendWeeks[0][1]);
+    g.s.day += 7 * 40;
+    metInPerson(g, life, c.id);
+    expect(
+      interactionView(g.s, g.w, life, c.id, "befriend").accept?.parts.some(
+        (p) => /known each other/.test(p.label),
+      ),
+    ).toBe(false);
+    expect(HISTORY.sweetWeeks).toBeGreaterThan(4);
+  });
+
+  test("an old save: whoever remembered you counts as long known, and talking keeps it so", () => {
+    const { g, life } = persuader();
+    const c = stranger(g, life);
+    const d = stranger(g, life, [c.id]);
+    c.memories.push(
+      { of: life.c, why: "A generous gift", value: 12, until: 0 },
+      { of: life.c, why: "Flattered me", value: 8, until: 0 },
+      { of: life.c, why: "A true friend", value: 10, until: 0 },
+    );
+    life.ties[c.id] = "friend";
+    const saved = JSON.parse(JSON.stringify(g.s));
+    delete saved.acqFrom;
+    for (const ch of Object.values(saved.chars) as Character[]) delete ch.acq;
+    const g2 = new ConquestGame(map, saved);
+    g2.aiEnabled = false;
+    const l2 = lifeOf(g2);
+    expect(g2.s.acqFrom).toBe(g2.s.day);
+    const c2 = g2.s.chars[c.id];
+    const h = historyOf(g2.s, c2, l2);
+    expect(h.months).toBe(HISTORY.months);
+    expect(
+      opinionOf(g2.s, c2, l2).parts.find((p) => p.label === "Friends")?.value,
+    ).toBe(HISTORY.friendYear);
+    expect(
+      opinionOf(g2.s, c2, l2).parts.some((p) =>
+        p.label.startsWith("Favours only go so far"),
+      ),
+    ).toBe(false);
+    // Talking to them now keeps the long acquaintance (not a fresh one).
+    g2.lifeCommand("s1", { k: "person", c: c.id, act: "talk" });
+    expect(c2.acq?.find((a) => a.of === l2.c)?.months).toBeGreaterThanOrEqual(
+      HISTORY.months,
+    );
+    // Someone who'd never heard of you is a stranger still.
+    expect(historyOf(g2.s, g2.s.chars[d.id], l2).months).toBe(0);
+    // A new game keeps them from the start.
+    expect(world().s.acqFrom).toBe(0);
   });
 });

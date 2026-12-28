@@ -41,6 +41,7 @@ import { owing } from "../../engine/LoanCore"; // ECON (r17)
 import { movementOf } from "../../engine/Movements";
 import { houseDefs, propertyOf } from "../../engine/Property";
 import { ageOf, charName, statOf } from "../../engine/Queries";
+import { historyOf, historyWords } from "../../engine/Regard"; // PEOPLE (r27)
 import { RELIGION_NAMES, TRAITS } from "../../engine/Rules";
 import type { Character, Good, WareId } from "../../engine/Types";
 import { STATS } from "../../engine/Types";
@@ -540,6 +541,17 @@ function where(ui: GameUi, c: Character): TemplateResult {
   </p>`;
 }
 
+/** PEOPLE (r27): how long you've known them, and how often you've met: what lets favours count. */
+function knownLine(ui: GameUi, c: Character): TemplateResult {
+  const h = historyOf(ui.s, c, ui.life!);
+  const words = historyWords(h);
+  return html`<span
+    class="cq-known"
+    title=${`${words[0].toUpperCase()}${words.slice(1)}. Favours (talk, flattery, gifts, loans, letters, dinners) count in full with ${c.first} up to ${Math.round(h.cap)}, and 1 in 5 past it: more for each month you meet in person, each day you meet, and what you go through together.`}
+    >${words[0].toUpperCase()}${words.slice(1)}</span
+  >`;
+}
+
 /** Anyone's page: who they are, what they think of you, and what you could do. */
 export function personPage(ui: GameUi, cId: number): TemplateResult {
   const s = ui.s;
@@ -594,6 +606,10 @@ export function personPage(ui: GameUi, cId: number): TemplateResult {
                 >${mine.ties[c.id]}</span
               >`
             : nothing}
+          ${
+            /* PEOPLE (r27): how well you know each other, which sets what favours can come to. */
+            mine && !played ? knownLine(ui, c) : nothing
+          }
         </div>`
       : nothing}
     ${

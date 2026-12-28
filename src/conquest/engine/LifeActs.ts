@@ -107,7 +107,7 @@ import {
   openBusiness,
 } from "./Property";
 import { ageOf, charName, hasTrait, stat } from "./Queries"; // LIFE (r21): stat
-import { warm } from "./Regard"; // LIFE (r21)
+import { metInPerson, warm } from "./Regard"; // LIFE (r21), PEOPLE (r27)
 import { DAYS_PER_YEAR } from "./Rules";
 import { heardHere } from "./Rumours";
 import { harvestStint } from "./SeasonLife"; // MAP (r12)
@@ -1090,6 +1090,7 @@ export function doAct(
       const who = g.rng.pick(folk);
       if (who) {
         meet(g, life, who.id);
+        metInPerson(g, life, who.id); // PEOPLE (r27)
         outcomeMeta(g, life, { c: who.id });
         journal(g, life, `You fall to talking with ${charName(who)}.`);
       }
@@ -1220,7 +1221,10 @@ export function doAct(
         return null;
       }
       const picks = singles.slice(0, 3);
-      for (const c of picks) meet(g, life, c.id);
+      for (const c of picks) {
+        meet(g, life, c.id);
+        metInPerson(g, life, c.id); // PEOPLE (r27)
+      }
       outcomeMeta(g, life, { c: picks[0].id });
       journal(
         g,
