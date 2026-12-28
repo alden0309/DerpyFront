@@ -2332,6 +2332,12 @@ export interface FollowerTask {
   boat?: number;
   /** Go again when they're back. */
   repeat?: boolean;
+  /**
+   * COFFERS (cq-trade): trading again, the stake you set: each time they set
+   * out it's topped back up to this from your purse, and what comes back over
+   * it stays yours. (Older saves have none: the stake they carry stands in.)
+   */
+  target?: number;
 }
 
 /** Someone in your service: a real character, with wages, loyalty and work of their own. */

@@ -60,6 +60,7 @@ import {
   recruitCheck,
   SIGNING, // LEDGER (r15)
   strengthOf,
+  tradeTarget, // COFFERS (cq-trade)
 } from "../../engine/Followers";
 import { JOB_GROUPS, type JobGroup } from "../../engine/JobsData";
 import { isChildLife, lifeOfChar } from "../../engine/LifeQueries";
@@ -82,6 +83,7 @@ import type {
   BoatKind, // LEDGER (r15)
   BoatUse,
   Character,
+  FollowerTask, // COFFERS (cq-trade)
   JobKind,
   Life,
   PlaceKind,
@@ -1147,8 +1149,9 @@ export function peopleSection(ui: GameUi): TemplateResult {
                   })}`
                 : f.kind === "clerk" && f.task?.kind === "trade"
                   ? html`<p class="small cq-boat-worth">
-                      ${oddsLine(clerkOdds(s, f, f.task.stake ?? 0))}
-                    </p>`
+                        ${oddsLine(clerkOdds(s, f, f.task.stake ?? 0))}
+                      </p>
+                      ${f.task.repeat ? againStake(ui, f, f.task) : nothing}`
                   : nothing}
               ${postRow(ui, f) /* LIFE (r21): a post in your household */}
               <div class="cq-btnrow">
@@ -1271,9 +1274,45 @@ function stakePicker(ui: GameUi, f: { id: number }): TemplateResult {
           arg: pick,
         }),
       "small primary",
-      "They trade with your stake, and go again when they're back (with what came back, up to the stake)",
+      "They trade with your stake, and go again when they're back: topped up to the stake from your purse each time, and anything over it is yours",
       false,
     )}`;
+}
+
+/**
+ * COFFERS (cq-trade): the stake a clerk trading again goes out with each
+ * time, topped up from your purse; change it while they're away.
+ */
+function againStake(
+  ui: GameUi,
+  f: { id: number },
+  t: FollowerTask,
+): TemplateResult {
+  const now = tradeTarget(t);
+  const picks = STAKES.includes(now)
+    ? STAKES
+    : [...STAKES, now].sort((a, b) => a - b);
+  return html`<div class="cq-btnrow small">
+    <span
+      class="cq-muted"
+      title="Each time they set out again, your purse tops them back up to this; what comes back over it is yours. If your purse runs short they take what there is."
+      >Stake each trip:</span
+    >
+    <span class="cq-seg small" role="radiogroup" aria-label="Stake each trip">
+      ${picks.map(
+        (n) =>
+          html`<button
+            role="radio"
+            aria-checked=${n === now}
+            @click=${() =>
+              n !== now &&
+              void ui.cmd({ k: "people", act: "stake", id: f.id, arg: n })}
+          >
+            ${n}
+          </button>`,
+      )}
+    </span>
+  </div>`;
 }
 
 export function companySection(ui: GameUi): TemplateResult {

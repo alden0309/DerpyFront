@@ -58,6 +58,7 @@ import type {
   Company,
   Follower,
   FollowerKind,
+  FollowerTask, // COFFERS (cq-trade)
   GameState,
   Life,
   LifeCommand,
@@ -282,7 +283,7 @@ export function followerDoing(
   const left = Math.max(0, t.back - day);
   switch (t.kind) {
     case "trade":
-      return `trading out of ${at} with ${t.stake} coins, back in ${left} days${t.repeat ? " (and again)" : ""}`;
+      return `trading out of ${at} with ${t.stake} coins, back in ${left} days${t.repeat ? ` (and again, with ${tradeTarget(t)} each trip)` : ""}`;
     case "job":
       return `on a job (${t.what ?? "robbery"}) at ${at}, back in ${left} days`;
     case "boat":
@@ -738,12 +739,39 @@ export function sendTrading(
     back: g.s.day + days,
     stake: Math.round(stake),
     repeat,
+    ...(repeat ? { target: Math.round(stake) } : {}),
   };
   journal(
     g,
     life,
     `${charName(g.s.chars[f.c])} sets out trading with ${Math.round(stake)} coins of yours: back in about ${days} days.`,
   );
+  return null;
+}
+
+/**
+ * COFFERS (cq-trade): the stake a clerk trading again sets out with each
+ * time (an older save's trip has none set: the stake it carries).
+ */
+export function tradeTarget(t: FollowerTask): number {
+  return Math.round(t.target ?? t.stake ?? 0);
+}
+
+/** COFFERS (cq-trade): change the stake a clerk trading again goes out with. */
+export function setTradeStake(
+  g: ConquestGame,
+  life: Life,
+  id: number,
+  stake: number,
+): string | null {
+  const f = peopleOf(life).find((x) => x.id === id);
+  if (!f) return "Not one of your people.";
+  if (f.task?.kind !== "trade" || !f.task.repeat)
+    return "They're not trading again for you.";
+  if (!Number.isFinite(stake) || stake < 10)
+    return "A stake of 10 coins at least.";
+  touchLife(g, life);
+  f.task.target = Math.round(stake);
   return null;
 }
 
@@ -1298,6 +1326,8 @@ export const TRADE_LUCK = [
 /** LEDGER (r15): a trip's other terms: days out, and a disloyal clerk's temptation. */
 export const TRADE_TRIP = {
   days: [30, 60] as [number, number],
+  /** COFFERS (cq-trade): the least stake a clerk goes out with. */
+  least: 10,
   /** Below this loyalty a clerk may keep the stake… */
   disloyal: 25,
   /** …this often. */
@@ -1382,23 +1412,51 @@ function tradeHome(g: ConquestGame, life: Life, f: Follower): void {
     back >= stake ? "good" : "bad",
   );
   gainXp(g, life, "trade", 4);
-  if (t.repeat && back >= 10) {
-    const again = Math.min(back, stake);
-    spend(g, life, again);
-    f.task = {
-      kind: "trade",
-      p: t.p,
-      back: s.day + 30 + g.rng.int(0, 30),
-      stake: Math.round(again),
-      repeat: true,
-    };
-  } else if (t.repeat) {
+  if (t.repeat) tradeAgain(g, life, f, t);
+}
+
+/**
+ * COFFERS (cq-trade): a clerk trading again sets out once more, topped back
+ * up to the stake you set from your purse (what came back is in it by now, so
+ * anything over the stake stays yours). Until this round they went out with
+ * what came back, up to the stake, and a run of poor trips wore it to nothing.
+ * If your purse can't make up the stake they take what there is, and you hear
+ * of it; under the least stake they wait for you.
+ */
+function tradeAgain(
+  g: ConquestGame,
+  life: Life,
+  f: Follower,
+  t: FollowerTask,
+): void {
+  const c = g.s.chars[f.c];
+  const want = Math.max(TRADE_TRIP.least, tradeTarget(t));
+  const take = Math.min(want, Math.max(0, Math.floor(life.purse)));
+  if (take < TRADE_TRIP.least) {
     journal(
       g,
       life,
-      `${charName(c)} waits for a new stake before going out again.`,
+      `${charName(c)} waits for a new stake before going out again: the ${want} you set is more than your purse holds.`,
+      "bad",
     );
+    return;
   }
+  spend(g, life, take);
+  f.task = {
+    kind: "trade",
+    p: t.p,
+    back: g.s.day + 30 + g.rng.int(0, 30),
+    stake: take,
+    repeat: true,
+    target: want,
+  };
+  if (take < want)
+    journal(
+      g,
+      life,
+      `${charName(c)} goes out trading again with ${take} coins, short of the ${want} you set: your purse could spare no more.`,
+      "bad",
+    );
 }
 
 function jobHome(g: ConquestGame, life: Life, f: Follower): void {
@@ -1477,6 +1535,8 @@ export function peopleCommand(
         return sendTrading(g, life, c.id ?? -1, c.arg ?? 0, false);
       case "trade-again":
         return sendTrading(g, life, c.id ?? -1, c.arg ?? 0, true);
+      case "stake": // COFFERS (cq-trade)
+        return setTradeStake(g, life, c.id ?? -1, c.arg ?? 0);
       case "job":
         return sendJob(g, life, c.kind ?? "robbery");
       case "recall":

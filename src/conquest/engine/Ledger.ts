@@ -16,6 +16,7 @@ import {
   followerTitle,
   peopleOf,
   tradeFlow,
+  tradeTarget, // COFFERS (cq-trade)
 } from "./Followers";
 import type { ConquestGame } from "./Game";
 import { hooks } from "./Hooks";
@@ -684,7 +685,7 @@ export function affairsOf(s: GameState, w: World, life: Life): AffairItem[] {
         kind: "trader",
         id: `f:${f.id}`,
         title: name,
-        what: `trading out of ${at(t.p)} with ${t.stake}${t.repeat ? ", and going again" : ""}`,
+        what: `trading out of ${at(t.p)} with ${t.stake}${t.repeat ? `, and going again with ${tradeTarget(t)}` : ""}`,
         status: "trading",
         ...(f.loyalty < 25
           ? { warn: "Disloyal: may run off with the stake" }
