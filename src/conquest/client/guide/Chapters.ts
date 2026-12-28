@@ -159,9 +159,10 @@ import {
 import { DECISIONS, MAX_DEBT } from "../../engine/Firms";
 import { BAILIFFS_AT } from "../../engine/Money";
 import {
+  BARGAIN,
   bizCost,
   bizJobs,
-  bizRoom,
+  bizRoom, // PEOPLE (r27)
   CALLS,
   CARGOES,
   FIRE_SALE,
@@ -171,6 +172,7 @@ import {
   MAX_ROUNDS,
   OFFER_DAYS,
   VOTE_DAYS,
+  WORK_SHARE, // PEOPLE (r27)
 } from "../../engine/PartnersCore";
 // LEDGER (r15): money made plain, its chapter and the boats' table.
 import { boatWorkTable, LEDGER_CHAPTER } from "./LedgerChapter";
@@ -1139,10 +1141,10 @@ ${partnersTable()}
 On anyone's card (or at the market, under Partnerships, or from the Start a business window): **Propose a partnership**. In person if they're here; by post if they're not (the articles go as a letter, and can be lost at sea).
 
 **Presets** fill the articles in at a click, with the fair split and who runs it, and say them in plain words ("You put in 30; Agnes puts in her inn. You get 15 in a hundred of what it makes (about +1.2 a month once it's going); Agnes runs it."): **put money into their business as a silent partner**, **found a business together** (whoever knows the trade and is free runs it), **take on a partner in mine**, **pool money for cargoes**, **a trading company together**. A business brought in is valued at the more of 0.6 of what it would cost to set up, or twenty months of what it makes. Change any clause after. The articles say:
-- **I.** what the firm holds; **II.** its name ("Drackley & Cole", or your own); **III.** the shares (with the fair split marked: what each brings, and a fifth more for the one who does the work); **IV.** the capital each puts in; **V.** who manages, and whether matters are decided **by the greater part** (shares over half) or **all together**, and whether there's **a buy-out clause** (a partner holding more than half may buy another out at a fair price, or sell up, without their consent); **VI.** who draws them up.
+- **I.** what the firm holds; **II.** its name ("Drackley & Cole", or your own); **III.** the shares (with the fair split marked: what each brings, and a share more for the one who does the work, from ${Math.round(WORK_SHARE.biz.least * 100)} to ${Math.round((WORK_SHARE.biz.least + WORK_SHARE.biz.skilled) * 100)} in a hundred of all that's brought by their skill in the trade, a master's at ${WORK_SHARE.master}; half that for cargoes); **IV.** the capital each puts in; **V.** who manages, and whether matters are decided **by the greater part** (shares over half) or **all together**, and whether there's **a buy-out clause** (a partner holding more than half may buy another out at a fair price, or sell up, without their consent); **VI.** who draws them up.
 - **A lawyer** (an attorney or a law clerk in town, ${LAWYER_FEE.attorney} or ${LAWYER_FEE.clerk} coins, or yourself if you're in the law) draws up articles that **lean your way when partners fall out**: at arbitration, and in court. Another player who's a lawyer is paid the fee.
 
-**A computer character** signs or refuses there and then, with every reason shown, as with any interaction: what they think of you, your name, whether it's their trade, what the business should make, whether the terms are fair to them (the strongest reason of all), whether they could afford their part, who'd run it, their nature, and how many partnerships they're in already. By post, their answer comes back by post.
+**A computer character** signs or refuses there and then, with every reason shown, as with any interaction: what they think of you, your name, whether it's their trade, what the business should make, whether the terms are fair to them (the strongest reason of all: what they think of you, your Persuasion and Trade, a friend's goodwill and their own nature move them at most ${BARGAIN.most} points off a fair split, and below that they **won't hear of it**, however they like you; someone who dislikes you wants more than fair), whether they could afford their part, who'd run it, their nature, and how many partnerships they're in already. By post, their answer comes back by post.
 
 **Another player** gets the articles as a scene: **sign**, **decline**, or send back **terms of their own** (the shares and what each puts in), back and forth up to ${MAX_ROUNDS} times. By post if you're in different places, so it works from one colony to another. Unanswered articles lapse after ${OFFER_DAYS} days.
 

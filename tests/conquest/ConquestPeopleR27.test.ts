@@ -3,6 +3,10 @@
 // with real history; partnership terms that follow what each side brings.
 
 import { describe, expect, test } from "vitest";
+import {
+  PRESET_ORDER,
+  presetTerms,
+} from "../../src/conquest/engine/BizPresets";
 import { dayOf } from "../../src/conquest/engine/Calendar";
 import { ConquestGame } from "../../src/conquest/engine/Game";
 import { interactionView } from "../../src/conquest/engine/Interactions";
@@ -24,6 +28,16 @@ import {
   meansFor,
 } from "../../src/conquest/engine/Loans";
 import {
+  absurdWords,
+  articlesAcceptance,
+  BARGAIN,
+  bargainRoom,
+  fairShares,
+  leastShare,
+  WORK_SHARE,
+  workWorth,
+} from "../../src/conquest/engine/Partners";
+import {
   easedThisMonth,
   PRAYER,
   prayerCap,
@@ -37,6 +51,7 @@ import {
 } from "../../src/conquest/engine/Regard";
 import type {
   Character,
+  FirmTerms,
   Life,
   PersonAct,
   TraitId,
@@ -387,5 +402,175 @@ describe("opinion has to be built with real history", () => {
     expect(historyOf(g2.s, g2.s.chars[d.id], l2).months).toBe(0);
     // A new game keeps them from the start.
     expect(world().s.acqFrom).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------- partnership terms
+
+/** A player as charming as can be, and a merchant here who thinks the world of them. */
+function charmer(max = true): { g: ConquestGame; life: Life; c: Character } {
+  const g = world({
+    start: 1700,
+    plans: [
+      {
+        seat: "s1",
+        name: "A",
+        plan: plan({ traits: max ? ["charming"] : [] }),
+      },
+    ],
+  });
+  g.aiEnabled = false;
+  const life = lifeOf(g);
+  life.purse = 5000;
+  if (max) {
+    for (const sk of ["persuasion", "trade", "craft", "letters"] as const)
+      life.skills[sk] = 30;
+    life.renown = 100;
+    meOf(g.s, life)!.traits.push("famous", "honest");
+  }
+  life.property = [
+    ...(life.property ?? []),
+    {
+      id: 9001,
+      kind: "business",
+      prov: life.prov,
+      level: 2,
+      job: "craftsman",
+      hands: [],
+      since: 0,
+      name: "Shop",
+    },
+  ];
+  const c = peopleHere(g.s, life.prov, life).find(
+    (x) =>
+      x.role === "merchant" &&
+      ageOf(g.s, x) >= 20 &&
+      !g.s.lives.some((l) => l.c === x.id),
+  )!;
+  if (max) {
+    c.memories.push({ of: life.c, why: "Saved my life", value: 100, until: 0 });
+    life.ties[c.id] = "friend";
+  }
+  return { g, life, c };
+}
+
+/** The most of the profit they'd sign away to you on these terms. */
+function bestFor(
+  g: ConquestGame,
+  life: Life,
+  c: Character,
+  t: FirmTerms,
+): number {
+  const x: FirmTerms = JSON.parse(JSON.stringify(t));
+  x.lawyer = 1;
+  for (let sh = 95; sh >= 5; sh--) {
+    x.sides[0].share = sh;
+    x.sides[1].share = 100 - sh;
+    if (articlesAcceptance(g.s, x, c, life, undefined, g.w).total > 0)
+      return sh;
+  }
+  return -1;
+}
+
+describe("partnership terms follow what each side brings", () => {
+  // Measured before the change, the most charming player there could be got
+  // 95 in a hundred on every kind of deal (fair: 22, 42, 70, 55, 55).
+  test("charm moves a computer partner ten points off fair at most, on every kind of deal", () => {
+    const { g, life, c } = charmer();
+    let n = 0;
+    for (const key of PRESET_ORDER) {
+      const t = presetTerms(g.s, g.w, life, c, key);
+      if (!t) continue;
+      n++;
+      const fair = fairShares(g.s, t)[0];
+      const best = bestFor(g, life, c, t);
+      expect(best).toBeLessThanOrEqual(fair + BARGAIN.most);
+      expect(best).toBeGreaterThanOrEqual(fair);
+    }
+    expect(n).toBe(5);
+  });
+
+  test("and without charm, a fair split is about what you get", () => {
+    const { g, life, c } = charmer(false);
+    const t = presetTerms(g.s, g.w, life, c, "found")!;
+    const fair = fairShares(g.s, t)[0];
+    const room = bargainRoom(g.s, life, c).total;
+    expect(Math.abs(room)).toBeLessThanOrEqual(2);
+    expect(bestFor(g, life, c, t)).toBeLessThanOrEqual(fair + 2);
+  });
+
+  test("absurd terms are refused, saying why, in person and by post", () => {
+    const { g, life, c } = charmer();
+    const t = presetTerms(g.s, g.w, life, c, "silent")!;
+    t.sides[0].share = 95;
+    t.sides[1].share = 5;
+    const b = articlesAcceptance(g.s, t, c, life, undefined, g.w);
+    expect(b.total).toBeLessThan(0);
+    const line = b.parts.find((p) => p.label.startsWith("Absurd terms"));
+    expect(line?.label).toContain(c.first);
+    expect(absurdWords(g.s, t, c, life)).toMatch(/won't hear of it/);
+    expect(absurdWords(g.s, t, c, life, undefined, true)).toMatch(
+      /I wonder that you sent them/,
+    );
+    expect(
+      g.lifeCommand("s1", { k: "partners", act: "propose", terms: t }),
+    ).toBeNull();
+    expect(
+      life.journal.some((j) =>
+        j.text.startsWith(`${c.first} won't hear of it`),
+      ),
+    ).toBe(true);
+    // Fair terms are a different matter.
+    const fair = presetTerms(g.s, g.w, life, c, "silent")!;
+    expect(absurdWords(g.s, fair, c, life)).toBeNull();
+  });
+
+  test("the split follows capital, the business brought, and the manager's skill", () => {
+    const { g, life, c } = charmer(false);
+    const t = presetTerms(g.s, g.w, life, c, "cargo")!;
+    t.sides[0].role = "managing";
+    t.sides[1].role = "silent";
+    t.sides[0].cap = 20;
+    t.sides[1].cap = 20;
+    const even = fairShares(g.s, t)[0];
+    expect(even).toBeGreaterThan(50); // the work counts
+    t.sides[1].cap = 60;
+    expect(fairShares(g.s, t)[0]).toBeLessThan(even); // their money counts
+    t.sides[1].cap = 20;
+    life.skills.trade = 0;
+    const novice = fairShares(g.s, t)[0];
+    life.skills.trade = WORK_SHARE.master;
+    expect(fairShares(g.s, t)[0]).toBeGreaterThan(novice); // and your skill at it
+    expect(workWorth(g.s, t)).toBeCloseTo(
+      WORK_SHARE.cargo.least + WORK_SHARE.cargo.skilled,
+      5,
+    );
+  });
+
+  test("someone who dislikes you wants more than fair; the room is ten points either way", () => {
+    const { g, life, c } = charmer(false);
+    c.memories.push({ of: life.c, why: "Insulted me", value: -100, until: 0 });
+    c.traits.push("greedy");
+    const room = bargainRoom(g.s, life, c);
+    expect(room.total).toBeLessThan(0);
+    expect(room.total).toBeGreaterThanOrEqual(-BARGAIN.most);
+    const t = presetTerms(g.s, g.w, life, c, "cargo")!;
+    const { fair, least } = leastShare(g.s, t, c, life);
+    expect(least).toBeGreaterThan(fair);
+  });
+
+  test("an old save's offer by post is answered by the same rules when it arrives", () => {
+    const { g, life, c } = charmer();
+    const t = presetTerms(g.s, g.w, life, c, "silent")!;
+    t.sides[0].share = 95;
+    t.sides[1].share = 5;
+    const saved = JSON.parse(JSON.stringify(g.s));
+    const g2 = new ConquestGame(map, saved);
+    const l2 = lifeOf(g2);
+    const c2 = g2.s.chars[c.id];
+    expect(fairShares(g2.s, t)[0]).toBe(fairShares(g.s, t)[0]);
+    expect(
+      articlesAcceptance(g2.s, t, c2, l2, undefined, g2.w).total,
+    ).toBeLessThan(0);
   });
 });
