@@ -74,6 +74,7 @@ import {
   stateForViewer,
   stateForWatcher,
 } from "../../conquest/engine/Viewers";
+import { DORPU_WS_PATH } from "../../dorpu/engine/Protocol"; // DTD
 import {
   ClientMessage,
   CONQUEST_WS_PATH,

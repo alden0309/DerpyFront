@@ -266,6 +266,23 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
         signBoard(g, "TWO-WHEELS GOLF CARTS", 14, 3, W / 2 - 3, 9.5, D / 2 - 0.7, 0, { bg: "#ffd27a", fg: "#1b1030" });
         break;
       }
+      case "hospital": {
+        // Mostly Regional Medical Center: white towers, a blue H
+        box(g, M.white, W, 26, D);
+        box(g, M.glass, W * 0.6, 8, D * 0.6, 0, 26);
+        box(g, M.teal, W * 0.9, 4, 6, 0, 0, D / 2 + 3);
+        signBoard(g, "MOSTLY REGIONAL MEDICAL CENTER", 30, 2.4, 0, 22, D / 2 + 0.05, 0, { bg: "#f6f3ec", fg: "#1f5fbf" });
+        signBoard(g, "H", 5, 5, 0, 29, D * 0.3 + 0.05, 0, { bg: "#1f5fbf", fg: "#ffffff" });
+        signBoard(g, "EMERGENCY (BRING SNACKS)", 14, 1.6, 0, 3.2, D / 2 + 6.05, 0, { bg: "#d8323c", fg: "#ffffff" });
+        break;
+      }
+      case "police": {
+        box(g, M.concrete, W, 16, D);
+        box(g, M.dark, W + 1, 1.2, D + 1, 0, 16);
+        signBoard(g, "ORLANDO-ISH POLICE", 22, 2.2, 0, 12, D / 2 + 0.05, 0, { bg: "#1f2f55", fg: "#ffffff" });
+        for (const x of [-W / 2 + 4, W / 2 - 4]) cyl(g, M.steel, 0.15, 0.15, 9, x, 0, D / 2 + 4, 6);
+        break;
+      }
       case "plaza": {
         box(g, M.brick, W, 0.15, D);
         break;

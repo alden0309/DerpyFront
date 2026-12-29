@@ -40,6 +40,8 @@ export const FLAG = {
   lights: 4,
   firing: 8,
   brake: 16,
+  /** downed and bleeding: a friend can pick them up */
+  bleeding: 32,
 } as const;
 
 /** One player as everyone else sees them. */
@@ -142,6 +144,8 @@ export const EventSchema = z.discriminatedUnion("k", [
   z.object({ k: z.literal("shot"), w: z.number().int().min(0).max(20), x: Num, y: Num, z: Num, tx: Num, ty: Num, tz: Num }),
   // asking to ride in someone's car (to the driver)
   z.object({ k: z.literal("ride"), to: z.number().int().positive() }),
+  // picking a downed friend up (to them)
+  z.object({ k: z.literal("revive"), to: z.number().int().positive() }),
   // taking a car someone parked (to its owner, who lets it go)
   z.object({ k: z.literal("takeParked"), owner: z.number().int().positive(), id: z.number().int().min(0) }),
   // a horn, a wave

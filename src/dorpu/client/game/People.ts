@@ -183,8 +183,9 @@ export class PeopleRenderer {
       let a = -side * sw * 0.9;
       let out = 0.08;
       if (p.pose === "aim") {
+        // both hands forward on the grip
         a = Math.PI / 2 + (p.pitch ?? 0);
-        out = side < 0 ? 0.45 : 0.05;
+        out = -0.3;
       } else if (p.pose === "drive") {
         a = 1.15;
         out = -0.1;

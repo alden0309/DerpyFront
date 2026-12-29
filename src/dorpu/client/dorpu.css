@@ -256,3 +256,134 @@
   color: var(--dp-dim);
   line-height: 1.5;
 }
+
+/* Stepping out of the car's air conditioning into July: sunglasses fog. */
+.dp-fog {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 50%, rgba(235, 240, 245, 0.25), rgba(235, 240, 245, 0.85));
+  backdrop-filter: blur(6px);
+  animation: dp-fog 2.6s ease-out forwards;
+}
+@keyframes dp-fog {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+/* Hospital and jail: a fade to black, and the headline. */
+.dp-out {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0b0714;
+  color: var(--dp-ink);
+  font-family: "Archivo Variable", system-ui, sans-serif;
+  text-align: center;
+  animation: dp-out-in 1.2s ease forwards;
+  transition: opacity 0.8s ease;
+}
+.dp-out.gone {
+  opacity: 0;
+}
+@keyframes dp-out-in {
+  from {
+    background: rgba(11, 7, 20, 0);
+  }
+  to {
+    background: rgba(11, 7, 20, 1);
+  }
+}
+.dp-out h2 {
+  margin: 0;
+  font-size: clamp(36px, 6vw, 64px);
+  font-weight: 900;
+  font-style: italic;
+  font-variation-settings: "wdth" 125;
+  color: var(--dp-coral);
+}
+.dp-out p {
+  margin: 8px 0 22px;
+  font-size: 18px;
+  color: var(--dp-dim);
+}
+.dp-out blockquote {
+  max-width: 34ch;
+  margin: 0 auto;
+  padding: 16px 20px;
+  background: #f4ecd8;
+  color: #1b1030;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.25;
+  border-radius: 4px;
+  transform: rotate(-1.5deg);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+}
+
+/* Names over the others in the room. */
+.dp-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: rgba(27, 16, 48, 0.7);
+  color: #3fe0d0;
+  font: 700 13px "Archivo Variable", system-ui, sans-serif;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.dp-label.down {
+  color: #ff8d6a;
+}
+.dp-label.down::after {
+  content: " (down)";
+}
+/* Chat: above the minimap. */
+.dp-chat {
+  position: absolute;
+  left: 22px;
+  bottom: 270px;
+  width: min(420px, 60vw);
+  font: 600 14px "Archivo Variable", system-ui, sans-serif;
+  color: #fff4e6;
+  pointer-events: none;
+}
+.dp-chat-line {
+  padding: 3px 8px;
+  margin-top: 3px;
+  border-radius: 6px;
+  background: rgba(27, 16, 48, 0.6);
+  transition: opacity 1s ease;
+}
+.dp-chat-line.old {
+  opacity: 0;
+}
+.dp-chat.open .dp-chat-line {
+  opacity: 1;
+}
+.dp-chat-line b {
+  color: #3fe0d0;
+}
+.dp-chat-input {
+  display: none;
+  width: 100%;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(63, 224, 208, 0.6);
+  background: rgba(27, 16, 48, 0.9);
+  color: #fff4e6;
+  font: inherit;
+  pointer-events: auto;
+}
+.dp-chat.open .dp-chat-input {
+  display: block;
+}

@@ -266,8 +266,8 @@ export class DorpuRooms {
             return;
           case "ev": {
             const e = msg.e;
-            if (e.k === "ride" || e.k === "takeParked") {
-              const to = room.members.get(e.k === "ride" ? e.to : e.owner);
+            if (e.k === "ride" || e.k === "takeParked" || e.k === "revive") {
+              const to = room.members.get(e.k === "takeParked" ? e.owner : e.to);
               to?.conn.send({ t: "ev", from: me.pid, e });
               return;
             }

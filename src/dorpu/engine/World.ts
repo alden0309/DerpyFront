@@ -431,7 +431,7 @@ export class World {
     max = 200,
     raised = false,
   ): { e: number; along: number; dist: number } | null {
-    let best: { e: number; along: number; dist: number } | null = null;
+    let best = null as { e: number; along: number; dist: number } | null;
     const r = Math.ceil(max / CELL);
     const gx0 = Math.floor(x / CELL);
     const gy0 = Math.floor(y / CELL);
@@ -519,6 +519,8 @@ export function solidOfPoi(
 ): [number, number, number] | null {
   switch (kind) {
     case "civic":
+    case "hospital":
+    case "police":
     case "arena":
     case "opera":
     case "tower":

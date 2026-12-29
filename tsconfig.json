@@ -23,6 +23,8 @@
     "scripts/derpland-pictures.ts",
     "scripts/based-script.ts",
     "scripts/based-script-words.ts",
+    // DTD: Derp Theft Dorpu's map builder and dev server.
+    "scripts/dorpu",
     "vite.config.ts"
   ],
   "exclude": [
