@@ -134,7 +134,7 @@ function warmthTable(): string {
     for (let i = 0; i < 4; i++) {
       t = Math.min(
         w.cap,
-        Math.round((t + w.base * REGARD.again ** i) * 10) / 10,
+        Math.round((t + w.base * (w.again ?? REGARD.again) ** i) * 10) / 10,
       );
       steps.push(t);
     }

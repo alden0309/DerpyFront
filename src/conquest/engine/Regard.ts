@@ -41,7 +41,15 @@ export const REGARD = {
 /** Each kindness: what the first time is worth, the most it comes to, and how long it's remembered. */
 export const WARMTH: Record<
   string,
-  { act: string; base: number; cap: number; years: number; was: string }
+  {
+    act: string;
+    base: number;
+    cap: number;
+    years: number;
+    was: string;
+    /** PEOPLE (r27): its own share for each time again (`REGARD.again` if absent). */
+    again?: number;
+  }
 > = {
   "Good company": {
     act: "Talk",
@@ -66,7 +74,11 @@ export const WARMTH: Record<
   },
   "Courted me": {
     act: "Court (when it goes well)",
-    base: 6, // PEOPLE (r27): it was 8 (courting isn't capped with the favours)
+    // PEOPLE (r27): it was 8, each time 3 in 5 of the last: now it starts
+    // lower and keeps building to its most (courting isn't capped with the
+    // favours, and a long courtship should get somewhere).
+    base: 6,
+    again: 0.75,
     cap: 20,
     years: 2,
     was: "+12, at most 12",
@@ -120,7 +132,7 @@ export function warmthNext(
   const was = old?.value ?? 0;
   const total = Math.min(
     Math.max(cap, was),
-    Math.round((was + base * REGARD.again ** n) * 10) / 10,
+    Math.round((was + base * (w?.again ?? REGARD.again) ** n) * 10) / 10,
   );
   return { add: Math.max(0, total - was), total, n };
 }
