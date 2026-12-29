@@ -432,13 +432,18 @@ export function hireGate(
   return yes;
 }
 
-/** Take one of the computer's people on: they sign if the odds are above nothing. */
+/**
+ * Take one of the computer's people on: they sign if the odds are above
+ * nothing. HIRING (cq-trade): or, `agreed`, they've answered your notice and
+ * come to take the place at the pay they asked (Notices.ts).
+ */
 export function hire(
   g: ConquestGame,
   host: HireHost,
   c: Character,
   roleKey: string,
   pay: number,
+  agreed = false,
 ): string | null {
   const s = g.s;
   if (lifeOfChar(s, c.id)) return "Another player: offer them the place.";
@@ -447,7 +452,7 @@ export function hire(
   if (!gate.ok) return gate.why;
   const role = roleOf(host.ladder, roleKey)!;
   const odds = signOdds(host, p, role, pay);
-  if (odds.total <= 0)
+  if (odds.total <= 0 && !agreed)
     return `${charName(c)} won't sign: ${worst(odds).toLowerCase()}.`;
   const roster = host.own(g);
   const h: Hire = {
