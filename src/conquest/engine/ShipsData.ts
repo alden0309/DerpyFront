@@ -120,6 +120,16 @@ export const SHIP_FX = {
   lowSpirits: 0.85,
   /** With nobody of yours to command her: her senior hand, at least this seamanship. */
   seniorHand: 3,
+  /**
+   * SHIPPING (cq-trade): her master's seamanship on a passage. At `masterFair`
+   * the sea's odds are as PASSAGE_RISK has them; each point under it makes
+   * her likelier lost or late by `masterStep`, each point over it less so
+   * (from `masterLeast` to `masterMost` times). A bad captain costs ships.
+   */
+  masterFair: 8,
+  masterStep: 0.05,
+  masterLeast: 0.6,
+  masterMost: 1.3,
 };
 
 // ---------------------------------------------------------------- charters
@@ -161,15 +171,20 @@ export const CHARTER = {
   freight: { perLoad: 0.035, per100: 0.022, minKm: 80, maxKm: 2600 },
   /** Passengers: coins a head, and a head per 100 km. */
   passengers: { perHead: 0.4, per100: 0.1 },
-  /** The packet: a month's pay by her kind (about her keep and crew, and a third more), for this many months, between ports at most this far apart. */
+  /**
+   * The packet: a month's pay by her kind, for this many months, between
+   * ports at most this far apart. SHIPPING (cq-trade): her keep, her crew and
+   * a captain's pay, and a fifth more (it was her keep and crew and a third
+   * more, so with a captain the packet lost money every month).
+   */
   packet: {
     months: 3,
     pay: {
       canoe: 0,
-      shallop: 3.5,
-      sloop: 8,
-      schooner: 15,
-      brig: 28,
+      shallop: 4,
+      sloop: 12.5,
+      schooner: 19.5,
+      brig: 34,
       ship: 0,
     } as Record<BoatKind, number>,
     minKm: 100,
@@ -192,6 +207,15 @@ export const CHARTER = {
   /** A good name pays: ×(this + rep/333), 0.85 to 1.15. */
   repPay: 0.85,
 };
+
+/**
+ * SHIPPING (cq-trade): the terms a cargo of your own is bought and sold on.
+ * Her owner deals by the shipload with the port's merchants, at half the
+ * commission a stranger pays over the counter (never under `least`); and
+ * where the country makes the goods she loads them at the landings, under
+ * the market's price, as a trading company's factors do (Company.ts).
+ */
+export const SHIPLOAD = { cutShare: 0.5, least: 0.02, landing: 0.8 };
 
 /** A passage's dangers with nobody of yours aboard (with you aboard, they come as scenes). */
 export const PASSAGE_RISK = {

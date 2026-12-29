@@ -77,7 +77,14 @@ import {
 } from "./LifeQueries";
 import { SKILL_MAX } from "./LifeRules";
 import type { World } from "./Map";
-import { cutFor, hasMarket, marketMove, quoteCut, soldHere } from "./Markets";
+import {
+  cutFor,
+  hasMarket,
+  makes, // SHIPPING (cq-trade)
+  marketMove,
+  quoteCut,
+  soldHere,
+} from "./Markets";
 import { NAMES } from "./Names";
 import type { OddsOutcome, OddsView } from "./Odds";
 import { wake } from "./Pace";
@@ -97,6 +104,7 @@ import {
   ROLE_ROOM,
   SHIP_FX,
   SHIP_LADDER,
+  SHIPLOAD, // SHIPPING (cq-trade)
   STAY_DAYS,
 } from "./ShipsData";
 import type {
@@ -409,9 +417,17 @@ export function shipFx(s: GameState, owner: Life, b: Boat): ShipFx {
     wear *= REFIT_FX.copperWear;
     lines.push("Coppered: half the wear.");
   }
-  let loss = 1;
-  let late = 1;
+  // SHIPPING (cq-trade): her master's hand on a passage.
+  const hand = masterHand(master.skill);
+  let loss = hand;
+  let late = hand;
   let speed = 1;
+  if (hand !== 1)
+    lines.push(
+      hand > 1
+        ? `A poor master on a passage (seamanship ${master.skill}): ×${r2(hand)} on the chance she's lost or late.`
+        : `A good master on a passage (seamanship ${master.skill}): ×${r2(hand)} on the chance she's lost or late.`,
+    );
   const nav = officer(s, owner, b, "navigator");
   if (nav) {
     const f = cap1(fitOf(s, nav, "navigator"));
@@ -450,6 +466,22 @@ export function shipFx(s: GameState, owner: Life, b: Boat): ShipFx {
     spirits,
     lines,
   };
+}
+
+/**
+ * SHIPPING (cq-trade): what her master's seamanship does to the sea's odds on
+ * a passage (×1 at a fair master's; more for a poor one, less for a good one).
+ */
+export function masterHand(skill: number): number {
+  return r2(
+    Math.max(
+      SHIP_FX.masterLeast,
+      Math.min(
+        SHIP_FX.masterMost,
+        1 + (SHIP_FX.masterFair - skill) * SHIP_FX.masterStep,
+      ),
+    ),
+  );
 }
 
 /** Her guns, with the refit. */
@@ -815,15 +847,38 @@ export function charterCheck(
   return yes;
 }
 
-/** A venture's cost here, at your merchant's cut. */
+/**
+ * SHIPPING (cq-trade): the commission on a shipload of your own, bought or
+ * sold: half a stranger's (at least SHIPLOAD.least). Until this round a
+ * venture paid the full over-the-counter cut on both sides, so with prices
+ * alike from port to port hardly a cargo could pay.
+ */
+export function shiploadCut(s: GameState, owner: Life): number {
+  return Math.max(SHIPLOAD.least, cutFor(s, owner) * SHIPLOAD.cutShare);
+}
+
+/** SHIPPING (cq-trade): bought at the landings where the country makes it. */
+export function shiploadLanding(
+  s: GameState,
+  w: World,
+  p: number,
+  good: Good,
+): number {
+  return makes(s, w, p, good) ? SHIPLOAD.landing : 1;
+}
+
+/** A venture's cost here, at a shipload's commission (and at the landings where it's made). */
 export function ventureCost(
   s: GameState,
   w: World,
   owner: Life,
   c: Charter,
 ): number {
-  return quoteCut(s, w, c.from, c.good as Good, c.loads ?? 0, cutFor(s, owner))
-    .total;
+  const good = c.good as Good;
+  return r2(
+    quoteCut(s, w, c.from, good, c.loads ?? 0, shiploadCut(s, owner)).total *
+      shiploadLanding(s, w, c.from, good),
+  );
 }
 
 /** What a venture's cargo would fetch there today. */
@@ -833,8 +888,14 @@ export function ventureSale(
   owner: Life,
   c: Charter,
 ): number {
-  return quoteCut(s, w, c.to, c.good as Good, -(c.loads ?? 0), cutFor(s, owner))
-    .total;
+  return quoteCut(
+    s,
+    w,
+    c.to,
+    c.good as Good,
+    -(c.loads ?? 0),
+    shiploadCut(s, owner),
+  ).total;
 }
 
 /** A venture of your own: a good sold here, to a port with a market. */
@@ -1447,7 +1508,7 @@ function arrive(g: ConquestGame, owner: Life, b: Boat, p: number): void {
         p,
         c.good as Good,
         -(c.loads ?? 0),
-        cutFor(s, owner),
+        shiploadCut(s, owner), // SHIPPING (cq-trade)
       ).total;
       marketMove(g, p, c.good as Good, -(c.loads ?? 0));
       withFlow(g, flow, () => earn(g, owner, sale));

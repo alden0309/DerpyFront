@@ -791,13 +791,22 @@ export const BOAT_WORK = {
     stove: { p: 0.04, damage: 20, men: 1 },
   },
   trading: {
-    perLoad: 0.14,
+    /**
+     * SHIPPING (cq-trade): a month's coasting trade at a fair master's hand,
+     * by her kind, enough to pay her keep, her crew and a captain with
+     * something over. (It was 0.14 a load of her hold: a sloop took 5.6 a
+     * month against 5.5 for her keep and crew before any captain, so the
+     * coasting trade lost money every month.) A big hold isn't filled on
+     * the coast, so it pays less a load than a small one.
+     */
+    base: { canoe: 0, shallop: 3.2, sloop: 11, schooner: 17, brig: 28, ship: 47 },
     spread: [0.4, 1.2],
     /** Lost with her cargo. */
     lost: 0.012,
   },
   smuggling: {
-    perLoad: 0.26,
+    /** SHIPPING (cq-trade): by her kind, as the coasting trade (it was 0.26 a load of her hold). */
+    base: { canoe: 0, shallop: 4, sloop: 15, schooner: 24, brig: 40, ship: 70 },
     spread: [0.5, 1],
     heat: 4,
     /** Seized by the customs, cargo and all. */
@@ -1002,11 +1011,7 @@ function work(g: ConquestGame, life: Life, b: Boat): void {
     }
     case "trading": {
       const T = BOAT_WORK.trading;
-      got =
-        def.loads *
-        T.perLoad *
-        knack *
-        (T.spread[0] + rng.next() * T.spread[1]);
+      got = T.base[b.kind] * knack * (T.spread[0] + rng.next() * T.spread[1]);
       if (rng.chance(T.lost * fx.loss)) {
         lose(
           g,
@@ -1020,11 +1025,7 @@ function work(g: ConquestGame, life: Life, b: Boat): void {
     }
     case "smuggling": {
       const S = BOAT_WORK.smuggling;
-      got =
-        def.loads *
-        S.perLoad *
-        knack *
-        (S.spread[0] + rng.next() * S.spread[1]);
+      got = S.base[b.kind] * knack * (S.spread[0] + rng.next() * S.spread[1]);
       const nation = lawAt(s, p);
       addHeat(g, life, nation, S.heat);
       if (rng.chance(S.seized)) {

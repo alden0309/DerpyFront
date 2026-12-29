@@ -725,7 +725,14 @@ function venturePart(
   b: Boat,
 ): TemplateResult | typeof nothing {
   const s = ui.s;
-  if (owner.prov !== b.prov || owner.travel) return nothing;
+  // SHIPPING (cq-trade): away from her, by letter to her captain or mate
+  // (the venture's terms are the same; you just can't sail in her).
+  const here = owner.prov === b.prov && !owner.travel;
+  if (
+    !here &&
+    !(officer(s, owner, b, "captain") ?? officer(s, owner, b, "mate"))
+  )
+    return nothing;
   const goods = GOODS.filter((g) => soldHere(s, ui.w, b.prov, g));
   const ports = marketsFrom(ui, b);
   if (!goods.length || !ports.length) return nothing;
@@ -799,8 +806,10 @@ function venturePart(
     <p class="small">
       ${c
         ? html`Costs ${coins(cost)} here; about ${coins(sale)} there at today's
-          prices (${sale >= cost ? "+" : "−"}${coins(Math.abs(sale - cost))}, if
-          she isn't lost and prices hold).`
+            prices (${sale >= cost ? "+" : "−"}${coins(Math.abs(sale - cost))}, if
+            she isn't lost and prices hold), before her keep, crew and officers
+            for the passage. A shipload is bought at the landings where the
+            country makes it, and dealt at half a stranger's commission.`
         : "She can't reach that port."}
     </p>
     <div class="cq-btnrow">
@@ -819,7 +828,9 @@ function venturePart(
           }),
         "small",
       )}
-      ${action(
+      ${!here
+        ? nothing
+        : action(
         html`Load and sail in her${price(cost, { have: owner.purse })}`,
         c ? charterCheck(s, ui.w, owner, b, c, true) : check,
         () =>
