@@ -1,5 +1,12 @@
 [
   {
+    "id": "2026-12-29-thirteen-colonies-garrison",
+    "date": "2026-12-29",
+    "game": "derpyfront",
+    "title": "Thirteen Colonies: a British garrison",
+    "body": "When a colony declares for the King in the Thirteen Colonies, Britain sends help: a garrison of 600K British troops lands there at minute 10, or straight away if the colony turns later. On Compact maps it's half that, at minute 5."
+  },
+  {
     "id": "2026-11-05-civil-war-three-kingdoms",
     "date": "2026-11-05",
     "game": "derpyfront",
