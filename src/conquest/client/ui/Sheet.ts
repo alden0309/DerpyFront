@@ -11,6 +11,7 @@ import {
   interactionMenu,
   INTERACTIONS,
 } from "../../engine/Interactions";
+import { kinWord } from "../../engine/Kin"; // CQFAM (r27)
 import {
   ageOfLife,
   familyAtHome,
@@ -421,8 +422,22 @@ export function familySection(ui: GameUi, me: Character): TemplateResult {
           ? html`<dt>Brothers and sisters</dt>
               <dd>
                 ${sibs.map(
-                  (c) => html`${charLink(ui, c)}${c.alive ? "" : " †"} `,
+                  (c) =>
+                    html`${charLink(ui, c)}${c.alive ? "" : " †"}${c.id === heir
+                      ? html` <span class="cq-chip good">heir</span>`
+                      : nothing} `,
                 )}
+              </dd>`
+          : nothing}
+        ${heir >= 0 &&
+        !kids.some((c) => c.id === heir) &&
+        !sibs.some((c) => c.id === heir)
+          ? html`<dt>Heir</dt>
+              <dd>
+                ${charLink(ui, s.chars[heir])}
+                <span class="cq-muted small"
+                  >${kinWord(s, life, s.chars[heir])?.toLowerCase() ?? ""}</span
+                >
               </dd>`
           : nothing}
         ${line.length

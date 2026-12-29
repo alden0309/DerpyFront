@@ -1259,7 +1259,12 @@ export function succeedTo(
   heir.home ??= life.home;
   life.home = heir.home;
   life.prov = heir.home;
-  life.tally.generations++;
+  // CQFAM (r27): a brother or sister carries on in the same generation.
+  const sibling =
+    !old.children.includes(heirId) &&
+    ((old.father >= 0 && heir.father === old.father) ||
+      (old.mother >= 0 && heir.mother === old.mother));
+  if (!sibling) life.tally.generations++;
   if (property) {
     if (heirAge >= 16) {
       life.job = {
@@ -1286,10 +1291,22 @@ export function succeedTo(
       );
     }
   }
+  // CQFAM (r27): who they were to the one before, if not a child.
+  const pron = old.female ? "her" : "his";
+  const grandchild = old.children.some((k) =>
+    s.chars[k]?.children.includes(heirId),
+  );
+  const kin = old.children.includes(heirId)
+    ? ""
+    : sibling
+      ? `, ${pron} ${heir.female ? "sister" : "brother"}`
+      : grandchild
+        ? `, ${pron} ${heir.female ? "granddaughter" : "grandson"}`
+        : `, ${pron} ${heir.female ? "niece" : "nephew"}`;
   const text =
     how === "europe"
-      ? `${charName(heir)} stayed in America to carry on the family`
-      : `${charName(heir)}, ${heirAge}, became head of the family`;
+      ? `${charName(heir)}${kin} stayed in America to carry on the family`
+      : `${charName(heir)}${kin}, ${heirAge}, became head of the family`;
   milestone(g, life, "heir", text);
   journal(
     g,
@@ -1467,7 +1484,9 @@ export function leaveForEurope(
   const keep = why === "fortune" ? life.purse * (heir >= 0 ? 0.5 : 1) : 0;
   life.purse -= keep;
   life.invite = null;
-  for (const id of going) vanish(g, id, "sailed for Europe");
+  // CQFAM (r27): leaving an heir behind, your own colonies go to them.
+  for (const id of going)
+    vanish(g, id, "sailed for Europe", heir >= 0 && id === me.id);
   if (heir >= 0) {
     // The departing character's life goes on over there; the heir's here.
     life.c = me.id;
@@ -1485,7 +1504,13 @@ export function leaveForEurope(
 }
 
 /** Someone leaves the Americas for good: posts fall empty, a governor is replaced. */
-export function vanish(g: ConquestGame, id: number, why: string): void {
+export function vanish(
+  g: ConquestGame,
+  id: number,
+  why: string,
+  /** CQFAM (r27): a player's character leaving an heir to carry on (their colonies go to them). */
+  lineGoesOn = false,
+): void {
   const s = g.s;
   const c = g.char(id);
   c.abroad = true;
@@ -1500,7 +1525,7 @@ export function vanish(g: ConquestGame, id: number, why: string): void {
       pol.assembly = pol.assembly.filter((x) => x !== id);
       g.politiesChanged(n.id);
     }
-    if (n.ruler === id) succession(g, n.id, why);
+    if (n.ruler === id) succession(g, n.id, why, lineGoesOn);
   }
   for (const a of s.armies) if (a.commander === id) g.touch(a).commander = -1;
 }
@@ -1894,6 +1919,12 @@ export function livesAtEnd(g: ConquestGame): void {
 hooks.death.push(lifeDied);
 hooks.battle.push(lifeBattle);
 hooks.skip.push((g, c) => isPlayed(g.s, c));
+// CQFAM (r27): a player's colonies (and all they rule as head of the line) go
+// to the heir the player goes on as.
+hooks.lineHeir.push((g, c) => {
+  const life = lifeOfChar(g.s, c.id);
+  return life ? heirOf(g.s, life) : -1;
+});
 hooks.birth.push((g, kid, mother, father) => {
   for (const life of g.s.lives) {
     if (life.c !== mother.id && life.c !== father.id) continue;

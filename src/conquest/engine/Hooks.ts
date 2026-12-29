@@ -298,6 +298,12 @@ export const hooks = {
   // CQFAM (r27)
   /** At the very end of each day (after the month, if one turned): nothing waits overnight. */
   dayEnd: [] as ((g: ConquestGame) => void)[],
+  /**
+   * The heir a player's line goes on as, for a character who rules (their
+   * colonies pass to them), or -1 if nobody plays the character or no heir
+   * is left.
+   */
+  lineHeir: [] as ((g: ConquestGame, c: Character) => number)[],
 };
 
 /** CQTUT (r26): the least health a shielded life may fall to, or null if it isn't shielded. */

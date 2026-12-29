@@ -948,6 +948,42 @@ function accountOf(
 
 hooks.heir.push((g, life, heir, was) => {
   const s = g.s;
+  // The ward died while the years went by, and the line passed on (to a
+  // brother or sister, say): the years go on for the new heir if they're
+  // young enough, and the account at the end tells of it.
+  const ward = life.ward;
+  if (ward) {
+    touchLife(g, life);
+    const dead = s.chars[was?.c ?? -1];
+    if (dead && !ward.start.kin.some((k) => k.c === dead.id))
+      ward.start.kin.push({ c: dead.id, spouse: dead.spouse });
+    if (ageOf(s, heir) < ward.to) {
+      const skills: Partial<Record<Skill, number>> = {};
+      for (const k of SKILLS) skills[k] = life.skills[k] ?? 0;
+      ward.start.skills = skills;
+      ward.until = heir.born + ward.to * DAYS_PER_YEAR;
+      const gd = pickGuardian(s, life, heir, was);
+      if (gd.c !== ward.g.c || gd.kind !== ward.g.kind) {
+        (ward.past ??= []).push({
+          c: ward.g.c,
+          kind: ward.g.kind,
+          until: s.day,
+          why: "the heir died",
+        });
+        ward.g = gd;
+        ward.skill = guardianSkill(s, gd);
+      }
+      life.guard = ward.g;
+      journal(
+        g,
+        life,
+        `${charName(dead)} is dead, and the line is yours. The years in the care of ${guardianWords(s, life, ward.g)} go on until you are ${ward.to}.`,
+      );
+      return;
+    }
+    // Of age already: the years in a guardian's care are over.
+    endWard(g, life, false);
+  }
   if (ageOf(s, heir) >= ADULT_AGE) {
     if (life.guard) touchLife(g, life).guard = null;
     return;

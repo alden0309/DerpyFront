@@ -55,3 +55,35 @@ export function twoColonies() {
   const second = plantFree(g, a);
   return { g, s: g.s, a, first, second };
 }
+
+/** Plant a chartered settlement under the player's crown (they're its proprietor); its province. */
+export function plantChartered(g: ConquestGame, a: Life): number {
+  const s = g.s;
+  a.purse = Math.max(a.purse, 900);
+  const site = settlementSites(s, g.w, a)[0];
+  expect(
+    g.lifeCommand(a.seat, {
+      k: "society",
+      act: "found",
+      p: site.p,
+      arg: 1,
+    } as never),
+  ).toBeNull();
+  const me = s.chars[a.c];
+  a.founding!.settlers = Object.values(s.chars)
+    .filter(
+      (c) =>
+        c?.alive &&
+        c.nation === me.nation &&
+        c.home !== undefined &&
+        c.id !== a.c,
+    )
+    .slice(0, 3)
+    .map((c) => c.id);
+  a.founding!.charter = "granted";
+  a.prov = site.p;
+  a.travel = null;
+  completeSettlement(g, a);
+  a.events = [];
+  return site.p;
+}

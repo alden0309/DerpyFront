@@ -2597,6 +2597,11 @@ export interface LocalOffice {
   candidates: { c: number; points: number }[];
   /** The last day its holder did its duty. */
   duty: number;
+  /**
+   * CQFAM (r27): a settlement's proprietorship, its founder gone, held for
+   * the player's line (its seat) until the heir comes of age.
+   */
+  trust?: string;
 }
 
 export type GatheringKind =

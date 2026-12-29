@@ -533,8 +533,26 @@ function refillCourt(g: ConquestGame, n: number): void {
 
 // ---------------------------------------------------------------- succession
 
-/** The ruler is gone: the heir takes over, or the crown (or elders) choose. */
-export function succession(g: ConquestGame, n: number, how?: string): void {
+/** CQFAM (r27): the heir a player's line goes on as, if a player plays this ruler (else -1). */
+function lineHeirOf(g: ConquestGame, c: Character): number {
+  for (const h of hooks.lineHeir) {
+    const id = h(g, c);
+    if (id >= 0) return id;
+  }
+  return -1;
+}
+
+/**
+ * The ruler is gone: the heir takes over, or the crown (or elders) choose.
+ * CQFAM (r27): `lineGoesOn`: a player's character left (for Europe) with an
+ * heir staying to carry on: an independent colony goes to them, as at a death.
+ */
+export function succession(
+  g: ConquestGame,
+  n: number,
+  how?: string,
+  lineGoesOn = false,
+): void {
   const s = g.s;
   const nation = g.nation(n);
   const old = s.chars[nation.ruler];
@@ -572,14 +590,25 @@ export function succession(g: ConquestGame, n: number, how?: string): void {
   } else {
     // A crown colony's governor is the crown's to appoint; only a colony
     // that has made itself independent lets a governor's line inherit.
+    // CQFAM (r27): a player's colonies go to the heir the player goes on as.
+    const played = old ? lineHeirOf(g, old) : -1;
     const heir =
-      old && nation.independent ? s.chars[findHeir(s, old)] : undefined;
-    if (heir?.alive && !how) {
+      old && nation.independent
+        ? s.chars[played >= 0 ? played : findHeir(s, old)]
+        : undefined;
+    if (heir?.alive && (!how || (lineGoesOn && played >= 0))) {
       next = heir;
+      // CQFAM (r27): a player's line may go on as a brother or sister, or further.
+      const from = old!.children.includes(heir.id)
+        ? "their parent"
+        : heir.father >= 0 &&
+            (heir.father === old!.father || heir.mother === old!.mother)
+          ? `their ${old!.female ? "sister" : "brother"}`
+          : "their kin";
       why =
         ageOf(s, heir) < ADULT_AGE
           ? `inherited at ${ageOf(s, heir)}; the council governs in their name`
-          : "inherited from their parent";
+          : `inherited from ${from}`;
       nation.mods.push({
         key: "new-governor",
         label: "A governor the crown didn't choose",

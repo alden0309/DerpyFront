@@ -622,7 +622,7 @@ export const CHAPTERS: Chapter[] = [
 - Climb the first rungs of your trade: wages rise fast at first.
 - Make two or three friends: friends forgive, lend and stand by you.
 - Put a little by. A house of your own (a cottage is ${HOUSES[0].cost} coins) eases the mind and lifts how people see you.
-- Marry, if you want heirs: when you die you carry on as your heir, and with no heir your story ends.
+- Marry, if you want heirs: when you die you carry on as your heir (a child; with none, the brother or sister nearest your age, or their child), and with no heir your story ends. Your own colonies, and a settlement you're proprietor of, go to the heir you carry on as.
 - Keep stress under 70 and health above half.
 
 ! Pitfall: Living beneath your station costs you stress and renown every month once you could afford better. Check Estate › Purse when your work moves up a rung.`,
@@ -1554,14 +1554,17 @@ Married couples have children (and lovers, sometimes). Children grow up in your 
 When you die, **you carry on as your heir**. You › Family shows who that is:
 1. the child you've named your heir (name heir, beside them), if they're living and here;
 2. or your eldest living child;
-3. or your eldest living grandchild.
-With no heir, your story ends and you watch ([[death|Death and watching]]).
+3. or your eldest living grandchild;
+4. with no children, your brother or sister nearest you in age (the elder, between two as near);
+5. or, with none living, a nephew or niece (the nearest brother's or sister's eldest).
+With no heir, your story ends and you watch ([[death|Death and watching]]). An heir under sixteen has a guardian (see [[time|Skipping to coming of age]]).
 
 ## What passes on
 - **The purse**, less a third to your widow or widower if you chose to leave them one (the box on You › Family).
 - **The family business**, if your work was your own: an heir of sixteen or more takes it up at once; a younger one comes into it at sixteen.
 - Your houses and land, your boats, and some of your people.
 - About a third of your renown, and less than a third of your favour.
+- **Colonies of your own** (and a settlement you're proprietor of): they go to the heir you carry on as. A settlement's proprietorship is held in trust for an heir under sixteen.
 - Not your skills: the heir has their own (and what you taught them). Not your friendships, your patron, your ambitions or your offices.
 
 Your heir starts with good health and a clear head, at their own home.

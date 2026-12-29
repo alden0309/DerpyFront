@@ -982,7 +982,25 @@ export function heirOf(s: GameState, life: Life): number {
     .map((id) => s.chars[id])
     .filter(ok)
     .sort((a, b) => a.born - b.born);
-  return grand[0]?.id ?? -1;
+  if (grand[0]) return grand[0].id;
+  // CQFAM (r27): with no children of their own, a brother or sister (the
+  // nearest in age, the elder first between two as near), then a nephew or
+  // niece (the nearest sibling's eldest first).
+  const sibs = siblingsOf(s, me).sort(
+    (a, b) =>
+      Math.abs(a.born - me.born) - Math.abs(b.born - me.born) ||
+      a.born - b.born,
+  );
+  const sib = sibs.find(ok);
+  if (sib) return sib.id;
+  for (const x of sibs) {
+    const kid = x.children
+      .map((id) => s.chars[id])
+      .filter(ok)
+      .sort((a, b) => a.born - b.born)[0];
+    if (kid) return kid.id;
+  }
+  return -1;
 }
 
 /** How someone feels about a player's character, and why. */
