@@ -6,7 +6,7 @@
 // a way back while it's still there.
 
 import { readFileSync } from "fs";
-import { html, render } from "lit";
+import { html, render, type TemplateResult } from "lit";
 import { describe, expect, test } from "vitest";
 import {
   charLink,
@@ -54,7 +54,7 @@ function game(withPerson = true) {
   return { g, life, me, ui, people, opened, modals, other };
 }
 
-function mount(t: ReturnType<typeof html>): HTMLDivElement {
+function mount(t: TemplateResult): HTMLDivElement {
   const div = document.createElement("div");
   document.body.appendChild(div);
   render(t, div);
