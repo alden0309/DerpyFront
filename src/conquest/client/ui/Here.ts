@@ -67,7 +67,18 @@ import {
 import { num } from "../Tip";
 import { bondDocksButton, heldWord } from "./Bondage"; // LABOUR (r15)
 import { cardsAct, cardsPart, cardsTag } from "./CardsTable"; // EVENTS (r21)
-import { action, bar, breakdownTip, charLink, GameUi, nationLink, odds, openPerson, section, token } from "./Context";
+import {
+  action,
+  bar,
+  breakdownTip,
+  charLink,
+  GameUi,
+  nationLink,
+  odds,
+  openPerson,
+  section,
+  token,
+} from "./Context";
 import { diceAct, dicePart, diceTag } from "./DiceTable"; // DICE (r14)
 import { expedCallout } from "./Expeditions"; // GOV (r21)
 import { homeBanner, homePlace, homeTileName, homeTileSub } from "./Home"; // HOME (r12)
@@ -910,10 +921,7 @@ function presentRow(
   const tag = KIND_TAG[x.kind];
   const gone = state === "leaving" || state === "folding";
   return html`<li class="cq-present-item ${state}" data-c=${c.id}>
-    <button
-      class="cq-present-row"
-      @click=${() => openPerson(ui, c.id)}
-    >
+    <button class="cq-present-row" @click=${() => openPerson(ui, c.id)}>
       ${token(ui, c, "small", false)}
       <span class="cq-folk-text">
         <span class="cq-present-name"

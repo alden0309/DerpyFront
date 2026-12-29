@@ -92,6 +92,7 @@ import {
   TAB_DEFS,
   tabHead,
 } from "./ui/Nav";
+import { canUnpark, parkedName } from "./ui/Park"; // PEOPLE (r27)
 import { personPage } from "./ui/Sheet";
 import { forgetSteady, setSteadyRedraw, touched } from "./ui/Steady";
 import { tabPage } from "./ui/Tabs";
@@ -233,34 +234,6 @@ const NO_SET = new Set<number>();
 /** News big enough to be proclaimed: a rising, its victory, a revolution. */
 const PROCLAIMED =
   /has risen in arms|has carried|declares itself free|has driven the|gives way to|is proclaimed at/;
-
-/** PEOPLE (r27): what to call a window set aside, on the button back to it. */
-const PARKED: Partial<Record<Modal["k"], string>> = {
-  event: "the scene",
-  interact: "the scene",
-  outcome: "the scene",
-  battle: "the battle",
-  end: "the story's end",
-  tree: "the family tree",
-  dynasty: "the dynasty",
-  write: "your letter",
-  host: "the gathering",
-  school: "the schooling",
-  indenture: "the indenture",
-  articles: "the articles",
-  dice: "the dice table",
-  cards: "the card table",
-  startbiz: "the new business",
-  intrigue: "the scheme",
-  bond: "the bond",
-  trade: "the market",
-  finder: "I want to…",
-  guide: "the guide",
-};
-
-function parkedName(m: Modal): string {
-  return PARKED[m.k] ?? "the window";
-}
 
 @customElement("cq-game")
 export class GameView extends LitElement {
@@ -1790,9 +1763,7 @@ export class GameView extends LitElement {
   private unpark(): void {
     const m = this.parked;
     this.parked = null;
-    if (!m) return;
-    if (m.k === "event" && !this.life?.events.some((e) => e.id === m.id))
-      return;
+    if (!canUnpark(m, this.life)) return;
     hideTip();
     this.modalView = m;
   }

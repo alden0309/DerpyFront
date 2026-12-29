@@ -161,6 +161,9 @@ export function familyTreeSection(ui: GameUi): TemplateResult {
 export function familyTreeModal(ui: GameUi): TemplateResult {
   return html`<div class="cq-kin-modal">
     <h2 class="cq-h1">Your family</h2>
-    ${familyTreeView(ui, "modal", (c) => openPerson(ui, c)) /* PEOPLE (r27): the window steps aside, with a way back */}
+    ${
+      // PEOPLE (r27): the window steps aside, with a way back.
+      familyTreeView(ui, "modal", (c) => openPerson(ui, c))
+    }
   </div>`;
 }

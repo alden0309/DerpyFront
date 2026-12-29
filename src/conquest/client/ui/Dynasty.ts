@@ -102,7 +102,12 @@ function viewFor(t: DynChart): "tree" | "list" {
 
 // ---------------------------------------------------------------- a person
 
-function face(ui: GameUi, p: DynPerson, cls: string): TemplateResult {
+function face(
+  ui: GameUi,
+  p: DynPerson,
+  cls: string,
+  link = false,
+): TemplateResult {
   const c = p.c !== undefined ? ui.s.chars[p.c] : undefined;
   if (!c) return html`<span class="cq-portrait empty ${cls}"></span>`;
   const nat = ui.s.nations[c.nation];
@@ -114,9 +119,10 @@ function face(ui: GameUi, p: DynPerson, cls: string): TemplateResult {
       native: nat?.kind === "native" || c.religion === "native",
     },
     cls,
-    // PEOPLE (r27): the face opens their page (not once the game is over:
-    // the story stays up).
-    ui.s.over ? undefined : faceOpen(ui, c),
+    // PEOPLE (r27): the chosen one's face opens their page (not once the
+    // game is over: the story stays up). On the chart and the list a face is
+    // part of the card that chooses them.
+    link && !ui.s.over ? faceOpen(ui, c) : undefined,
   );
 }
 
@@ -322,7 +328,7 @@ export function lifePanel(
     : "";
   return html`<article class="cq-dyn-life" aria-live="polite">
     <header class="cq-dyn-life-head">
-      ${face(ui, p, "cq-dyn-life-face")}
+      ${face(ui, p, "cq-dyn-life-face", true)}
       <div>
         <h3 class="cq-h3">
           ${dynName(p)}${p.dead

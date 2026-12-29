@@ -17,7 +17,16 @@ import type { Character, Nation } from "../../engine/Types";
 import { flagFor } from "../Flags";
 import { nationName, people } from "../Text";
 import { movementCard } from "./Affairs";
-import { charLink, GameUi, more, nationLink, openPerson, provLink, section, token } from "./Context";
+import {
+  charLink,
+  GameUi,
+  more,
+  nationLink,
+  openPerson,
+  provLink,
+  section,
+  token,
+} from "./Context";
 import { crownWorldSection, nationCrown } from "./Crown"; // CROWN (r18)
 import { frontPage } from "./Gazette"; // SITE (r19): the gazettes, for watchers
 import { personRow } from "./Here";

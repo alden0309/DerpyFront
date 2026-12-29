@@ -127,10 +127,7 @@ export function playersSection(ui: GameUi): TemplateResult | typeof nothing {
           const op = opinionOf(ui.s, c, life).total;
           const tie = life.ties[c.id];
           return html`<li>
-            <button
-              class="cq-folk-row"
-              @click=${() => openPerson(ui, c.id)}
-            >
+            <button class="cq-folk-row" @click=${() => openPerson(ui, c.id)}>
               ${token(ui, c, "small", false)}
               <span class="cq-folk-text">
                 <b>${charName(c)}</b>

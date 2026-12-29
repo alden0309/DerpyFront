@@ -27,8 +27,7 @@ import type { Character, Life } from "../../engine/Types";
 import { arms } from "../Arms";
 import { Geo, loadGeo, provincePaths } from "../MapView";
 import type { GameUi } from "./Context";
-import { openPerson } from "./Context"; // PEOPLE (r27)
-import { token } from "./Context";
+import { openPerson, token } from "./Context"; // PEOPLE (r27)
 import { storyIcon } from "./StoryIcons";
 import { term } from "./Terms";
 
@@ -450,10 +449,7 @@ export class LifeStory extends LitElement {
     const s = ui.s;
     const who = (c: number, label: string, cls = "") =>
       s.chars[c]
-        ? html`<button
-            class="cq-link ${cls}"
-            @click=${() => openPerson(ui, c)}
-          >
+        ? html`<button class="cq-link ${cls}" @click=${() => openPerson(ui, c)}>
             ${label}
           </button>`
         : html`<span class=${cls}>${label}</span>`;

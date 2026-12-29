@@ -51,7 +51,15 @@ import {
   worksFor,
   yearOfDay,
 } from "../../engine/WorksCore";
-import { action, bar, charLink, GameUi, more, openPerson, section } from "./Context";
+import {
+  action,
+  bar,
+  charLink,
+  GameUi,
+  more,
+  openPerson,
+  section,
+} from "./Context";
 import { howTo, pageHead } from "./Nav";
 import { coins, price } from "./Price";
 import { term, termMark } from "./Terms";
