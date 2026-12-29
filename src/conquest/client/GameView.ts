@@ -234,6 +234,34 @@ const NO_SET = new Set<number>();
 const PROCLAIMED =
   /has risen in arms|has carried|declares itself free|has driven the|gives way to|is proclaimed at/;
 
+/** PEOPLE (r27): what to call a window set aside, on the button back to it. */
+const PARKED: Partial<Record<Modal["k"], string>> = {
+  event: "the scene",
+  interact: "the scene",
+  outcome: "the scene",
+  battle: "the battle",
+  end: "the story's end",
+  tree: "the family tree",
+  dynasty: "the dynasty",
+  write: "your letter",
+  host: "the gathering",
+  school: "the schooling",
+  indenture: "the indenture",
+  articles: "the articles",
+  dice: "the dice table",
+  cards: "the card table",
+  startbiz: "the new business",
+  intrigue: "the scheme",
+  bond: "the bond",
+  trade: "the market",
+  finder: "I want to…",
+  guide: "the guide",
+};
+
+function parkedName(m: Modal): string {
+  return PARKED[m.k] ?? "the window";
+}
+
 @customElement("cq-game")
 export class GameView extends LitElement {
   @property({ attribute: false }) net!: Net;
@@ -243,6 +271,8 @@ export class GameView extends LitElement {
   @state() private tick = 0;
   @state() private stack: DrawerView[] = [];
   @state() private modalView: Modal | null = null;
+  /** PEOPLE (r27): a window set aside to look at someone's page, to go back to. */
+  @state() private parked: Modal | null = null;
   @state() private mode: MapMode = "nation";
   @state() private log: LogLine[] = [];
   @state() private logOpen = false;
@@ -1742,6 +1772,31 @@ export class GameView extends LitElement {
     if (this.view) this.view.needsDraw = true;
   }
 
+  /**
+   * PEOPLE (r27): someone's page, from their face or name anywhere. A window
+   * that's open (a letter, a scene, the family tree, a table) steps aside,
+   * with a button in the drawer's bar to go back to it.
+   */
+  private person(c: number): void {
+    hideTip();
+    if (this.modalView) {
+      this.parked = this.modalView;
+      this.modalView = null;
+    }
+    this.open({ k: "char", c });
+  }
+
+  /** PEOPLE (r27): back to the window set aside, if it's still there to go back to. */
+  private unpark(): void {
+    const m = this.parked;
+    this.parked = null;
+    if (!m) return;
+    if (m.k === "event" && !this.life?.events.some((e) => e.id === m.id))
+      return;
+    hideTip();
+    this.modalView = m;
+  }
+
   private get ui(): GameUi {
     const life = this.life;
     const me = life ? (meOf(this.s, life) ?? null) : null;
@@ -1767,8 +1822,10 @@ export class GameView extends LitElement {
       modal: (m) => {
         hideTip();
         if (m?.k === "finder" && this.modalView?.k !== "finder") resetFinder();
+        if (m) this.parked = null; // PEOPLE (r27): another window now
         this.modalView = m;
       },
+      person: (c) => this.person(c), // PEOPLE (r27)
       focusProv: (p) => {
         this.selectedProv = p;
         this.view?.focus(p);
@@ -1853,14 +1910,27 @@ export class GameView extends LitElement {
         ${cur
           ? html`<aside class="cq-drawer" aria-label="Details">
               <div class="cq-drawer-bar">
-                ${this.stack.length > 1
-                  ? html`<button
-                      class="cq-btn quiet small"
-                      @click=${() => ui.back()}
-                    >
-                      ‹ Back
-                    </button>`
-                  : html`<span></span>`}
+                <span class="cq-drawer-backs">
+                  ${this.stack.length > 1
+                    ? html`<button
+                        class="cq-btn quiet small"
+                        @click=${() => ui.back()}
+                      >
+                        ‹ Back
+                      </button>`
+                    : nothing}
+                  ${
+                    // PEOPLE (r27): the window set aside for this page.
+                    this.parked && !this.modalView
+                      ? html`<button
+                          class="cq-btn small cq-unpark"
+                          @click=${() => this.unpark()}
+                        >
+                          ↩ Back to ${parkedName(this.parked)}
+                        </button>`
+                      : nothing
+                  }
+                </span>
                 <span class="cq-drawer-tools">
                   ${ui.life && !ui.life.watching
                     ? html`<button
@@ -2030,7 +2100,7 @@ export class GameView extends LitElement {
             class="cq-who"
             @click=${() => this.open({ k: "tab", tab: "you" })}
           >
-            ${token(ui, me, "banner-token")}
+            ${token(ui, me, "banner-token", false)}
             <span class="cq-who-text">
               <span class="cq-who-nation">${charName(me)}</span>
               <span class="cq-who-gov"

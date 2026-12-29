@@ -67,17 +67,7 @@ import {
 import { num } from "../Tip";
 import { bondDocksButton, heldWord } from "./Bondage"; // LABOUR (r15)
 import { cardsAct, cardsPart, cardsTag } from "./CardsTable"; // EVENTS (r21)
-import {
-  action,
-  bar,
-  breakdownTip,
-  charLink,
-  GameUi,
-  nationLink,
-  odds,
-  section,
-  token,
-} from "./Context";
+import { action, bar, breakdownTip, charLink, GameUi, nationLink, odds, openPerson, section, token } from "./Context";
 import { diceAct, dicePart, diceTag } from "./DiceTable"; // DICE (r14)
 import { expedCallout } from "./Expeditions"; // GOV (r21)
 import { homeBanner, homePlace, homeTileName, homeTileSub } from "./Home"; // HOME (r12)
@@ -551,8 +541,8 @@ export function personRow(ui: GameUi, c: Character): TemplateResult {
   const op = life && life.c >= 0 ? opinionOf(s, c, life) : null;
   const tie = life?.ties[c.id];
   return html`<li>
-    <button class="cq-folk-row" @click=${() => ui.open({ k: "char", c: c.id })}>
-      ${token(ui, c, "small")}
+    <button class="cq-folk-row" @click=${() => openPerson(ui, c.id)}>
+      ${token(ui, c, "small", false)}
       <span class="cq-folk-text">
         <b>${charName(c)}</b>
         <span class="cq-muted small"
@@ -922,9 +912,9 @@ function presentRow(
   return html`<li class="cq-present-item ${state}" data-c=${c.id}>
     <button
       class="cq-present-row"
-      @click=${() => ui.open({ k: "char", c: c.id })}
+      @click=${() => openPerson(ui, c.id)}
     >
-      ${token(ui, c, "small")}
+      ${token(ui, c, "small", false)}
       <span class="cq-folk-text">
         <span class="cq-present-name"
           ><b>${charName(c)}</b>${tie

@@ -34,7 +34,7 @@ import { portrait } from "../Portrait";
 import { indoors, sceneArt, sceneSound } from "../SceneArt";
 import { play } from "../Sound";
 import { GOOD_NAMES } from "../Text";
-import type { GameUi } from "./Context";
+import { faceOpen, type GameUi } from "./Context";
 import { duelScene } from "./DuelScene"; // HOME (r12)
 import { roleOf } from "./Here";
 import { deathPanel, teachPanel } from "./LifeR21"; // LIFE (r21)
@@ -99,6 +99,7 @@ function figure(
         bare: true,
       },
       "scene",
+      faceOpen(ui, c), // PEOPLE (r27): their page, from the scene
     )}
     ${reaction
       ? html`<span class="cq-reaction ${expr}">${reaction}</span>`

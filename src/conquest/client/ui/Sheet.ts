@@ -183,7 +183,7 @@ export function youTab(ui: GameUi): TemplateResult {
   const child = isChildLife(s, life);
   const station = stationOf(s, life);
   return html`<header class="cq-sheet-top">
-      ${token(ui, me, "xl")}
+      ${token(ui, me, "xl", false)}
       <div class="cq-sheet-who">
         <p class="cq-kicker">${lifeTitle(s, life)}</p>
         <h2 class="cq-h1">${charName(me)}</h2>
@@ -575,7 +575,7 @@ export function personPage(ui: GameUi, cId: number): TemplateResult {
   // LABOUR2 (r21): someone held in bondage: where they live and work, their family; no free person's dealings.
   if (showBoundPage(c)) return boundPersonPage(ui, c);
   return html`<header class="cq-sheet-top">
-      ${token(ui, c, "xl")}
+      ${token(ui, c, "xl", false)}
       <div class="cq-sheet-who">
         <p class="cq-kicker">${offices[0]?.label ?? roleOf(ui, c)}</p>
         <h2 class="cq-h1">${charName(c)}</h2>

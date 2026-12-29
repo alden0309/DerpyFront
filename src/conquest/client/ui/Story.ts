@@ -27,6 +27,7 @@ import type { Character, Life } from "../../engine/Types";
 import { arms } from "../Arms";
 import { Geo, loadGeo, provincePaths } from "../MapView";
 import type { GameUi } from "./Context";
+import { openPerson } from "./Context"; // PEOPLE (r27)
 import { token } from "./Context";
 import { storyIcon } from "./StoryIcons";
 import { term } from "./Terms";
@@ -451,7 +452,7 @@ export class LifeStory extends LitElement {
       s.chars[c]
         ? html`<button
             class="cq-link ${cls}"
-            @click=${() => ui.open({ k: "char", c })}
+            @click=${() => openPerson(ui, c)}
           >
             ${label}
           </button>`
@@ -522,7 +523,7 @@ export class LifeStory extends LitElement {
             ${char
               ? html`<button
                   class="cq-link"
-                  @click=${() => ui.open({ k: "char", c: c.c })}
+                  @click=${() => openPerson(ui, c.c)}
                 >
                   ${c.name}
                 </button>`
@@ -545,9 +546,9 @@ export class LifeStory extends LitElement {
                       html`<li>
                         <button
                           class="cq-chron-person"
-                          @click=${() => ui.open({ k: "char", c: p.c })}
+                          @click=${() => openPerson(ui, p.c)}
                         >
-                          ${token(ui, s.chars[p.c], "small")}
+                          ${token(ui, s.chars[p.c], "small", false)}
                           <span><b>${p.name}</b><small>${p.role}</small></span>
                         </button>
                       </li>`,

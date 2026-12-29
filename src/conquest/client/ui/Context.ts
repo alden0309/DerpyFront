@@ -16,7 +16,7 @@ import type {
   PersonAct,
 } from "../../engine/Types";
 import { flagFor } from "../Flags";
-import { portrait } from "../Portrait";
+import { type FaceOpen, portrait } from "../Portrait";
 import { nationName } from "../Text";
 import { num, plain, TipContent } from "../Tip";
 
@@ -126,13 +126,47 @@ export interface GameUi {
   redraw(): void;
   /** SITE (r19): watching from Derp Land (no seat: nothing can be done). */
   watcher?: boolean;
+  /**
+   * PEOPLE (r27): open someone's page from anywhere, a window included (it's
+   * set aside, with a way back to it). `openPerson` calls it.
+   */
+  person?(c: number): void;
 }
 
-/** Someone's portrait, framed, sized by `cls` (xl, banner-token, or small). */
+/**
+ * PEOPLE (r27): someone's page, opened from their face or their name: the
+ * one way every portrait does it. From inside a window (a letter, a scene,
+ * the family tree) the window steps aside, with a way back to it.
+ */
+export function openPerson(ui: GameUi, cId: number): void {
+  if (!ui.s.chars[cId]) return;
+  if (ui.person) ui.person(cId);
+  else ui.open({ k: "char", c: cId });
+}
+
+/** PEOPLE (r27): what makes a face open its sitter's page; none for someone with no page. */
+export function faceOpen(
+  ui: GameUi,
+  c: Character | undefined,
+): FaceOpen | undefined {
+  if (!c || !ui.s.chars[c.id]) return undefined;
+  const mine = !!ui.me && ui.me.id === c.id;
+  return {
+    label: mine ? "Your page" : `${charName(c)}: open their page`,
+    go: () => openPerson(ui, c.id),
+  };
+}
+
+/**
+ * Someone's portrait, framed, sized by `cls` (xl, banner-token, or small).
+ * PEOPLE (r27): it opens their page (`link`), unless it's already inside
+ * something that does.
+ */
 export function token(
   ui: GameUi,
   c: Character | undefined,
   cls = "",
+  link = true,
 ): TemplateResult {
   const n = c ? ui.s.nations[c.nation] : undefined;
   const life = c ? lifeOfChar(ui.s, c.id) : undefined;
@@ -144,6 +178,7 @@ export function token(
       native: n?.kind === "native" || c?.religion === "native",
     },
     cls,
+    link ? faceOpen(ui, c) : undefined,
   );
   return life
     ? html`<span class="cq-sitter played" style="--frame:${life.frame}"
@@ -158,10 +193,7 @@ export function charLink(
   withAge = true,
 ): TemplateResult {
   if (!c) return html`<span class="cq-muted">nobody</span>`;
-  return html`<button
-    class="cq-link"
-    @click=${() => ui.open({ k: "char", c: c.id })}
-  >
+  return html`<button class="cq-link" @click=${() => openPerson(ui, c.id)}>
     ${charName(c)}${withAge && c.alive
       ? html`<span class="cq-muted"> (${ageOf(ui.s, c)})</span>`
       : nothing}

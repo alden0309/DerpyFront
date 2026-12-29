@@ -52,7 +52,7 @@ import { portrait } from "../Portrait";
 import { sceneArt } from "../SceneArt";
 import { play, playDice } from "../Sound";
 import { num } from "../Tip";
-import { breakdownTip, type GameUi, token } from "./Context";
+import { breakdownTip, faceOpen, type GameUi, token } from "./Context";
 import { storyLines, tableStory } from "./DiceLog"; // FIXES (r15)
 import { roleOf } from "./Here";
 import type { PlacePart } from "./Livelihood";
@@ -528,6 +528,7 @@ function seatView(
           size: "l",
         },
         "cq-dice-likeness",
+        faceOpen(ui, c), // PEOPLE (r27)
       )}
       ${order >= 0
         ? html`<span class="cq-dice-order" aria-hidden="true"

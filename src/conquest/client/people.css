@@ -1,0 +1,52 @@
+/* PEOPLE (r27): every face opens its sitter's page: it looks it. */
+
+.cq-portrait.cq-face {
+  cursor: pointer;
+  transition:
+    box-shadow 0.15s ease,
+    filter 0.15s ease;
+}
+.cq-portrait.cq-face:hover {
+  box-shadow:
+    0 0 0 1px rgba(60, 40, 15, 0.75),
+    0 0 0 3px rgba(240, 210, 122, 0.85),
+    0 2px 6px rgba(43, 29, 18, 0.5);
+}
+.cq-portrait.cq-face:hover > img,
+.cq-portrait.cq-face:hover > svg {
+  filter: brightness(1.08);
+}
+.cq-portrait.cq-face:focus-visible {
+  outline: 2px solid #f0d27a;
+  outline-offset: 2px;
+}
+.cq-portrait.cq-face:active {
+  box-shadow:
+    0 0 0 1px rgba(60, 40, 15, 0.75),
+    0 0 0 2px rgba(240, 210, 122, 0.95);
+}
+
+/* Cut out in a scene, a frame's ring would sit oddly: a glow instead. */
+.cq-scene-figure > .cq-portrait.bare.cq-face:hover,
+.cq-scene-figure > .cq-portrait.bare.cq-face:active {
+  box-shadow: none;
+  filter: drop-shadow(0 0 7px rgba(240, 210, 122, 0.8));
+}
+.cq-scene-figure > .cq-portrait.bare.cq-face:hover > svg,
+.cq-scene-figure > .cq-portrait.bare.cq-face:hover > img {
+  filter: none;
+}
+
+/* The drawer's way back: to the page before, and to a window set aside. */
+.cq-drawer-backs {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.cq-unpark {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 14rem;
+}

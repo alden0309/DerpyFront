@@ -31,6 +31,7 @@ import type { Life } from "../../engine/Types";
 import { arms } from "../Arms";
 import { portrait } from "../Portrait";
 import type { GameUi } from "./Context";
+import { faceOpen, openPerson } from "./Context"; // PEOPLE (r27)
 import { kinView } from "./KinView";
 import { pageHead } from "./Nav";
 import { storyIcon } from "./StoryIcons";
@@ -113,6 +114,9 @@ function face(ui: GameUi, p: DynPerson, cls: string): TemplateResult {
       native: nat?.kind === "native" || c.religion === "native",
     },
     cls,
+    // PEOPLE (r27): the face opens their page (not once the game is over:
+    // the story stays up).
+    ui.s.over ? undefined : faceOpen(ui, c),
   );
 }
 
@@ -308,10 +312,10 @@ export function lifePanel(
       <dt>${label}</dt>
       <dd>${value}</dd>
     </div>`;
+  // PEOPLE (r27): from the big window, it steps aside (with a way back).
   const open = () => {
     if (p.c === undefined) return;
-    if (inModal) ui.modal(null);
-    ui.open({ k: "char", c: p.c });
+    openPerson(ui, p.c);
   };
   const deathLine = p.dead
     ? `Died${p.died !== null ? ` in ${p.died}` : p.young ? " young" : ""}${p.cause ? `, ${p.cause}` : ""}.`
