@@ -1,0 +1,182 @@
+// DTD: Derp Theft Dorpu's engine: the world's surfaces, the physics, the
+// deterministic traffic, the GPS.
+
+import { describe, expect, it } from "vitest";
+import { CARS, carSpeed, newCar, newWalker, stepCar, stepWalker } from "../../src/dorpu/engine/Physics";
+import { planRoute } from "../../src/dorpu/engine/Route";
+import { Pedestrians, Traffic } from "../../src/dorpu/engine/Traffic";
+import { World } from "../../src/dorpu/engine/World";
+import { testWorld } from "./Fixture";
+
+const world = () => new World(testWorld());
+
+describe("World", () => {
+  it("knows the street, the viaduct above it, and the ramp between", () => {
+    const w = world();
+    expect(w.surface(50, 0, 0).h).toBe(0);
+    expect(w.surface(50, 0, 0).e).toBeGreaterThanOrEqual(0);
+    // on the highway deck
+    expect(w.surface(150, 450, 7).h).toBeCloseTo(7, 5);
+    // under it: the deck is overhead, so it's the ground
+    expect(w.surface(150, 450, 0).h).toBe(0);
+    // halfway up the ramp
+    expect(w.surface(0, 375, 3.5).h).toBeCloseTo(3.5, 1);
+  });
+
+  it("has lakes and solid buildings", () => {
+    const w = world();
+    expect(w.inWater(250, 250)).toBe(true);
+    expect(w.inWater(150, 150)).toBe(false);
+    expect(w.solidAt(50, 50, 5)).toBe(true);
+    expect(w.solidAt(50, 50, 11)).toBe(false);
+    const p = w.pushOut(39.8, 50, 0, 0.5);
+    expect(p).not.toBeNull();
+    expect(p!.x).toBeLessThan(0);
+  });
+
+  it("names where you are", () => {
+    const w = world();
+    expect(w.districtAt(150, 150)).toBe("Downtown");
+    expect(w.streetAt(100, 50)).toBe("Orange Ave");
+  });
+});
+
+describe("Physics", () => {
+  it("a car speeds up to its top speed and no further", () => {
+    const w = world();
+    const spec = CARS[0];
+    const s = newCar(0, 100, 0, 0);
+    for (let i = 0; i < 60 * 6; i++) stepCar(w, spec, s, { throttle: 1, steer: 0, handbrake: false }, 1 / 60);
+    expect(carSpeed(s)).toBeGreaterThan(spec.maxSpeed * 0.6);
+    expect(carSpeed(s)).toBeLessThanOrEqual(spec.maxSpeed + 0.01);
+  });
+
+  it("the viaduct's barriers hold", () => {
+    const w = world();
+    const spec = CARS[4];
+    // on the deck, steering hard off its side
+    const s = newCar(150, 450, 7, 0);
+    for (let i = 0; i < 60 * 3; i++) stepCar(w, spec, s, { throttle: 1, steer: 1, handbrake: false }, 1 / 60);
+    expect(s.z).toBeGreaterThan(6);
+    expect(Math.abs(s.y - 450)).toBeLessThan(13);
+  });
+
+  it("a car bounces off a building", () => {
+    const w = world();
+    const s = newCar(20, 50, 0, 0);
+    s.vx = 20;
+    for (let i = 0; i < 90; i++) stepCar(w, CARS[0], s, { throttle: 1, steer: 0, handbrake: false }, 1 / 60);
+    expect(s.x).toBeLessThan(40);
+    expect(s.hp).toBeLessThan(100);
+  });
+
+  it("people walk, jump, land and swim", () => {
+    const w = world();
+    const p = newWalker(150, 150, 0);
+    stepWalker(w, p, { mx: 1, my: 0, run: false, jump: true }, 1 / 60);
+    expect(p.onGround).toBe(false);
+    for (let i = 0; i < 120; i++) stepWalker(w, p, { mx: 1, my: 0, run: false, jump: false }, 1 / 60);
+    expect(p.onGround).toBe(true);
+    expect(p.x).toBeGreaterThan(155);
+    const s = newWalker(250, 250, 0);
+    for (let i = 0; i < 60; i++) stepWalker(w, s, { mx: 0, my: 0, run: false, jump: false }, 1 / 60);
+    expect(s.swimming).toBe(true);
+  });
+});
+
+describe("Traffic", () => {
+  it("every client sees the same cars, however its frames fall", () => {
+    const w = world();
+    const a = new Traffic(w, 42, 20);
+    const b = new Traffic(w, 42, 20);
+    for (let t = 0; t <= 300; t += 1 / 60) a.update(t, []);
+    for (let t = 0; t <= 300; t += 0.25) b.update(t, []);
+    a.update(300, []);
+    b.update(300, []);
+    a.movers.forEach((m, i) => {
+      expect(m.x).toBeCloseTo(b.movers[i].x, 4);
+      expect(m.y).toBeCloseTo(b.movers[i].y, 4);
+    });
+  });
+
+  it("someone joining late sees the same city", () => {
+    const w = world();
+    const early = new Traffic(w, 7, 15);
+    for (let t = 0; t <= 400; t += 0.1) early.update(t, []);
+    const late = new Traffic(w, 7, 15);
+    late.update(400, []);
+    early.update(400, []);
+    early.movers.forEach((m, i) => {
+      expect(m.x).toBeCloseTo(late.movers[i].x, 4);
+      expect(m.y).toBeCloseTo(late.movers[i].y, 4);
+    });
+  });
+
+  it("a different seed is a different city", () => {
+    const w = world();
+    const a = new Traffic(w, 1, 10);
+    const b = new Traffic(w, 2, 10);
+    a.update(10, []);
+    b.update(10, []);
+    expect(a.movers.map((m) => m.x)).not.toEqual(b.movers.map((m) => m.x));
+  });
+
+  it("a car waits for a player in the road, then catches up", () => {
+    const w = world();
+    const t = new Traffic(w, 3, 1);
+    const free = new Traffic(w, 3, 1);
+    t.update(5, []);
+    const m = t.movers[0];
+    const blocker = { x: m.x + Math.cos(m.heading) * 4, y: m.y + Math.sin(m.heading) * 4, r: 0.6 };
+    const at = { x: m.x, y: m.y };
+    for (let k = 1; k <= 60; k++) t.update(5 + k / 30, [blocker]);
+    expect(Math.hypot(t.movers[0].x - at.x, t.movers[0].y - at.y)).toBeLessThan(0.01);
+    expect(t.movers[0].lag).toBeGreaterThan(1.5);
+    // gone: it makes up the time and rejoins its timetable
+    for (let k = 0; k <= 30 * 60; k++) t.update(7 + k / 30, []);
+    free.update(7 + 60, []);
+    expect(t.movers[0].lag).toBe(0);
+    expect(t.movers[0].x).toBeCloseTo(free.movers[0].x, 3);
+  });
+
+  it("a car someone takes is gone until its next trip", () => {
+    const w = world();
+    const t = new Traffic(w, 5, 3);
+    t.update(1, []);
+    t.take(1);
+    t.update(2, []);
+    expect(t.movers[1].visible).toBe(false);
+    for (let s = 2; s < 500; s += 0.5) t.update(s, []);
+    expect(t.movers[1].visible).toBe(true);
+  });
+
+  it("someone knocked out gets back up; someone down for good is gone", () => {
+    const w = world();
+    const p = new Pedestrians(w, 9, 4);
+    p.update(1, []);
+    p.knock(0, 20, true);
+    p.knock(1, 20, false);
+    p.update(10, []);
+    expect(p.isDown(0)).toBe(true);
+    expect(p.movers[0].visible).toBe(true);
+    const lying = { x: p.movers[0].x, y: p.movers[0].y };
+    p.update(15, []);
+    expect(p.movers[0].x).toBe(lying.x);
+    p.update(21, []);
+    p.update(22, []);
+    expect(p.isDown(0)).toBe(false);
+    expect(p.movers[0].visible).toBe(true);
+    expect(p.movers[1].visible).toBe(false);
+  });
+});
+
+describe("Route", () => {
+  it("finds the drive across the grid", () => {
+    const w = world();
+    const r = planRoute(w, 0, 0, 300, 300);
+    expect(r).not.toBeNull();
+    expect(r!.length).toBeGreaterThan(590);
+    expect(r!.length).toBeLessThan(620);
+    expect(r!.pts.slice(0, 2)).toEqual([0, 0]);
+  });
+});

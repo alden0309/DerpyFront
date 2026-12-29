@@ -236,8 +236,6 @@ abstract class Timetable<M extends Mover> {
 }
 
 export class Traffic extends Timetable<TrafficCar> {
-  private grid = new Map<number, TrafficCar[]>();
-
   constructor(world: World, seed: number, count: number) {
     super(world, seed);
     const usable = world.edges.filter((e) => this.canUse(e));
@@ -276,8 +274,10 @@ export class Traffic extends Timetable<TrafficCar> {
     return e.kind !== "path";
   }
 
-  protected speedOn(e: Edge, m: TrafficCar): number {
-    return ROAD_SPEC[e.kind].speed * (0.9 + 0.1 * ((m.id * 7) % 3) / 2);
+  protected speedOn(e: Edge): number {
+    // everyone at the same pace on a road, so nobody catches up with the
+    // car ahead (no queueing to work out, so every client agrees)
+    return ROAD_SPEC[e.kind].speed;
   }
 
   protected place(m: TrafficCar, e: Edge, along: number, dir: 1 | -1): void {
@@ -289,20 +289,6 @@ export class Traffic extends Timetable<TrafficCar> {
     m.y = p.y;
     m.z = p.h;
     m.heading = dir === 1 ? p.heading : p.heading + Math.PI;
-  }
-
-  update(t: number, blockers: Blocker[], near?: { x: number; y: number; r: number }): void {
-    // NPCs queue behind each other near players: a grid of last frame's cars
-    this.grid.clear();
-    for (const m of this.movers) {
-      if (!m.visible) continue;
-      if (near && Math.hypot(m.x - near.x, m.y - near.y) > near.r) continue;
-      const k = gridKey(m.x, m.y);
-      let l = this.grid.get(k);
-      if (!l) this.grid.set(k, (l = []));
-      l.push(m);
-    }
-    super.update(t, blockers, near);
   }
 
   protected isBlocked(m: TrafficCar, blockers: Blocker[]): boolean {
@@ -317,18 +303,6 @@ export class Traffic extends Timetable<TrafficCar> {
       return l < 1.4 + r * 0.5;
     };
     for (const b of blockers) if (ahead(b.x, b.y, b.r)) return true;
-    const gx = Math.floor(m.x / 16);
-    const gy = Math.floor(m.y / 16);
-    for (let dx = -1; dx <= 1; dx++) {
-      for (let dy = -1; dy <= 1; dy++) {
-        for (const o of this.grid.get((gx + dx) * 100003 + (gy + dy)) ?? []) {
-          if (o === m || Math.abs(o.z - m.z) > 2) continue;
-          // only a car going the same way (not oncoming traffic)
-          if (Math.cos(o.heading - m.heading) < 0.5) continue;
-          if (ahead(o.x, o.y, 1.6)) return true;
-        }
-      }
-    }
     return false;
   }
 }
@@ -391,8 +365,6 @@ export class Pedestrians extends Timetable<Walker> {
     return false;
   }
 }
-
-const gridKey = (x: number, y: number) => Math.floor(x / 16) * 100003 + Math.floor(y / 16);
 
 function weighted(r: Rand, w: number[]): number {
   let total = 0;

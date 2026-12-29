@@ -456,6 +456,15 @@ function simplify(pts: Pt[], tol: number): Pt[] {
 const nodeKeys = [...new Set(chains.flatMap((c) => [c.a, c.b]))];
 const nodePos = new Map(nodeKeys.map((k) => [k, W(k.split(",").map(Number) as Pt)]));
 const rep = new Map<string, string>();
+// I-4's own nodes never merge with the streets under it (or a street would
+// climb onto the viaduct): only nodes on the same level do.
+const level = new Map<string, number>();
+for (const c of chains) {
+  for (const k of [c.a, c.b]) {
+    const v = c.kind === "hwy" ? 2 : c.kind === "ramp" ? 1 : 0;
+    level.set(k, Math.max(level.get(k) ?? 0, v));
+  }
+}
 {
   const cell = 6;
   const grid = new Map<string, string[]>();
@@ -473,7 +482,7 @@ const rep = new Map<string, string>();
       for (let dy = -1; dy <= 1; dy++) {
         for (const o of grid.get(`${gx + dx},${gy + dy}`) ?? []) {
           const [ox, oy] = nodePos.get(o)!;
-          if (Math.hypot(ox - x, oy - y) < cell) {
+          if (Math.hypot(ox - x, oy - y) < cell && level.get(o) === level.get(k)) {
             const ra = findRep(o);
             const rb = findRep(k);
             if (ra !== rb) rep.set(rb, ra);
@@ -548,6 +557,32 @@ for (const c of chains) {
     n: nameOf(c.name),
     p: pts.slice(1, -1).flatMap(([x, y]) => [round(x), round(y)]),
   });
+}
+
+// A street that meets I-4's line in the data passes under it here: it
+// gets a node of its own on the ground (only ramps climb).
+{
+  const twin = new Map<number, number>();
+  for (const r of roads) {
+    if (r.k !== "st" && r.k !== "art") continue;
+    for (const end of ["a", "b"] as const) {
+      const n = r[end];
+      if (!nodeKind.get(n)?.has("hwy")) continue;
+      let t = twin.get(n);
+      if (t === undefined) {
+        t = nodes.length / 3;
+        nodes.push(nodes[n * 3], nodes[n * 3 + 1], 0);
+        twin.set(n, t);
+        nodeKind.set(t, new Set());
+      }
+      nodeKind.get(t)!.add(r.k);
+      r[end] = t;
+    }
+  }
+  for (const [n] of twin) {
+    const still = roads.some((r) => (r.a === n || r.b === n) && r.k !== "st" && r.k !== "art");
+    if (still) nodeKind.set(n, new Set(roads.filter((r) => r.a === n || r.b === n).map((r) => r.k)));
+  }
 }
 
 // Heights: I-4 runs up on its viaduct; a ramp climbs from the street to it.
@@ -691,7 +726,7 @@ const pois: PoiDef[] = [
   P("flip_house", "The Flip-Flop House", "flip", at(-81.4704, 28.4363), 34, 34, DRIVE_ROT),
   P("souvenirs", "Souvenir Galaxy", "shop", at(-81.4600, 28.4630), 60, 40, DRIVE_ROT),
   P("timeshare", "Dez's Dream Timeshares", "kiosk", at(-81.4713, 28.4488), 16, 10, DRIVE_ROT),
-  P("gator_putt", "Gator Putt Mini Golf", "golf", at(-81.4724, 28.4400), 44, 34, DRIVE_ROT),
+  P("bongo_golf", "Bongo River Golf", "golf", at(-81.4724, 28.4400), 110, 80, DRIVE_ROT),
 ];
 
 // Wonderwhelm: laid out by hand in the corridor's frame.

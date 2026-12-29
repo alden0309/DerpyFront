@@ -522,7 +522,6 @@ export function solidOfPoi(
     case "arena":
     case "opera":
     case "tower":
-    case "station":
     case "convention":
     case "flip":
     case "shop":

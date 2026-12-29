@@ -128,7 +128,7 @@ export function stepCar(
       else vF = Math.max(-spec.maxSpeed * 0.3, vF + spec.accel * 0.7 * thr * dt);
     } else {
       // rolling to a stop
-      vF -= Math.sign(vF) * Math.min(Math.abs(vF), (1.2 + 0.015 * vF * vF) * dt);
+      vF -= Math.sign(vF) * Math.min(Math.abs(vF), (1.2 + 0.006 * vF * vF) * dt);
     }
     if (inp.handbrake) vF -= Math.sign(vF) * Math.min(Math.abs(vF), 9 * dt);
     const grip = inp.handbrake ? spec.grip * 0.18 : spec.grip;

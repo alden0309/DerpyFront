@@ -60,13 +60,13 @@ interface Parked {
 }
 
 const FIXED = 1 / 60;
-const TRAFFIC_COUNT = 150;
-const PED_COUNT = 260;
+const TRAFFIC_COUNT = 220;
+const PED_COUNT = 420;
 
 class Game implements GameHandle {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
-  private readonly camera = new THREE.PerspectiveCamera(62, 1, 0.3, 4000);
+  private readonly camera = new THREE.PerspectiveCamera(62, 1, 0.3, 5000);
   private readonly world: World;
   private sky!: SkyRig;
   private city!: City;
@@ -133,7 +133,7 @@ class Game implements GameHandle {
     this.renderer.toneMappingExposure = 0.95;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = this.shadows;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.canvas = this.renderer.domElement;
     this.canvas.className = "dp-canvas";
     this.canvas.tabIndex = 0;
@@ -149,7 +149,7 @@ class Game implements GameHandle {
     this.scene.add(this.city.root);
     this.landmarks = buildLandmarks(this.world, this.shadows);
     this.scene.add(this.landmarks.root);
-    this.people = new PeopleRenderer(this.scene, 380, this.shadows);
+    this.people = new PeopleRenderer(this.scene, 420, this.shadows);
     this.cars = new CarRenderer(this.scene, 70, this.shadows);
     this.traffic = new Traffic(this.world, this.seed, TRAFFIC_COUNT);
     this.peds = new Pedestrians(this.world, this.seed, PED_COUNT);
@@ -467,7 +467,8 @@ class Game implements GameHandle {
     return {
       x: c.x + lx * side - Math.cos(c.heading) * 0.15,
       y: c.y + ly * side - Math.sin(c.heading) * 0.15,
-      z: c.z + (spec.kind === "cart" ? 0.35 : 0.3),
+      // seated so the head sits just under the roof
+      z: c.z + Math.min(0.3, spec.height - 1.48),
       heading: c.heading,
       phase: 0,
       swing: 0,

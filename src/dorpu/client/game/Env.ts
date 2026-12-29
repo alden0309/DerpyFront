@@ -105,7 +105,7 @@ export function buildingMaterial(): THREE.MeshStandardMaterial {
           float upper = step(3.6, v);
           if (st == 2) upper = upper * step(0.5, fract(cell.y * 0.5)); // small shops: fewer upper windows
           dpWin = facade * max(w * (st == 3 ? 1.0 : upper), shopFront) * (st == 6 ? 0.0 : 1.0);
-          dpLit = step(0.55, dpHash(floor(cell) + floor(vDpW.xz / 40.0))) * dpWin;
+          dpLit = step(0.62, dpHash(floor(cell) + floor(vDpW.xz / 40.0))) * dpWin;
           vec3 glass = mix(vec3(0.16, 0.22, 0.28), vec3(0.32, 0.42, 0.5), step(0.5, f.y));
           if (st == 0) glass = vec3(0.24, 0.36, 0.46);
           diffuseColor.rgb = mix(diffuseColor.rgb, glass, dpWin * 0.92);
@@ -116,7 +116,7 @@ export function buildingMaterial(): THREE.MeshStandardMaterial {
         }
       `,
       afterRoughness: "roughnessFactor = mix(roughnessFactor, 0.18, dpWin);",
-      afterEmissive: "totalEmissiveRadiance += dpLit * uNight * vec3(1.0, 0.78, 0.45) * 1.15;",
+      afterEmissive: "totalEmissiveRadiance += dpLit * uNight * vec3(1.0, 0.7, 0.36) * 0.75;",
     },
   );
   return m;

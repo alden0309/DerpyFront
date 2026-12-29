@@ -26,7 +26,13 @@ app.use("/derpy/api", derpyApiRouter());
 const vite = await createVite({
   root: ROOT,
   configFile: path.join(ROOT, "vite.config.ts"),
-  server: { middlewareMode: true, hmr: { server }, watch: { ignored: ["**/static/**", "**/node_modules/**"] } },
+  server: {
+    middlewareMode: true,
+    hmr: { server },
+    watch: { ignored: ["**/static/**", "**/node_modules/**"] },
+    // a worktree's node_modules may be a link to the main checkout's
+    fs: { allow: [ROOT, path.resolve(fs.realpathSync(path.join(ROOT, "node_modules/lit")), "../..")] },
+  },
   appType: "custom",
 });
 // (the pages first: the site's Vite plugins rewrite page requests)
@@ -36,7 +42,11 @@ for (const [route, file] of [
 ] as const) {
   app.get(route, async (req, res, next) => {
     try {
-      const html = await vite.transformIndexHtml(req.originalUrl, fs.readFileSync(path.join(ROOT, file), "utf8"));
+      // (not transformIndexHtml: the site's HTML plugin would swap in
+      // DerpyFront's page)
+      const html = fs
+        .readFileSync(path.join(ROOT, file), "utf8")
+        .replace("<head>", '<head>\n    <script type="module" src="/@vite/client"></script>');
       res.type("html").send(html);
     } catch (e) {
       next(e);

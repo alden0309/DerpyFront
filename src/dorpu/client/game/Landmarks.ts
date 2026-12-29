@@ -167,7 +167,7 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
         rim2.position.z = 1.6;
         const led = new THREE.MeshBasicMaterial({ color: 0xff5fa2 });
         mats.push(led);
-        const glow = mesh(new THREE.TorusGeometry(R + 0.55, 0.18, 6, 96), led, wheel);
+        const glow = mesh(new THREE.TorusGeometry(R + 0.6, 0.4, 6, 96), led, wheel);
         glow.castShadow = false;
         for (let i = 0; i < 16; i++) {
           const a = (i / 16) * Math.PI * 2;
@@ -226,7 +226,6 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
       case "civic": {
         box(g, M.concrete, W, 30, D);
         box(g, M.glass, W * 0.7, 10, D * 0.7, 0, 30);
-        box(g, M.concrete, W * 1.4, 0.4, D * 1.6, 0, 0, 0);
         signBoard(g, "CITY HALL", 14, 2, 0, 5, D / 2 + 0.05, 0, { bg: "#f6f3ec", fg: "#3a3c40" });
         break;
       }

@@ -112,6 +112,7 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
   };
 
   // ---------------------------------------------------------- roads
+  const pillarSpots: { x: number; y: number; h: number; a: number; w: number }[] = [];
   for (const e of world.edges) {
     const n = e.pts.length / 2;
     const mid = Math.floor(n / 2);
@@ -220,12 +221,20 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
     }
   }
 
-  /** A vertical strip along the edge at lateral offset `lat`, from h+a to h+b. */
-  function wall(g: Geo, e: Edge, hs: Float64Array, lat: number, a: number, b: number) {
+  /**
+   * A vertical strip along the edge at lateral offset `lat`, from h+a to
+   * h+b, left open for `skip0` metres at the start and `skip1` at the end
+   * (where a ramp joins the highway).
+   */
+  function wall(g: Geo, e: Edge, hs: Float64Array, lat: number, a: number, b: number, skip0 = 0, skip1 = 0) {
     const n = e.pts.length / 2;
     let p0 = -1;
     let p1 = -1;
     for (let i = 0; i < n; i++) {
+      if (e.cum[i] < skip0 || e.cum[i] > e.len - skip1) {
+        p0 = p1 = -1;
+        continue;
+      }
       const x = e.pts[i * 2];
       const y = e.pts[i * 2 + 1];
       const ia = Math.max(0, i - 1);
@@ -252,15 +261,19 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
     }
   }
 
-  const pillarSpots: { x: number; y: number; h: number; a: number; w: number }[] = [];
   function viaduct(t: Tile, e: Edge, hs: Float64Array) {
     const g = t.walls;
     const half = e.half;
     ribbon(g, e, hs.map((h) => h - 1.1), -half - 0.3, half + 0.3, 0, 0, 1, false);
-    wall(g, e, hs, -half - 0.3, -1.1, 0.95);
-    wall(g, e, hs, half + 0.3, -1.1, 0.95);
-    wall(g, e, hs, -half + 0.1, 0, 0.95);
-    wall(g, e, hs, half - 0.1, 0, 0.95);
+    // barriers open where another raised road joins (a ramp onto I-4)
+    const joins = (n: number) => world.nodes[n].edges.filter((id) => id !== e.id && world.edges[id].raised).length > 0;
+    const open = (n: number) => (joins(n) ? (e.kind === "ramp" ? 45 : 28) : 0);
+    const s0 = open(e.a);
+    const s1 = open(e.b);
+    wall(g, e, hs, -half - 0.3, -1.1, 0.0);
+    wall(g, e, hs, half + 0.3, -1.1, 0.0);
+    wall(g, e, hs, -half + 0.1, 0, 0.95, s0, s1);
+    wall(g, e, hs, half - 0.1, 0, 0.95, s0, s1);
     if (e.kind === "hwy") {
       wall(g, e, hs, -0.3, 0, 0.85);
       wall(g, e, hs, 0.3, 0, 0.85);
@@ -343,7 +356,7 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
   const pineCrown = new THREE.ConeGeometry(2.4, 9, 7).translate(0, 8, 0);
   const poleGeo = new THREE.CylinderGeometry(0.09, 0.12, 7.5, 6).translate(0, 3.75, 0);
   const armGeo = new THREE.BoxGeometry(2.2, 0.1, 0.1).translate(1.1, 7.4, 0);
-  const headGeo = new THREE.BoxGeometry(0.8, 0.16, 0.36).translate(2.1, 7.3, 0);
+  const headGeo = new THREE.BoxGeometry(1.0, 0.2, 0.5).translate(2.1, 7.28, 0);
   const shared = [boxGeo, roofGeo, oakTrunk, oakCrown, palmTrunk, palmLeaves, pineTrunk, pineCrown, poleGeo, armGeo, headGeo];
 
   const m4 = new THREE.Matrix4();
