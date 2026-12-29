@@ -8,6 +8,7 @@ import type { BoatKind, StartYear } from "../../src/conquest/engine/Types";
 import {
   companyRun,
   shipCharters,
+  shipStanding,
   shipVentures,
   summary,
   table,
@@ -90,6 +91,55 @@ describe.skipIf(!ON)("the trade's numbers", { timeout: 3_600_000 }, () => {
     }
   });
 
+  test("a roving trader", () => {
+    if (PART !== "all" && PART !== "ventures" && PART !== "rove") return;
+    const ROVE = [
+      "Massachusetts Bay",
+      "New Amsterdam",
+      "Jamestown",
+      "Charles Town",
+      "Barbados",
+      "Jamaica",
+      "Antigua",
+      "Avalon",
+      "Piscataqua",
+      "Bermuda",
+    ];
+    const byShip = new Map<string, Trip[]>();
+    const ballast: Trip[] = [];
+    for (const kind of ["sloop", "schooner", "brig"] as BoatKind[])
+      for (const a of ["Massachusetts Bay", "New Amsterdam", "Barbados"])
+        for (let seed = 1; seed <= SEEDS; seed++) {
+          const trips = shipVentures({
+            seed: seed * 19 + kind.length,
+            start: START,
+            a,
+            b: a === "Barbados" ? "Massachusetts Bay" : "Barbados",
+            kind,
+            legs: 8,
+            aboard: true,
+            rove: ROVE,
+          });
+          ballast.push(...trips.filter((t) => t.what === "ballast"));
+          byShip.set(kind, [
+            ...(byShip.get(kind) ?? []),
+            ...trips.filter((t) => t.what !== "ballast"),
+          ]);
+          if (seed === 1 && a === "Massachusetts Bay")
+            for (const t of trips)
+              say(
+                `    ${kind}: ${t.what} ${t.note}: cost ${t.cost} back ${t.back}${t.hull ? ` LOST ${t.hull}` : ""} (${t.days}d)`,
+              );
+        }
+    say(
+      table(
+        `\n### A roving trader (you aboard, the best port each leg)`,
+        byShip,
+      ),
+    );
+    say(`In ballast: ${ballast.length} legs.`);
+  });
+
   test("charters", () => {
     if (PART !== "all" && PART !== "charters") return;
     const byPort = new Map<string, Trip[]>();
@@ -126,6 +176,37 @@ describe.skipIf(!ON)("the trade's numbers", { timeout: 3_600_000 }, () => {
       ),
     );
     for (const n of nets) say(`    ${n}`);
+  });
+
+  test("standing work", () => {
+    if (PART !== "all" && PART !== "standing") return;
+    const by = new Map<string, Trip[]>();
+    for (const use of ["trading", "fishing", "smuggling"] as const)
+      for (const kind of ["sloop", "schooner", "brig"] as BoatKind[])
+        for (const captain of [true, false]) {
+          if (use === "fishing" && kind === "brig") continue;
+          for (let seed = 1; seed <= SEEDS; seed++) {
+            const k = `${use}, ${kind}, ${captain ? "a captain" : "her senior hand"}`;
+            by.set(k, [
+              ...(by.get(k) ?? []),
+              ...shipStanding({
+                seed: seed * 23 + kind.length,
+                start: START,
+                port: "Massachusetts Bay",
+                kind,
+                use,
+                months: 12,
+                captain,
+              }),
+            ]);
+          }
+        }
+    say(
+      table(
+        `\n### Standing work at Boston, a month at a time (margin on the month's costs)`,
+        by,
+      ),
+    );
   });
 
   test("trading companies", () => {

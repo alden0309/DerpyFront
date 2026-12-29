@@ -41,6 +41,7 @@ import {
   chartersAt,
   hiresAboard,
   hostOfBoat,
+  passageOf,
   seekerChar,
   seekersAt,
   townSeamen,
@@ -293,6 +294,12 @@ export interface RouteOpts {
   port?: number;
   /** Load the best the panel shows even when it shows a loss (else sail in ballast). */
   always?: boolean;
+  /**
+   * A roving trader: each leg, to whichever of these ports the panel shows
+   * paying best over her running costs for the passage (else to the route's
+   * other end).
+   */
+  rove?: string[];
 }
 
 /** A ship on a route: a cargo of your own each way when one shows a profit, in ballast when none does. */
@@ -302,15 +309,43 @@ export function shipVentures(o: RouteOpts): Trip[] {
   const cap = takeCaptain(g, life, b);
   const ends = [prov(o.a), prov(o.b)];
   const trips: Trip[] = [];
-  const route = `${o.a} – ${o.b}`;
+  const route = o.rove ? `roving from ${o.a}` : `${o.a} – ${o.b}`;
   for (let leg = 0; leg < o.legs; leg++) {
     for (let i = 0; i < (o.port ?? 3); i++) step(g, life);
     if (!life.boats?.includes(b)) break;
-    const to = ends[(leg + 1) % 2];
+    let to = o.rove
+      ? b.prov === ends[0]
+        ? ends[1]
+        : ends[0]
+      : ends[(leg + 1) % 2];
     const from = b.prov;
     const here = !life.travel && life.prov === b.prov;
-    // Away from her (staying home), she can only come home in ballast.
-    const pick = here || o.aboard ? bestVenture(g, life, b, to) : null;
+    // Away from her, by letter to her captain (or in ballast, with none).
+    const byLetter = cap >= 0;
+    let pick =
+      here || o.aboard || byLetter ? bestVenture(g, life, b, to) : null;
+    if (o.rove && (here || o.aboard || byLetter)) {
+      let best = -Infinity;
+      for (const name of o.rove) {
+        const q = prov(name);
+        if (q === b.prov) continue;
+        const way = passageOf(g.s, g.map, life, b, q);
+        if (!way) continue;
+        const v = bestVenture(g, life, b, q);
+        if (!v) continue;
+        const score =
+          v.sale - v.cost - runningDay(b) * (way.days + (o.port ?? 3));
+        if (score > best) {
+          best = score;
+          to = q;
+          pick = v;
+        }
+      }
+      if (best <= 0) {
+        to = b.prov === ends[0] ? ends[1] : ends[0];
+        pick = bestVenture(g, life, b, to);
+      }
+    }
     const books = new Books(life, `bc:${b.id}`);
     const cond = b.condition;
     const worth = sellPrice(b);
@@ -397,7 +432,8 @@ export function shipCharters(o: CharterOpts): {
 } {
   const { g, life } = merchantWorld(o.seed, o.start, o.port);
   const b = shipFor(g, life, o.kind);
-  takeCaptain(g, life, b);
+  // With no captain to be had, her owner sails in her and commands her.
+  const aboard = takeCaptain(g, life, b) < 0;
   const trips: Trip[] = [];
   const books = new Books(life, `bc:${b.id}`);
   const start = g.s.day;
@@ -408,14 +444,19 @@ export function shipCharters(o: CharterOpts): {
   while (g.s.day - start < o.days) {
     if (!life.boats?.includes(b)) break;
     netRun += runningDay(b);
-    if (!b.charter && !b.way && !cur) {
+    // Left ashore where she isn't: you take a passage to her (in no time here).
+    if (aboard && !life.travel && !b.way && life.prov !== b.prov)
+      life.prov = b.prov;
+    if (!b.charter && !b.way && !cur && !(aboard && life.travel)) {
       const s = g.s;
       const run = runningDay(b);
       let best: { key: string; gain: number; what: string } | null = null;
       for (const c of chartersAt(s, g.w, b.prov)) {
         if (c.kind === "venture" || c.kind === "smuggling") continue;
-        if (!charterCheck(s, g.w, life, b, c, false).ok) continue;
-        const v = charterOdds(s, g.w, life, b, c);
+        // Sailing in her yourself, not the long charters that leave you ashore.
+        if (aboard && c.kind !== "freight" && c.kind !== "passengers") continue;
+        if (!charterCheck(s, g.w, life, b, c, aboard).ok) continue;
+        const v = charterOdds(s, g.w, life, b, c, aboard);
         const days =
           c.kind === "packet" || c.kind === "fishing" || c.kind === "whaling"
             ? (c.months ?? 3) * 30
@@ -431,7 +472,13 @@ export function shipCharters(o: CharterOpts): {
       }
       if (
         best &&
-        !cmd(g, { k: "ship", act: "charter", id: b.id, key: best.key, arg: 0 })
+        !cmd(g, {
+          k: "ship",
+          act: "charter",
+          id: b.id,
+          key: best.key,
+          arg: aboard ? 1 : 0,
+        })
       ) {
         books.read();
         books.total = 0;
@@ -446,13 +493,28 @@ export function shipCharters(o: CharterOpts): {
         // Nothing here worth her while: to the great port.
         const home = prov(o.port);
         if (b.prov !== home)
-          cmd(g, { k: "ship", act: "send", id: b.id, to: home });
+          cmd(
+            g,
+            aboard
+              ? { k: "sail", boat: b.id, to: home }
+              : { k: "ship", act: "send", id: b.id, to: home },
+          );
         idle = 0;
       }
     }
     step(g, life);
     books.read();
-    if (cur && !b.charter && !b.way) {
+    if (process.env.CQ_TRADE_DEBUG)
+      console.log(
+        g.s.day,
+        map.provinces[b.prov].name,
+        map.provinces[life.prov].name,
+        !!life.travel,
+        b.charter?.c.kind ?? "-",
+        !!b.way,
+        idle,
+      );
+    if (cur && !b.charter && !b.way && !(aboard && life.travel)) {
       const days = g.s.day - cur.day;
       trips.push({
         what: cur.what,
@@ -469,6 +531,68 @@ export function shipCharters(o: CharterOpts): {
   }
   const net = trips.reduce((m, t) => m + t.back, 0) - netRun;
   return { trips, net: r1(net), days: g.s.day - start };
+}
+
+// ---------------------------------------------------------------- her standing work
+
+export interface StandingOpts {
+  seed: number;
+  start: StartYear;
+  port: string;
+  kind: BoatKind;
+  use: "trading" | "fishing" | "smuggling";
+  months: number;
+  captain: boolean;
+}
+
+/** A ship at her standing work, a month at a time: what each month came to, wear and all. */
+export function shipStanding(o: StandingOpts): Trip[] {
+  const { g, life } = merchantWorld(o.seed, o.start, o.port);
+  const b = shipFor(g, life, o.kind);
+  if (o.captain) takeCaptain(g, life, b);
+  cmd(g, { k: "boat", act: "use", id: b.id, use: o.use });
+  // The owner goes home to Boston: she works under her own master.
+  life.prov =
+    prov("Massachusetts Bay") === b.prov
+      ? prov("New Amsterdam")
+      : prov("Massachusetts Bay");
+  const keys = [`b:${b.id}`, `bj:${b.id}`, `bh:${b.id}`].map(
+    (k) => new Books(life, k),
+  );
+  const trips: Trip[] = [];
+  for (let m = 0; m < o.months; m++) {
+    const cond = b.condition;
+    for (let d = 0; d < 30.4; d++) {
+      step(g, life);
+      for (const k of keys) k.read();
+    }
+    if (!life.boats?.includes(b)) {
+      trips.push({
+        what: o.use,
+        route: o.port,
+        ship: o.kind,
+        cost: 0,
+        back: 0,
+        hull: BOATS[o.kind].price * 0.6,
+        days: 30,
+      });
+      break;
+    }
+    const got = keys.map((k) => k.total);
+    for (const k of keys) k.total = 0;
+    const costs = -got.filter((v) => v < 0).reduce((a, z) => a + z, 0);
+    const takings = got.filter((v) => v > 0).reduce((a, z) => a + z, 0);
+    trips.push({
+      what: o.use,
+      route: o.port,
+      ship: o.kind,
+      cost: r1(costs + wearCost(b, cond, b.condition)),
+      back: r1(takings),
+      days: 30,
+    });
+    if (b.condition < 70) b.condition = 100;
+  }
+  return trips;
 }
 
 // ---------------------------------------------------------------- a trading company
