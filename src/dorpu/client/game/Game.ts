@@ -1420,7 +1420,7 @@ class Game implements GameHandle {
       const s = r.s;
       if (s.mode === NetMode.Drive && s.car >= 0) {
         this.cars.add({ model: s.car, x: s.x, y: s.y, z: s.z, heading: s.h, color: s.color, spin: (this.clock * Math.hypot(s.vx, s.vy)) / 0.36, steer: s.steer, siren: (s.flags & FLAG.siren) !== 0 });
-        this.people.add(this.driverAt(s, s.car, s.look));
+        this.people.add(this.driverAt({ x: s.x, y: s.y, z: s.z, heading: s.h }, s.car, s.look));
       } else if (s.mode === NetMode.Ride) {
         const seat = (riders.get(s.ride) ?? 0) + 1;
         riders.set(s.ride, seat);

@@ -152,8 +152,9 @@ export function stepCar(
 
   // the viaduct's barriers, and the edge of the city
   const after = world.surface(s.x, s.y, s.z);
+  const onViaduct = before.e >= 0 && world.edges[before.e].raised;
   if (
-    (before.h > 1 && after.h < before.h - 1 && s.z < before.h + 0.6) ||
+    (onViaduct && before.h > 1 && after.h < before.h - 1 && s.z < before.h + 0.6) ||
     !world.inside(s.x, s.y)
   ) {
     // back, and bounce off along the barrier
@@ -221,9 +222,10 @@ export function stepCar(
       s.air = 0;
     }
   } else {
-    // follow the road (up a ramp, onto the viaduct)
+    // follow the road (up a ramp, onto the viaduct); climbing, keep the
+    // climb's speed, so the top of a stunt ramp throws you in the air
+    s.vz = floor > s.z ? Math.min(14, (floor - s.z) / dt) : 0;
     s.z = floor;
-    s.vz = 0;
     s.air = 0;
   }
   if (impact > 4) s.hp = Math.max(0, s.hp - (impact - 4) * 2.2);
@@ -288,7 +290,8 @@ export function stepWalker(world: World, s: WalkerState, inp: WalkInput, dt: num
   s.x += s.vx * dt;
   s.y += s.vy * dt;
   const after = world.surface(s.x, s.y, s.z);
-  if ((before.h > 1 && after.h < before.h - 1 && s.z < before.h + 1.2) || !world.inside(s.x, s.y)) {
+  const onViaduct = before.e >= 0 && world.edges[before.e].raised;
+  if ((onViaduct && before.h > 1 && after.h < before.h - 1 && s.z < before.h + 1.2) || !world.inside(s.x, s.y)) {
     s.x = ox;
     s.y = oy;
     s.vx = 0;

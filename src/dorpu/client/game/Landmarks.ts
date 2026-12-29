@@ -283,6 +283,42 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
         for (const x of [-W / 2 + 4, W / 2 - 4]) cyl(g, M.steel, 0.15, 0.15, 9, x, 0, D / 2 + 4, 6);
         break;
       }
+      case "ramp": {
+        // an unfinished I-4 ramp: a concrete wedge rising along +x, barrels, a sign
+        const L = 14;
+        const Wd = 5.5;
+        const H = 2.8;
+        const geo = new THREE.BufferGeometry();
+        const v = [
+          0, 0, -Wd / 2, L, 0, -Wd / 2, L, H, -Wd / 2, // left side
+          0, 0, Wd / 2, L, H, Wd / 2, L, 0, Wd / 2, // right side
+          0, 0, -Wd / 2, L, H, -Wd / 2, L, H, Wd / 2, 0, 0, -Wd / 2, L, H, Wd / 2, 0, 0, Wd / 2, // top
+          L, 0, -Wd / 2, L, 0, Wd / 2, L, H, Wd / 2, L, 0, -Wd / 2, L, H, Wd / 2, L, H, -Wd / 2, // back
+        ];
+        geo.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+        geo.computeVertexNormals();
+        const rampMat = new THREE.MeshStandardMaterial({ color: 0xc9c3b6, roughness: 0.9, side: THREE.DoubleSide });
+        mats.push(rampMat);
+        mesh(geo, rampMat, g);
+        const stripe = mesh(new THREE.PlaneGeometry(Math.hypot(L, H), 0.5), M.coral, g);
+        stripe.position.set(L / 2, H / 2 + 0.03, 0);
+        stripe.rotation.set(-Math.PI / 2, Math.atan2(H, L), 0, "ZYX");
+        for (const z of [-Wd / 2 - 1, Wd / 2 + 1]) {
+          for (let x = 0; x <= L; x += 4.5) {
+            const barrel = cyl(g, M.coral, 0.32, 0.32, 1.0, x, 0, z, 10);
+            barrel.castShadow = false;
+          }
+        }
+        signBoard(g, "I-4 ULTIMATE ULTIMATE: OPENING 2031", 9, 1.6, -3, 3.2, -Wd / 2 - 2.2, Math.PI / 2, { bg: "#ff7a1a", fg: "#1b1030" });
+        cyl(g, M.steel, 0.08, 0.08, 2.4, -3, 0, -Wd / 2 - 2.2, 6);
+        break;
+      }
+      case "village": {
+        for (const x of [-W / 2 + 2, W / 2 - 2]) box(g, M.white, 1.2, 3, 1.2, x, 0, D / 2);
+        signBoard(g, "SUNSET SHUFFLE RETIREMENT VILLAGE", 16, 2, 0, 2.2, D / 2 + 0.7, 0, { bg: "#7ec8c0", fg: "#ffffff" });
+        box(g, M.turf, W, 0.1, D);
+        break;
+      }
       case "plaza": {
         box(g, M.brick, W, 0.15, D);
         break;

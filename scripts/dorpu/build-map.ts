@@ -722,6 +722,7 @@ const pois: PoiDef[] = [
   P("gramma_jo", "Two-Wheels Golf Carts", "lot", at(-81.3975, 28.5205), 44, 34),
   P("hospital", "Mostly Regional Medical Center", "hospital", at(-81.3785, 28.5262), 40, 34),
   P("police_hq", "Orlando-ish PD Headquarters", "police", at(-81.3884, 28.5470), 36, 28),
+  P("sunset_shuffle", "Sunset Shuffle Retirement Village", "village", at(-81.4010, 28.4960), 40, 30),
   P("wheel", "The Big Spinny", "wheel", at(-81.4680, 28.4433), 60, 60, DRIVE_ROT),
   P("spinster_plaza", "Spinster Plaza", "plaza", at(-81.4689, 28.4430), 70, 40, DRIVE_ROT),
   P("convention", "Orange-ish County Convenshun Center", "convention", at(-81.4672, 28.4245), 120, 260, DRIVE_ROT),
@@ -730,6 +731,29 @@ const pois: PoiDef[] = [
   P("timeshare", "Dez's Dream Timeshares", "kiosk", at(-81.4713, 28.4488), 16, 10, DRIVE_ROT),
   P("bongo_golf", "Bongo River Golf", "golf", at(-81.4724, 28.4400), 110, 80, DRIVE_ROT),
 ];
+
+// Places on a road, facing along it (stunt ramps, quest spots): the
+// nearest point of the nearest street to a real lon/lat.
+function onRoad(id: string, name: string, kind: string, lon: number, lat: number, minLen = 0): PoiDef {
+  const [tx, ty] = at(lon, lat);
+  let best: { d: number; x: number; y: number; rot: number } | null = null;
+  for (const r of roads) {
+    if (r.k !== "art" && r.k !== "st") continue;
+    const pts = roadPts(r);
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, ay] = pts[i - 1];
+      const [bx, by] = pts[i];
+      const L = Math.hypot(bx - ax, by - ay);
+      if (L < minLen) continue;
+      const t = Math.max(0.3, Math.min(0.7, ((tx - ax) * (bx - ax) + (ty - ay) * (by - ay)) / (L * L)));
+      const x = ax + (bx - ax) * t;
+      const y = ay + (by - ay) * t;
+      const d = Math.hypot(x - tx, y - ty);
+      if (!best || d < best.d) best = { d, x, y, rot: Math.atan2(by - ay, bx - ax) };
+    }
+  }
+  return P(id, name, kind, [best!.x, best!.y], 6, 12, best!.rot);
+}
 
 // Wonderwhelm: laid out by hand in the corridor's frame.
 const parkC = corridor(18.35, 2.3);
@@ -896,6 +920,7 @@ const roadPts = (r: RoadDef): Pt[] => {
   out.push([nodes[r.b * 3], nodes[r.b * 3 + 1]]);
   return out;
 };
+pois.push(onRoad("comeback_ramp", "The Unfinished Ramp", "ramp", -81.4080, 28.5120, 90));
 
 for (const r of roads) {
   const pts = roadPts(r);

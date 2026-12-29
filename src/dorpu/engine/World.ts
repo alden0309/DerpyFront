@@ -79,6 +79,8 @@ export class World {
   private readonly ww: number;
   private readonly wh: number;
   readonly edge: Float64Array;
+  /** Stunt ramps: wedges you can drive up and off (x, y, facing, length, width, height). */
+  readonly ramps: { x: number; y: number; c: number; s: number; len: number; wid: number; h: number }[] = [];
 
   constructor(readonly data: WorldData) {
     this.names = data.names;
@@ -160,6 +162,24 @@ export class World {
     this.water = new Uint8Array(this.ww * this.wh);
     for (const w of data.water) this.fillPoly(w.p);
     this.edge = Float64Array.from(data.edge);
+    for (const p of data.pois) if (p.kind === "ramp") this.addRamp(p.x, p.y, p.rot);
+  }
+
+  /** A wedge, its low end at (x, y), rising along `heading`. */
+  addRamp(x: number, y: number, heading: number, len = 14, wid = 5.5, h = 2.8): void {
+    this.ramps.push({ x, y, c: Math.cos(heading), s: Math.sin(heading), len, wid, h });
+  }
+
+  /** The height of a ramp's surface at (x, y), or -1 if not on one. */
+  rampAt(x: number, y: number): number {
+    for (const r of this.ramps) {
+      const dx = x - r.x;
+      const dy = y - r.y;
+      const u = dx * r.c + dy * r.s;
+      const v = -dx * r.s + dy * r.c;
+      if (u >= 0 && u <= r.len && Math.abs(v) <= r.wid / 2) return (r.h * u) / r.len;
+    }
+    return -1;
   }
 
   private hashBox(
@@ -255,6 +275,8 @@ export class World {
    */
   surface(x: number, y: number, z: number, step = 1.2): Surface {
     let best: Surface = { h: this.groundAt(x, y), e: -1, lat: 0, along: 0 };
+    const ramp = this.ramps.length ? this.rampAt(x, y) : -1;
+    if (ramp >= 0 && ramp <= z + step) best = { h: ramp, e: -1, lat: 0, along: 0 };
     let bestRoad: Surface | null = null;
     const list = this.segHash.get(
       cellKey(Math.floor(x / CELL), Math.floor(y / CELL)),
