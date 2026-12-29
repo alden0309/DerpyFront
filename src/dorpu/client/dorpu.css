@@ -1,0 +1,258 @@
+/* DTD: Derp Theft Dorpu. A Florida postcard at sunset: coral into
+   magenta into night purple, palm silhouettes, a teal sign-glow for what
+   you can press. The wordmark is Archivo at its widest and blackest,
+   slanted like a motel sign. Nothing borrowed from any other crime game. */
+
+:root {
+  --dp-night: #1b1030;
+  --dp-plum: #3a1840;
+  --dp-coral: #ff8d6a;
+  --dp-pink: #e2547a;
+  --dp-sun: #ffd27a;
+  --dp-teal: #3fe0d0;
+  --dp-ink: #fff4e6;
+  --dp-dim: rgba(255, 244, 230, 0.7);
+}
+
+.dp-page {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 40px 16px 80px;
+  color: var(--dp-ink);
+  font-family: "Archivo Variable", system-ui, sans-serif;
+}
+.dp-loading,
+.dp-status {
+  color: var(--dp-dim);
+  font-family: "Archivo Variable", system-ui, sans-serif;
+}
+.dp-h1 {
+  font-size: 30px;
+  font-weight: 800;
+  margin: 0 0 18px;
+}
+.dp-p {
+  color: var(--dp-dim);
+}
+
+.dp-soon,
+.dp-title {
+  position: relative;
+  min-height: calc(100vh - 56px);
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  color: var(--dp-ink);
+  font-family: "Archivo Variable", system-ui, sans-serif;
+}
+.dp-art {
+  position: absolute;
+  inset: 0;
+}
+.dp-art svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.dp-soon-body,
+.dp-title-body {
+  position: relative;
+  padding: 48px clamp(16px, 6vw, 80px) 64px;
+  max-width: 640px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.dp-title-body {
+  background: linear-gradient(90deg, rgba(27, 16, 48, 0.85), rgba(27, 16, 48, 0));
+  align-self: stretch;
+  justify-content: flex-end;
+}
+.dp-stamp {
+  align-self: flex-start;
+  padding: 5px 12px 4px;
+  border: 2px solid var(--dp-sun);
+  border-radius: 4px;
+  color: var(--dp-sun);
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transform: rotate(-2deg);
+}
+.dp-stamp.early {
+  border-color: var(--dp-teal);
+  color: var(--dp-teal);
+}
+.dp-wordmark {
+  margin: 0;
+  font-family: "Archivo Variable", system-ui, sans-serif;
+  font-variation-settings: "wdth" 125;
+  font-weight: 900;
+  font-style: italic;
+  font-size: clamp(40px, 7vw, 84px);
+  line-height: 0.92;
+  letter-spacing: -0.01em;
+  color: var(--dp-ink);
+  text-shadow:
+    0 3px 0 var(--dp-pink),
+    0 6px 0 var(--dp-plum),
+    0 0 40px rgba(255, 141, 106, 0.45);
+  transform: skew(-6deg);
+}
+.dp-wordmark.small {
+  font-size: 40px;
+}
+.dp-tagline {
+  margin: 4px 0 8px;
+  font-size: 18px;
+  color: var(--dp-dim);
+  max-width: 34ch;
+}
+.dp-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 360px;
+}
+.dp-btn {
+  font: inherit;
+  font-weight: 700;
+  font-size: 15px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 244, 230, 0.25);
+  background: rgba(27, 16, 48, 0.6);
+  color: var(--dp-ink);
+  cursor: pointer;
+  text-align: left;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.15s ease;
+}
+.dp-btn:hover:not(:disabled) {
+  border-color: var(--dp-teal);
+  transform: translateY(-1px);
+}
+.dp-btn:focus-visible {
+  outline: 2px solid var(--dp-teal);
+  outline-offset: 3px;
+}
+.dp-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.dp-btn.primary {
+  background: linear-gradient(90deg, var(--dp-pink), var(--dp-coral));
+  border-color: transparent;
+  color: #1b1030;
+}
+.dp-btn.big {
+  font-size: 18px;
+  padding: 14px 18px;
+}
+.dp-btn small {
+  display: block;
+  font-weight: 500;
+  font-size: 13px;
+  opacity: 0.8;
+}
+.dp-btn.ghost {
+  background: transparent;
+}
+.dp-join {
+  display: flex;
+  gap: 8px;
+}
+.dp-input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 244, 230, 0.25);
+  background: rgba(27, 16, 48, 0.7);
+  color: var(--dp-ink);
+}
+.dp-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 22px;
+}
+.dp-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(255, 244, 230, 0.1);
+}
+.dp-row small {
+  display: block;
+  color: var(--dp-dim);
+  font-size: 12px;
+}
+
+.dp-stage {
+  position: fixed;
+  inset: 0;
+  background: var(--dp-night);
+}
+.dp-stage.starting {
+  visibility: hidden;
+}
+.dp-starting {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: radial-gradient(circle at 50% 70%, var(--dp-pink), var(--dp-plum) 55%, var(--dp-night));
+}
+
+.dp-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+}
+.dp-pause {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(12, 8, 22, 0.72);
+  font-family: "Archivo Variable", system-ui, sans-serif;
+  color: var(--dp-ink);
+}
+.dp-pause-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 300px;
+  max-width: 520px;
+  padding: 26px 28px;
+  border-radius: 16px;
+  background: rgba(27, 16, 48, 0.94);
+  border: 1px solid rgba(255, 244, 230, 0.15);
+}
+.dp-pause-box h2 {
+  margin: 0 0 6px;
+  font-size: 32px;
+  font-weight: 900;
+  font-style: italic;
+  font-variation-settings: "wdth" 125;
+}
+.dp-pause-keys {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--dp-dim);
+  line-height: 1.5;
+}

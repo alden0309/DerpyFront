@@ -1,0 +1,291 @@
+/* DTD: the in-game HUD. Sunset colours from the title screen; big, legible
+   numbers; nothing that hides the road. */
+
+.dh {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: #fff4e6;
+  font-family: "Archivo Variable", system-ui, sans-serif;
+  user-select: none;
+  --dh-shadow: 0 2px 0 rgba(27, 16, 48, 0.85), 0 0 12px rgba(27, 16, 48, 0.6);
+}
+.dh-mini-wrap {
+  position: absolute;
+  left: 22px;
+  bottom: 22px;
+  width: 220px;
+}
+.dh-mini {
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 244, 230, 0.85);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  display: block;
+}
+.dh-bars {
+  margin-top: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(27, 16, 48, 0.7);
+  overflow: hidden;
+}
+.dh-hp i {
+  display: block;
+  height: 8px;
+  width: 100%;
+  background: linear-gradient(90deg, #7bd389, #3fe0d0);
+  transition: width 0.25s ease;
+}
+.dh-top {
+  position: absolute;
+  right: 24px;
+  top: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  text-shadow: var(--dh-shadow);
+}
+.dh-clock {
+  display: flex;
+  gap: 12px;
+  font-size: 15px;
+  font-weight: 700;
+  opacity: 0.92;
+}
+.dh-hum {
+  color: #9fe6f0;
+}
+.dh-money {
+  font-size: 34px;
+  font-weight: 900;
+  font-variation-settings: "wdth" 115;
+  color: #7bd389;
+  letter-spacing: 0.01em;
+}
+.dh-stars {
+  font-size: 30px;
+  letter-spacing: 2px;
+  transition: opacity 0.3s ease;
+}
+.dh-stars.hide {
+  opacity: 0;
+}
+.dh-stars b {
+  color: rgba(255, 244, 230, 0.2);
+}
+.dh-stars b.on {
+  color: #ffd27a;
+}
+.dh-stars.flash b.on {
+  animation: dh-flash 0.7s steps(2) infinite;
+}
+@keyframes dh-flash {
+  50% {
+    color: rgba(255, 244, 230, 0.35);
+  }
+}
+.dh-weapon {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  font-weight: 800;
+  font-size: 18px;
+}
+.dh-ammo {
+  font-size: 15px;
+  opacity: 0.85;
+}
+.dh-banner {
+  position: absolute;
+  right: 26px;
+  bottom: 30px;
+  text-align: right;
+  text-shadow: var(--dh-shadow);
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity 0.4s ease,
+    transform 0.4s ease;
+}
+.dh-banner.show {
+  opacity: 1;
+  transform: none;
+}
+.dh-district {
+  font-size: 34px;
+  font-weight: 900;
+  font-style: italic;
+  font-variation-settings: "wdth" 125;
+  color: #ffd27a;
+}
+.dh-street {
+  font-size: 18px;
+  font-weight: 700;
+}
+.dh-prompt {
+  position: absolute;
+  left: 50%;
+  bottom: 120px;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  border-radius: 10px;
+  background: rgba(27, 16, 48, 0.78);
+  border: 1px solid rgba(63, 224, 208, 0.5);
+  font-weight: 700;
+  font-size: 16px;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.dh-prompt.show {
+  opacity: 1;
+}
+.dh-prompt kbd {
+  display: inline-block;
+  min-width: 1.4em;
+  padding: 1px 6px;
+  margin-right: 6px;
+  border-radius: 5px;
+  background: #3fe0d0;
+  color: #1b1030;
+  font: inherit;
+  font-weight: 900;
+  text-align: center;
+}
+.dh-speed {
+  position: absolute;
+  right: 28px;
+  bottom: 110px;
+  font-size: 54px;
+  font-weight: 900;
+  font-style: italic;
+  font-variation-settings: "wdth" 120;
+  text-shadow: var(--dh-shadow);
+  opacity: 0;
+}
+.dh-speed.show {
+  opacity: 1;
+}
+.dh-speed small {
+  font-size: 18px;
+  margin-left: 4px;
+}
+.dh-toast {
+  position: absolute;
+  left: 24px;
+  top: 20px;
+  max-width: 420px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(27, 16, 48, 0.82);
+  border-left: 4px solid #ff8d6a;
+  font-size: 15px;
+  font-weight: 600;
+  opacity: 0;
+  transform: translateY(-6px);
+  transition:
+    opacity 0.3s ease,
+    transform 0.3s ease;
+}
+.dh-toast.show {
+  opacity: 1;
+  transform: none;
+}
+.dh-cross {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border: 2px solid rgba(255, 244, 230, 0.9);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(27, 16, 48, 0.6);
+  opacity: 0;
+}
+.dh-cross::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
+  border-radius: 50%;
+  background: #ff8d6a;
+}
+.dh-cross.show {
+  opacity: 1;
+}
+.dh-center {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  text-shadow: var(--dh-shadow);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+.dh-center.show {
+  opacity: 1;
+}
+.dh-center h2 {
+  margin: 0;
+  font-size: 64px;
+  font-weight: 900;
+  font-style: italic;
+  font-variation-settings: "wdth" 125;
+  color: #ff8d6a;
+}
+.dh-center p {
+  margin: 8px 0 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+.dh-big {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  background: rgba(12, 8, 22, 0.88);
+  pointer-events: auto;
+}
+.dh-big.show {
+  display: flex;
+}
+.dh-big canvas {
+  border-radius: 12px;
+  box-shadow: 0 10px 50px rgba(0, 0, 0, 0.6);
+  cursor: crosshair;
+}
+.dh-big-help {
+  margin-top: 10px;
+  font-size: 14px;
+  opacity: 0.8;
+}
+
+@media (max-width: 700px) {
+  .dh-mini-wrap {
+    width: 130px;
+    left: 12px;
+    bottom: 12px;
+  }
+  .dh-mini {
+    width: 130px;
+    height: 130px;
+  }
+  .dh-money {
+    font-size: 24px;
+  }
+  .dh-district {
+    font-size: 22px;
+  }
+  .dh-speed {
+    font-size: 36px;
+  }
+}
