@@ -116,6 +116,8 @@ export enum EntKind {
   CopCar = 1,
   Goon = 2,
   Parked = 3,
+  /** a car a quest needs (the one who's running the quest owns it) */
+  QuestCar = 4,
 }
 
 /** [local id, kind, x, y, z, heading, anim, hp, model, color] */
@@ -148,6 +150,12 @@ export const EventSchema = z.discriminatedUnion("k", [
   z.object({ k: z.literal("revive"), to: z.number().int().positive() }),
   // taking a car someone parked (to its owner, who lets it go)
   z.object({ k: z.literal("takeParked"), owner: z.number().int().positive(), id: z.number().int().min(0) }),
+  // quests, from whoever's running one, to their friends: the objective,
+  // a line of dialogue, a vote on a choice, the end
+  z.object({ k: z.literal("qobj"), id: z.string().max(40), text: z.string().max(200), x: Num.optional(), y: Num.optional(), r: Num.optional(), t: Num.optional() }),
+  z.object({ k: z.literal("qsay"), who: z.string().max(60), say: z.string().max(400), choices: z.array(z.string().max(120)).max(4) }),
+  z.object({ k: z.literal("qvote"), i: z.number().int().min(0).max(3) }),
+  z.object({ k: z.literal("qdone"), title: z.string().max(80), ok: z.boolean(), text: z.string().max(240) }),
   // a horn, a wave
   z.object({ k: z.literal("emote"), e: z.enum(["horn", "wave", "laugh"]) }),
 ]);

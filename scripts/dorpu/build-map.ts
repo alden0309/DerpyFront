@@ -719,10 +719,6 @@ const pois: PoiDef[] = [
   P("opera", "The Big Glass Opera Thing", "opera", at(-81.3765, 28.5383), 48, 40),
   P("courthouse", "Orange-ish County Courthouse", "tower", at(-81.3761, 28.5465), 34, 34),
   P("bus_station", "LUMP Central Bus Station", "station", at(-81.3829, 28.5468), 40, 26),
-  P("gramma_jo", "Two-Wheels Golf Carts", "lot", at(-81.3975, 28.5205), 44, 34),
-  P("hospital", "Mostly Regional Medical Center", "hospital", at(-81.3785, 28.5262), 40, 34),
-  P("police_hq", "Orlando-ish PD Headquarters", "police", at(-81.3884, 28.5470), 36, 28),
-  P("sunset_shuffle", "Sunset Shuffle Retirement Village", "village", at(-81.4010, 28.4960), 40, 30),
   P("wheel", "The Big Spinny", "wheel", at(-81.4680, 28.4433), 60, 60, DRIVE_ROT),
   P("spinster_plaza", "Spinster Plaza", "plaza", at(-81.4689, 28.4430), 70, 40, DRIVE_ROT),
   P("convention", "Orange-ish County Convenshun Center", "convention", at(-81.4672, 28.4245), 120, 260, DRIVE_ROT),
@@ -921,6 +917,25 @@ const roadPts = (r: RoadDef): Pt[] => {
   return out;
 };
 pois.push(onRoad("comeback_ramp", "The Unfinished Ramp", "ramp", -81.4080, 28.5120, 90));
+
+/** A place beside the nearest street, facing it (its front on the kerb). */
+function besideRoad(id: string, name: string, kind: string, lon: number, lat: number, w: number, d: number): PoiDef {
+  const r = onRoad(id, name, kind, lon, lat, w * 0.8);
+  const [tx, ty] = at(lon, lat);
+  // the side of the road the real place is on
+  const nx = -Math.sin(r.rot);
+  const ny = Math.cos(r.rot);
+  const side = (tx - r.x) * nx + (ty - r.y) * ny >= 0 ? 1 : -1;
+  const off = 8 + SIDEWALK + d / 2 + 3;
+  // facing the road: the building's +y (its front) towards it
+  return P(id, name, kind, [r.x + nx * off * side, r.y + ny * off * side], w, d, side > 0 ? r.rot : r.rot + Math.PI);
+}
+pois.push(
+  besideRoad("gramma_jo", "Two-Wheels Golf Carts", "lot", -81.3975, 28.5205, 44, 34),
+  besideRoad("hospital", "Mostly Regional Medical Center", "hospital", -81.3785, 28.5262, 40, 34),
+  besideRoad("police_hq", "Orlando-ish PD Headquarters", "police", -81.3884, 28.5470, 36, 28),
+  besideRoad("sunset_shuffle", "Sunset Shuffle Retirement Village", "village", -81.4010, 28.4960, 40, 30),
+);
 
 for (const r of roads) {
   const pts = roadPts(r);

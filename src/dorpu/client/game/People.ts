@@ -28,6 +28,8 @@ export interface PersonDraw {
   uniform?: "cop" | "goon" | "worker";
   /** Swinging a fist or bat: 0..1 through the swing. */
   punch?: number;
+  /** Their own colours (quest givers), instead of the seed's. */
+  colors?: Partial<Look>;
 }
 
 const SKIN = [0xf1c7a5, 0xe0ac87, 0xc68c63, 0xa86f4c, 0x8a5636, 0x5e3a24];
@@ -120,6 +122,7 @@ export class PeopleRenderer {
   }
 
   private look(p: PersonDraw): Look {
+    if (p.colors) return { ...lookOf(p.look, p.uniform), ...p.colors };
     const key = p.look * 4 + (p.uniform === "cop" ? 1 : p.uniform === "goon" ? 2 : p.uniform === "worker" ? 3 : 0);
     let l = this.cache.get(key);
     if (!l) {

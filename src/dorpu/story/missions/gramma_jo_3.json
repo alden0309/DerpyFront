@@ -1,0 +1,35 @@
+{
+  "id": "gramma_jo_3",
+  "giver": "gramma_jo",
+  "chain": "gramma_jo",
+  "order": 3,
+  "title": "The Comeback",
+  "blurb": "Jump a golf cart off the I-4 ramp nobody ever finished, for Gramma Jo's comeback video.",
+  "reward": { "money": 900, "headline": "Golf Cart Clears Unfinished I-4 Ramp; State Says Ramp Is 'Technically Not Open Yet'" },
+  "steps": [
+    { "k": "talk", "lines": [
+      { "who": "Gramma Jo", "say": "In '79 I jumped a station wagon over eleven flamingos. Plastic ones. Mostly." },
+      { "who": "Gramma Jo", "say": "Now everybody's on the internet doing 'stunts'. Backflips off a pool noodle. I'm making a comeback video." },
+      { "who": "Gramma Jo", "say": "There's an I-4 ramp down the road they started in 2009. Still not done. It's perfect. You drive, I film." }
+    ], "choices": [
+      { "text": "Why don't you drive?", "set": { "why": 1 } },
+      { "text": "Let's do it.", "set": { "why": 0 } }
+    ] },
+    { "k": "if", "flag": "why", "is": 0, "then": "cart" },
+    { "k": "talk", "lines": [
+      { "who": "Gramma Jo", "say": "My insurance company has a framed photo of me on the wall. With a red line through it." }
+    ] },
+    { "k": "spawnCar", "label": "cart", "id": "stunt", "model": 7, "color": 16765562, "at": { "poi": "gramma_jo", "dx": 0, "dy": 24 }, "heading": 0 },
+    { "k": "enter", "text": "Get in the comeback cart", "car": "stunt" },
+    { "k": "stunt", "text": "Jump the unfinished I-4 ramp: nearly a full second in the air", "car": "stunt", "air": 0.85, "ramp": { "poi": "comeback_ramp" } },
+    { "k": "cutscene", "shots": [
+      { "at": { "poi": "comeback_ramp", "dx": -18, "dy": 22 }, "look": { "poi": "comeback_ramp", "dx": 14, "dy": 0 }, "height": 3, "seconds": 3.5, "caption": "GRAMMA JO'S COMEBACK, TAKE ONE" },
+      { "at": { "poi": "comeback_ramp", "dx": 30, "dy": -14 }, "look": { "poi": "comeback_ramp", "dx": 0, "dy": 0 }, "height": 6, "seconds": 3, "caption": "\"Did you get it? Tell me you got it.\"" }
+    ] },
+    { "k": "talk", "lines": [
+      { "who": "Gramma Jo", "say": "Nearly a full second of air in a golf cart! The internet's going to lose its mind." },
+      { "who": "Gramma Jo", "say": "Here's your cut. And kid? Come back anytime. Two-Wheels Pruitt's back in business." }
+    ] },
+    { "k": "end" }
+  ]
+}

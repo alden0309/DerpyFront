@@ -70,6 +70,16 @@ export function loadMissions(): Record<string, unknown> {
   return out;
 }
 
+/** Who hands out quests, and where they stand (story/givers.json). */
+export function loadGivers(): unknown[] {
+  try {
+    const g = JSON.parse(fs.readFileSync(path.join(STORY_DIR, "givers.json"), "utf8")) as { givers?: unknown[] };
+    return Array.isArray(g.givers) ? g.givers : [];
+  } catch {
+    return [];
+  }
+}
+
 export function dorpuRouter({ handle }: DorpuRouterDeps): express.Router {
   const router = express.Router();
 
@@ -120,7 +130,7 @@ export function dorpuRouter({ handle }: DorpuRouterDeps): express.Router {
     "/missions",
     player(async (_req, res) => {
       res.setHeader("Cache-Control", "private, no-cache");
-      res.json({ missions: loadMissions() });
+      res.json({ missions: loadMissions(), givers: loadGivers() });
     }),
   );
 

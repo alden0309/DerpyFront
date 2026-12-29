@@ -387,3 +387,208 @@
 .dp-chat.open .dp-chat-input {
   display: block;
 }
+
+/* Talking: a box at the bottom, the speaker on a coral tab. */
+.dp-talk {
+  position: absolute;
+  left: 50%;
+  bottom: 40px;
+  width: min(760px, calc(100% - 32px));
+  transform: translate(-50%, 12px);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+  font-family: "Archivo Variable", system-ui, sans-serif;
+  color: var(--dp-ink);
+}
+.dp-talk.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+}
+.dp-talk-box {
+  position: relative;
+  padding: 22px 24px 16px;
+  border-radius: 14px;
+  background: rgba(27, 16, 48, 0.94);
+  border: 1px solid rgba(255, 244, 230, 0.14);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+.dp-talk-who {
+  position: absolute;
+  top: -14px;
+  left: 18px;
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--dp-pink), var(--dp-coral));
+  color: #1b1030;
+  font-weight: 900;
+  font-size: 14px;
+}
+.dp-talk-who:empty {
+  display: none;
+}
+.dp-talk-say {
+  min-height: 2.6em;
+  font-size: 19px;
+  line-height: 1.4;
+}
+.dp-talk-more,
+.dp-talk-timer {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--dp-dim);
+  text-align: right;
+}
+.dp-talk-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+}
+.dp-talk-choices button {
+  font: inherit;
+  font-weight: 700;
+  font-size: 16px;
+  text-align: left;
+  padding: 8px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 244, 230, 0.2);
+  background: rgba(255, 244, 230, 0.06);
+  color: var(--dp-ink);
+  cursor: pointer;
+}
+.dp-talk-choices button:hover {
+  border-color: var(--dp-teal);
+}
+.dp-talk-choices kbd {
+  display: inline-block;
+  min-width: 1.4em;
+  margin-right: 8px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--dp-teal);
+  color: #1b1030;
+  font: inherit;
+  font-weight: 900;
+  text-align: center;
+}
+.dp-talk-choices small {
+  margin-left: 8px;
+  color: var(--dp-sun);
+}
+/* The quest's objective, top centre. */
+.dp-objective {
+  position: absolute;
+  left: 50%;
+  top: 18px;
+  max-width: min(640px, calc(100% - 520px));
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  border-radius: 10px;
+  background: rgba(27, 16, 48, 0.78);
+  border-bottom: 3px solid var(--dp-sun);
+  color: var(--dp-ink);
+  font: 700 16px "Archivo Variable", system-ui, sans-serif;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+.dp-objective.show {
+  opacity: 1;
+}
+.dp-objective b {
+  margin-left: 8px;
+  color: var(--dp-sun);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 900px) {
+  .dp-objective {
+    max-width: calc(100% - 32px);
+    top: 120px;
+  }
+}
+/* Quest complete (or failed): a banner and the headline. */
+.dp-quest-end {
+  position: absolute;
+  left: 50%;
+  top: 22%;
+  transform: translateX(-50%);
+  text-align: center;
+  color: var(--dp-ink);
+  font-family: "Archivo Variable", system-ui, sans-serif;
+  text-shadow: 0 2px 0 rgba(27, 16, 48, 0.85);
+  pointer-events: none;
+  transition: opacity 1s ease;
+}
+.dp-quest-end.gone {
+  opacity: 0;
+}
+.dp-quest-end-title {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dp-teal);
+}
+.dp-quest-end.fail .dp-quest-end-title {
+  color: var(--dp-coral);
+}
+.dp-quest-end-name {
+  font-size: clamp(32px, 5vw, 56px);
+  font-weight: 900;
+  font-style: italic;
+  font-variation-settings: "wdth" 125;
+}
+.dp-quest-end-sub {
+  font-size: 22px;
+  font-weight: 800;
+  color: #7bd389;
+}
+.dp-quest-end.fail .dp-quest-end-sub {
+  color: var(--dp-dim);
+}
+.dp-quest-end blockquote {
+  max-width: 34ch;
+  margin: 16px auto 0;
+  padding: 14px 18px;
+  background: #f4ecd8;
+  color: #1b1030;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  border-radius: 4px;
+  text-shadow: none;
+  transform: rotate(-1.5deg);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+}
+/* Cutscenes: letterbox bars, the caption on the lower one. */
+.dp-cut {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.dp-cut-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 11%;
+  background: #000;
+}
+.dp-cut-bar.bottom {
+  top: auto;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.dp-cut-bar span {
+  color: var(--dp-sun);
+  font: 900 italic clamp(18px, 2.6vw, 30px) "Archivo Variable", system-ui, sans-serif;
+  font-variation-settings: "wdth" 120;
+}

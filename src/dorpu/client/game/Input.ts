@@ -26,6 +26,8 @@ export interface Controls {
   chat: boolean;
   camera: boolean;
   giveUp: boolean;
+  /** Space, E or Enter pressed: the next line of dialogue. */
+  next: boolean;
   /** Throttle -1..1 and steering -1..1 for driving. */
   throttle: number;
   steer: number;
@@ -138,6 +140,7 @@ export class Input {
       chat: p("KeyT") || p("Enter"),
       camera: p("KeyV"),
       giveUp: p("KeyG"),
+      next: p("Space") || p("KeyE") || p("Enter"),
       throttle: 0,
       steer: 0,
     };
@@ -185,6 +188,7 @@ export class Input {
     c.run ||= b(10) || b(1);
     c.enter ||= edge(3);
     c.interact ||= edge(2);
+    c.next ||= edge(0) || edge(2);
     c.reload ||= edge(4) && false;
     c.weaponNext ||= edge(5) && !b(0);
     c.weaponPrev ||= edge(4);

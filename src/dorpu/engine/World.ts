@@ -166,7 +166,7 @@ export class World {
   }
 
   /** A wedge, its low end at (x, y), rising along `heading`. */
-  addRamp(x: number, y: number, heading: number, len = 14, wid = 5.5, h = 2.8): void {
+  addRamp(x: number, y: number, heading: number, len = 12, wid = 5.5, h = 4): void {
     this.ramps.push({ x, y, c: Math.cos(heading), s: Math.sin(heading), len, wid, h });
   }
 

@@ -285,9 +285,9 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
       }
       case "ramp": {
         // an unfinished I-4 ramp: a concrete wedge rising along +x, barrels, a sign
-        const L = 14;
+        const L = 12;
         const Wd = 5.5;
-        const H = 2.8;
+        const H = 4;
         const geo = new THREE.BufferGeometry();
         const v = [
           0, 0, -Wd / 2, L, 0, -Wd / 2, L, H, -Wd / 2, // left side

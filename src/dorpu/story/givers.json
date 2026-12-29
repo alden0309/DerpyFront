@@ -1,0 +1,24 @@
+{
+  "givers": [
+    {
+      "id": "gramma_jo",
+      "name": "Gramma Jo \"Two-Wheels\" Pruitt",
+      "short": "J",
+      "at": {
+        "poi": "gramma_jo",
+        "dx": 8,
+        "dy": 12
+      },
+      "look": {
+        "skin": 15845285,
+        "shirt": 15890088,
+        "pants": 15890088,
+        "hair": 15527382,
+        "style": 1,
+        "height": 0.92,
+        "build": 0.95
+      },
+      "hello": "Gramma Jo is leaning on a golf cart that has flames painted on it."
+    }
+  ]
+}

@@ -19,5 +19,14 @@ export async function access(): Promise<Access> {
 
 export const world = () => api<WorldData>("/dorpu/world");
 
+export interface GiverDef {
+  id: string;
+  name: string;
+  short: string;
+  at: { poi: string; dx?: number; dy?: number };
+  look: { skin: number; shirt: number; pants: number; hair: number; style: number; height: number; build: number };
+  hello: string;
+}
+
 export const missions = () =>
-  api<{ missions: Record<string, unknown> }>("/dorpu/missions");
+  api<{ missions: Record<string, unknown>; givers: GiverDef[] }>("/dorpu/missions");

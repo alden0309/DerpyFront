@@ -33,6 +33,9 @@ import { headline, type HeadlineCause } from "./Headlines";
 import { Hud, type Blip } from "./Hud";
 import { Input, type Controls } from "./Input";
 import { Net, type RemoteEnt, type RemoteView } from "./Net";
+import { Dialogue } from "./Dialogue";
+import { Quests } from "./Quests";
+import * as Api from "../Api";
 import { buildLandmarks, type Landmarks } from "./Landmarks";
 import { PeopleRenderer, type PersonDraw } from "./People";
 import { Police, type Cop } from "./Police";
@@ -70,6 +73,8 @@ interface Parked {
   color: number;
   s: CarState;
   spin: number;
+  /** A car a quest needs (kept until the quest ends). */
+  questId?: string;
 }
 
 interface Pickup {
@@ -139,6 +144,13 @@ class Game implements GameHandle {
   private remoteEnts: RemoteEnt[] = [];
   private readonly labels = new Map<number, HTMLDivElement>();
   private chatEl: HTMLDivElement | null = null;
+  private quests: Quests | null = null;
+  private dialogue!: Dialogue;
+  /** The quest car being driven, if it is one. */
+  private carQuestId: string | null = null;
+  private target: { x: number; y: number; r: number } | null = null;
+  private beacon: THREE.Mesh | null = null;
+  private cut: { shots: { x: number; y: number; z: number; lx: number; ly: number; lz: number; seconds: number; caption?: string }[]; i: number; t: number; done: () => void; el: HTMLDivElement } | null = null;
   private chatInput: HTMLInputElement | null = null;
 
   // the player
@@ -234,6 +246,13 @@ class Game implements GameHandle {
     this.peds = new Pedestrians(this.world, this.seed, PED_COUNT);
     this.hud = new Hud(this.host, this.world);
     this.hud.onWaypoint = (x, y) => this.setWaypoint(x, y);
+    this.dialogue = new Dialogue(this.host);
+    try {
+      const m = await Api.missions();
+      this.quests = new Quests(this.questHost(), this.host, m.missions ?? {}, m.givers ?? []);
+    } catch {
+      this.quests = null;
+    }
     this.ammo.set(0, { mag: 0, spare: 0 });
     this.ammo.set(1, { mag: 0, spare: 0 });
     this.ammo.set(2, { mag: 12, spare: 48 });
@@ -319,6 +338,17 @@ class Game implements GameHandle {
 
   private update(dt: number): void {
     const c = this.input.read();
+    // talking, or a cutscene: the keys go to that, the player stands still
+    if (this.dialogue.open || this.cut) {
+      if (this.dialogue.open) {
+        if (c.next) this.dialogue.next();
+        if (c.weaponSlot) this.dialogue.pick(c.weaponSlot - 1);
+      } else if (c.next && this.cut) this.cut.t = this.cut.shots[this.cut.i].seconds;
+      c.moveX = c.moveY = c.throttle = c.steer = 0;
+      c.fire = c.aim = c.jump = c.enter = c.interact = c.chat = false;
+      c.handbrake = true;
+      c.weaponSlot = 0;
+    }
     if (c.pause) {
       if (this.hud.bigOpen) this.hud.toggleBig(false);
       else this.pause(!this.paused);
@@ -343,7 +373,10 @@ class Game implements GameHandle {
       else this.idleLook += dt;
       if (this.life === "ok") {
         if (c.enter) this.enterOrExit();
-        if (c.interact) this.interact();
+        if (c.interact) {
+          if (this.quests?.nearGiver()) this.quests.talk();
+          else this.interact();
+        }
         if (c.camera) this.camDist = this.camDist > 6 ? 4.6 : 8;
         this.weapons(c, dt);
       } else if (this.life === "downed") {
@@ -387,6 +420,9 @@ class Game implements GameHandle {
     } else this.audio.setEngine(false, 0);
     this.updatePickups(dt);
     this.effects.update(dt);
+    this.dialogue.update(dt);
+    this.quests?.update(live ? dt : 0);
+    this.updateCutscene(dt);
     this.net?.tick(dt, () => this.netState());
     // the GPS: re-planned every couple of seconds while there's a waypoint
     if (this.waypoint) {
@@ -588,11 +624,12 @@ class Game implements GameHandle {
       const ly = Math.cos(c.heading);
       const spec = CARS[this.carModel];
       this.walker = newWalker(c.x + lx * (spec.wid / 2 + 0.7), c.y + ly * (spec.wid / 2 + 0.7), c.z, c.heading);
-      if (!c.sunk) {
-        this.parked.push({ id: this.nextParkedId++, model: this.carModel, color: this.carColor, s: c, spin: this.carSpin });
-        if (this.parked.length > 2) this.parked.shift();
+      if (!c.sunk || this.carQuestId) {
+        this.parked.push({ id: this.nextParkedId++, model: this.carModel, color: this.carColor, s: c, spin: this.carSpin, questId: this.carQuestId ?? undefined });
+        this.trimParked();
       }
       this.car = null;
+      this.carQuestId = null;
       this.mode = "foot";
       // stepping out of the AC: your sunglasses fog
       this.fogGlasses();
@@ -611,6 +648,7 @@ class Game implements GameHandle {
       this.car.vy = Math.sin(t.heading) * t.speed * 0.5;
       this.carModel = t.model;
       this.carColor = t.color;
+      this.carQuestId = null;
       // a carjacking, if an officer's looking
       const copNear = this.police.cops.some((p) => Math.hypot(p.w.x - t.x, p.w.y - t.y) < 50 && p.state !== "down");
       this.crime("carjack", copNear);
@@ -621,12 +659,14 @@ class Game implements GameHandle {
       this.car = p.s;
       this.carModel = p.model;
       this.carColor = p.color;
+      this.carQuestId = p.questId ?? null;
     } else {
       const c = this.police.cars.find((x) => x.id === near.id)!;
       this.police.cars.splice(this.police.cars.indexOf(c), 1);
       this.car = c.s;
       this.carModel = 6;
       this.carColor = 0xf6f3ec;
+      this.carQuestId = null;
       this.crime("hitCop", true);
     }
     this.mode = "drive";
@@ -983,9 +1023,10 @@ class Game implements GameHandle {
     if (!this.car) return;
     const c = this.car;
     this.walker = newWalker(c.x - Math.sin(c.heading) * 1.8, c.y + Math.cos(c.heading) * 1.8, c.z, c.heading);
-    this.parked.push({ id: this.nextParkedId++, model: this.carModel, color: this.carColor, s: c, spin: this.carSpin });
-    if (this.parked.length > 2) this.parked.shift();
+    this.parked.push({ id: this.nextParkedId++, model: this.carModel, color: this.carColor, s: c, spin: this.carSpin, questId: this.carQuestId ?? undefined });
+    this.trimParked();
     this.car = null;
+    this.carQuestId = null;
     this.mode = "foot";
   }
 
@@ -1022,6 +1063,7 @@ class Game implements GameHandle {
   private goOut(where: "hospital" | "busted", cause: HeadlineCause): void {
     if (this.life === "out") return;
     this.life = "out";
+    this.quests?.abandon(where === "hospital" ? "You ended up in hospital." : "You got busted.");
     const me = this.position();
     const ctx = { place: this.world.districtAt(me.x, me.y), car: this.mode === "drive" ? CARS[this.carModel].name : null, money: 0, stars: this.wanted.stars };
     const fee = Math.min(this.money, where === "hospital" ? 500 : 250);
@@ -1143,6 +1185,12 @@ class Game implements GameHandle {
         if (i >= 0) this.parked.splice(i, 1);
         return;
       }
+      case "qobj":
+      case "qsay":
+      case "qvote":
+      case "qdone":
+        this.quests?.onEvent(from, e, this.net?.names.get(from) ?? "A friend");
+        return;
       case "revive":
         if (this.life === "downed") {
           this.life = "ok";
@@ -1222,7 +1270,7 @@ class Game implements GameHandle {
       const sp2 = Math.hypot(p.w.vx, p.w.vy);
       e.push([p.id, EntKind.CopFoot, p.w.x, p.w.y, p.w.z, p.w.heading, down ? 99 : p.aiming ? Anim.Aim : sp2 > 4 ? Anim.Run : sp2 > 0.3 ? Anim.Walk : Anim.Idle, down ? 0 : p.hp, 0, p.look]);
     }
-    for (const p of this.parked) e.push([p.id, EntKind.Parked, p.s.x, p.s.y, p.s.z, p.s.heading, 0, p.s.hp, p.model, p.color]);
+    for (const p of this.parked) e.push([p.id, p.questId ? EntKind.QuestCar : EntKind.Parked, p.s.x, p.s.y, p.s.z, p.s.heading, 0, p.s.hp, p.model, p.color]);
     return { s, e };
   }
 
@@ -1238,6 +1286,137 @@ class Game implements GameHandle {
     this.walker = newWalker(x + Math.sin(h) * 2, y - Math.cos(h) * 2, r ? r.s.z : this.walker.z, h);
     this.mode = "foot";
     this.rideWith = 0;
+  }
+
+  /** Only the last two cars you left stay (quest cars stay till the quest's done). */
+  private trimParked(): void {
+    const plain = this.parked.filter((p) => !p.questId);
+    while (plain.length > 2) {
+      const old = plain.shift()!;
+      this.parked.splice(this.parked.indexOf(old), 1);
+    }
+  }
+
+  // ---------------------------------------------------------- quests
+
+  private questHost() {
+    return {
+      world: this.world,
+      hud: this.hud,
+      dialogue: this.dialogue,
+      me: () => ({ ...this.position(), onFoot: this.mode === "foot" && this.life === "ok" }),
+      myCar: () => (this.mode === "drive" && this.car ? { questId: this.carQuestId, air: this.car.air } : null),
+      stars: () => this.wanted.stars,
+      friends: () =>
+        this.remotes.map((r) => ({
+          x: r.s.x,
+          y: r.s.y,
+          // riding with us in our quest car counts as being in it
+          car: r.s.mode === NetMode.Ride && r.s.ride === this.net?.pid ? this.carQuestId : null,
+          air: 0,
+        })),
+      spawnQuestCar: (id: string, model: number, color: number, x: number, y: number, heading: number) => {
+        // on the nearest street's kerbside lane, facing along it
+        const n = this.world.nearestRoad(x, y, 60);
+        if (n) {
+          const e = this.world.edges[n.e];
+          const p = this.world.pointOn(e, n.along, e.half - 1.6);
+          const along = Math.cos(heading - p.heading) >= 0 ? p.heading : p.heading + Math.PI;
+          const q = Math.cos(heading - p.heading) >= 0 ? p : this.world.pointOn(e, n.along, -(e.half - 1.6));
+          this.parked.push({ id: this.nextParkedId++, model, color, s: newCar(q.x, q.y, q.h, along), spin: 0, questId: id });
+          return;
+        }
+        this.parked.push({ id: this.nextParkedId++, model, color, s: newCar(x, y, this.world.surface(x, y, 50, 100).h, heading), spin: 0, questId: id });
+      },
+      questCars: () => {
+        const out: Record<string, { x: number; y: number; wrecked: boolean; stopped: boolean }> = {};
+        for (const p of this.parked) if (p.questId) out[p.questId] = { x: p.s.x, y: p.s.y, wrecked: p.s.hp <= 0 || p.s.sunk, stopped: Math.abs(carSpeed(p.s)) < 1 };
+        if (this.car && this.carQuestId) out[this.carQuestId] = { x: this.car.x, y: this.car.y, wrecked: this.car.hp <= 0 || this.car.sunk, stopped: Math.abs(carSpeed(this.car)) < 1 };
+        return out;
+      },
+      clearQuestCars: () => {
+        // what's parked goes; the one you're in becomes yours
+        this.parked = this.parked.filter((p) => !p.questId);
+        this.carQuestId = null;
+      },
+      pay: (money: number) => {
+        this.money += money;
+      },
+      setTarget: (m: { x: number; y: number; r: number } | null) => {
+        this.target = m;
+        if (m) this.setWaypoint(m.x, m.y);
+        else {
+          this.waypoint = null;
+          this.route = null;
+        }
+      },
+      cutscene: (shots: { x: number; y: number; z: number; lx: number; ly: number; lz: number; seconds: number; caption?: string }[], done: () => void) => {
+        const el = document.createElement("div");
+        el.className = "dp-cut";
+        this.host.appendChild(el);
+        this.cut = { shots, i: 0, t: 0, done, el };
+      },
+      send: (e: DorpuEvent) => this.sendEvent(e),
+      others: () => this.remotes.map((r) => r.pid),
+      pid: () => this.net?.pid ?? 0,
+    };
+  }
+
+  /** A cutscene: letterbox, a slow camera move per shot, a caption. */
+  private updateCutscene(dt: number): void {
+    const cut = this.cut;
+    if (!cut) return;
+    cut.t += dt;
+    const shot = cut.shots[cut.i];
+    if (!shot || cut.t >= shot.seconds) {
+      cut.i++;
+      cut.t = 0;
+      if (cut.i >= cut.shots.length) {
+        cut.el.remove();
+        this.cut = null;
+        this.camPos.set(0, 0, 0);
+        cut.done();
+        return;
+      }
+    }
+    const s = cut.shots[cut.i];
+    const html = `<div class="dp-cut-bar"></div><div class="dp-cut-bar bottom">${s.caption ? `<span>${s.caption.replace(/</g, "&lt;")}</span>` : ""}</div>`;
+    if (cut.el.innerHTML !== html) cut.el.innerHTML = html;
+  }
+
+  private cutsceneCamera(): boolean {
+    const cut = this.cut;
+    if (!cut) return false;
+    const s = cut.shots[cut.i];
+    if (!s) return false;
+    const k = Math.min(1, cut.t / s.seconds);
+    // a slow push in towards what it looks at
+    const x = s.x + (s.lx - s.x) * k * 0.25;
+    const y = s.y + (s.ly - s.y) * k * 0.25;
+    this.camera.position.copy(toV3(x, y, s.z + this.world.surface(x, y, 50, 100).h));
+    this.camera.lookAt(toV3(s.lx, s.ly, s.lz));
+    if (Math.abs(this.camera.fov - 48) > 0.1) {
+      this.camera.fov = 48;
+      this.camera.updateProjectionMatrix();
+    }
+    return true;
+  }
+
+  /** The quest's target: a tall column of light. */
+  private drawBeacon(): void {
+    if (!this.beacon) {
+      const g = new THREE.CylinderGeometry(1, 1, 60, 24, 1, true).translate(0, 30, 0);
+      const m = new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide });
+      this.beacon = new THREE.Mesh(g, m);
+      this.beacon.frustumCulled = false;
+      this.scene.add(this.beacon);
+    }
+    const t = this.target;
+    this.beacon.visible = !!t;
+    if (t) {
+      this.beacon.position.copy(toV3(t.x, t.y, this.world.surface(t.x, t.y, 50, 100).h));
+      this.beacon.scale.set(Math.max(1.2, t.r * 0.35), 1, Math.max(1.2, t.r * 0.35));
+    }
   }
 
   // ---------------------------------------------------------- chat
@@ -1370,6 +1549,8 @@ class Game implements GameHandle {
         punch: cop.punch > 0 ? 1 - cop.punch : undefined,
       });
     }
+    if (this.quests) for (const g of this.quests.giverDraws(this.clock)) this.people.add(g);
+    this.drawBeacon();
     // cars
     this.cars.begin(dt);
     this.drawRemotes();
@@ -1558,6 +1739,7 @@ class Game implements GameHandle {
   }
 
   private updateCamera(dt: number): void {
+    if (this.cutsceneCamera()) return;
     const me = this.position();
     const driving = this.mode === "drive" && this.car;
     let dist = this.camDist;
@@ -1622,12 +1804,16 @@ class Game implements GameHandle {
     if (this.waypoint) blips.push({ x: this.waypoint.x, y: this.waypoint.y, kind: "waypoint" });
     for (const c of this.police.cars) blips.push({ x: c.s.x, y: c.s.y, kind: "cop" });
     for (const r of this.remotes) blips.push({ x: r.s.x, y: r.s.y, kind: "friend", label: r.name });
+    if (this.quests) for (const g of this.quests.giverSpots()) if (g.has) blips.push({ x: g.x, y: g.y, kind: "giver", label: g.g.short });
+    if (this.target) blips.push({ x: this.target.x, y: this.target.y, kind: "target" });
     for (const e of this.remoteEnts) if (e.kind === EntKind.CopCar) blips.push({ x: e.x, y: e.y, kind: "cop" });
     for (const p of this.police.cops) if (p.state === "foot") blips.push({ x: p.w.x, y: p.w.y, kind: "cop" });
     let prompt = "";
     const friendCar = this.mode === "foot" ? this.remotes.find((r) => r.s.mode === NetMode.Drive && Math.hypot(r.s.x - this.walker.x, r.s.y - this.walker.y) < 4.5) : undefined;
     const friendDown = this.mode === "foot" ? this.remotes.find((r) => r.s.mode === NetMode.Down && (r.s.flags & FLAG.bleeding) !== 0 && Math.hypot(r.s.x - this.walker.x, r.s.y - this.walker.y) < 2.5) : undefined;
-    if (this.life === "ok" && friendDown) prompt = `<kbd>E</kbd>Pick ${friendDown.name} up`;
+    const giver = this.life === "ok" && !this.dialogue.open ? this.quests?.nearGiver() : null;
+    if (giver) prompt = `<kbd>E</kbd>Talk to ${giver.g.name}`;
+    else if (this.life === "ok" && friendDown) prompt = `<kbd>E</kbd>Pick ${friendDown.name} up`;
     else if (this.life === "ok" && friendCar) prompt = `<kbd>F</kbd>Ride with ${friendCar.name}`;
     else if (this.mode === "foot" && this.life === "ok") {
       const near = this.nearestCar();
@@ -1772,6 +1958,9 @@ class Game implements GameHandle {
     this.effects.dispose();
     this.audio.dispose();
     this.net?.close();
+    this.quests?.dispose();
+    this.dialogue.dispose();
+    this.cut?.el.remove();
     for (const el of this.labels.values()) el.remove();
     this.chatEl?.remove();
     this.renderer.dispose();
