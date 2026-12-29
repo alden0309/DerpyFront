@@ -152,7 +152,7 @@ ${warmthTable()}
 
 A gift's first worth goes by its size against their standing (a townsman: 5 coins is +4, 20 coins +11; the great want more). A loan is a modest favour: +${LOAN_THANKS.near[0]} at interest, +${LOAN_THANKS.near[1]} without (+${LOAN_THANKS.far[0]} and +${LOAN_THANKS.far[1]} by post).
 
-**Favours only go so far without real history.** These kindnesses (but courting, which is time spent together) and the other favours (a loan, a letter, a palm greased, a dinner given), all together, count in full only up to a most set by how well you know each other, and past it each point counts 1 in ${Math.round(1 / HISTORY.over)} ("Favours only go so far" in their opinion's reasons, with what you count to):
+**Favours only go so far without real history.** These kindnesses (courting too) and the other favours (a loan, a letter, a palm greased, a dinner given), all together, count in full only up to a most set by how well you know each other, and past it each point counts 1 in ${Math.round(1 / HISTORY.over)} ("Favours only go so far" in their opinion's reasons, with what you count to):
 
 | What you have together | Adds to the most |
 |---|---|

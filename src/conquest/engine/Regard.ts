@@ -75,8 +75,8 @@ export const WARMTH: Record<
   "Courted me": {
     act: "Court (when it goes well)",
     // PEOPLE (r27): it was 8, each time 3 in 5 of the last: now it starts
-    // lower and keeps building to its most (courting isn't capped with the
-    // favours, and a long courtship should get somewhere).
+    // lower and keeps building to its most (a long courtship gets somewhere,
+    // as far as the acquaintance behind it lets: it's capped with the favours).
     base: 6,
     again: 0.75,
     cap: 20,
@@ -209,8 +209,12 @@ export const HISTORY = {
   /** Friendship deepens with the months: what being friends is worth at first, and after a year's meeting. */
   friendFirst: 5,
   friendYear: 25,
-  /** What they must think of you for a courting that goes well to make you sweethearts (it was 60). */
-  sweethearts: 50,
+  /**
+   * What they must think of you for a courting that goes well to make you
+   * sweethearts (it was 60): within a plain suitor's reach in a season, now
+   * that courting is capped with the favours.
+   */
+  sweethearts: 40,
   /** ...and how long you must have known each other (weeks). */
   sweetWeeks: 8,
   /** And being sweethearts (or lovers): at first, and after a year's meeting. */
@@ -261,15 +265,12 @@ const gathered = (why: string): boolean =>
 
 /**
  * Whether a remembered reason is a favour (its worth capped by your history).
- * Courting isn't: walking out together is time spent, and it has its own most
- * and its month between.
+ * Courting is one too (PEOPLE r27, at the owner's word): a suitor's walks and
+ * attentions are worth only as much as the acquaintance behind them, so a
+ * courtship wins someone over as slowly as a friendship does.
  */
 export function isFavour(why: string): boolean {
-  return (
-    (isKindness(why) && why !== "Courted me") ||
-    FAVOURS.has(why) ||
-    gathered(why)
-  );
+  return isKindness(why) || FAVOURS.has(why) || gathered(why);
 }
 
 /** Whether a remembered reason is something you've been through together (a deed, a gathering). */

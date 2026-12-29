@@ -154,11 +154,17 @@ describe("prayer eases a few points a month", () => {
 // ---------------------------------------------------------------- opinion
 
 /** A grown townsman here, a stranger: your faith and people, of no great means, nobody's sour or soft touch, not played. */
-function stranger(g: ConquestGame, life: Life, skip: number[] = []): Character {
+function stranger(
+  g: ConquestGame,
+  life: Life,
+  skip: number[] = [],
+  suitor = false,
+): Character {
   const me = meOf(g.s, life)!;
   const c = peopleHere(g.s, life.prov, life).find(
     (c) =>
       !skip.includes(c.id) &&
+      (!suitor || (c.female !== me.female && c.spouse < 0)) &&
       ageOf(g.s, c) >= 20 &&
       ageOf(g.s, c) <= 40 &&
       !g.s.lives.some((l) => l.c === c.id) &&
@@ -178,8 +184,10 @@ function push(
   life: Life,
   c: Character,
   days: number,
-): { friends: number } {
+  court = false,
+): { friends: number; lovers: number } {
   let friends = -1;
+  let lovers = -1;
   let lent = false;
   const p = (act: PersonAct, arg?: number): boolean => {
     const v = interactionView(g.s, g.w, life, c.id, act, arg);
@@ -201,10 +209,13 @@ function push(
           months: 12,
           free: true,
         }) === null;
-    if (p("befriend") && friends < 0) friends = d;
+    if (court) {
+      p("court");
+      if (life.ties[c.id] === "lover" && lovers < 0) lovers = d;
+    } else if (p("befriend") && friends < 0) friends = d;
     g.s.day++;
   }
-  return { friends };
+  return { friends, lovers };
 }
 
 function persuader(trait?: TraitId): { g: ConquestGame; life: Life } {
@@ -247,6 +258,39 @@ describe("opinion has to be built with real history", () => {
         )?.value,
       ).toBe(LOAN_THANKS.near[1]);
     }
+  });
+
+  // Measured before the owner's word on courting (bf676f49): a month's
+  // courtship came to 46 (56 for the charming), 71 (81) at three months.
+  test("a courtship wins someone over as slowly as a friendship: the forties at a month, 80 only after most of a year", () => {
+    const at: Record<string, number[]> = {};
+    for (const trait of [undefined, "charming" as TraitId]) {
+      const { g, life } = persuader(trait);
+      const c = stranger(g, life, [], true);
+      const marks: number[] = [];
+      let lovers = -1;
+      // A month, two, three and six (each push runs a day more than it's told).
+      for (const days of [30, 29, 29, 89]) {
+        const r = push(g, life, c, days, true);
+        if (r.lovers >= 0 && lovers < 0) lovers = r.lovers;
+        marks.push(opinionOf(g.s, c, life).total);
+      }
+      at[trait ?? "plain"] = marks;
+      // Sweethearts are in reach of a plain suitor within the season, and
+      // never before the weeks it takes.
+      expect(life.ties[c.id]).toBe("lover");
+      expect(
+        c.memories.find((m) => m.of === life.c && m.why === "Courted me"),
+      ).toBeDefined();
+      expect(isFavour("Courted me")).toBe(true);
+    }
+    const [p1, , p3] = at.plain;
+    const [c1, , c3, c6] = at.charming;
+    expect(p1).toBeLessThanOrEqual(40);
+    expect(c1).toBeLessThanOrEqual(50);
+    expect(c3).toBeLessThanOrEqual(72);
+    expect(c6).toBeLessThan(80);
+    expect(p3).toBeGreaterThan(p1);
   });
 
   test("80 and more takes a year and more of real acquaintance", () => {
