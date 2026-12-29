@@ -126,6 +126,10 @@ export interface GameUi {
   redraw(): void;
   /** SITE (r19): watching from Derp Land (no seat: nothing can be done). */
   watcher?: boolean;
+  /** CQFAM (r27): skipping ahead now, whether you've asked to, and asking (the ⏩ button). */
+  skipOn?: boolean;
+  skipAsked?: boolean;
+  skip?: () => void;
 }
 
 /** Someone's portrait, framed, sized by `cls` (xl, banner-token, or small). */

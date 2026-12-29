@@ -2003,7 +2003,9 @@ export type LifeCommand =
   // DLC (r21): the 1776 campaign; Legends.
   | DlcCommand
   // CQTUT (r26): a first life's lessons.
-  | TutorialCommand;
+  | TutorialCommand
+  // CQFAM (r27): a child heir's guardian, and the years skipped to coming of age.
+  | WardCommand;
 
 /** What changed since the last delta, for sending to players. */
 export interface GameDelta {
@@ -6243,4 +6245,111 @@ export interface TutorialCommand {
   act: "saw" | "skip" | "leave" | "close";
   what?: string;
   step?: number;
+}
+
+// ---------------------------------------------------------------- CQFAM (r27): a child heir's guardian
+
+/** Who has the care of a child heir: kin, a friend of the late parent, or the parish. */
+export type GuardianKind =
+  | "mother"
+  | "father"
+  | "stepmother"
+  | "stepfather"
+  | "sibling"
+  | "grandparent"
+  | "uncle"
+  | "aunt"
+  | "executor"
+  | "trustee"
+  | "elders"
+  | "parish";
+
+/** A child heir's guardian (c -1: the parish overseers or the elders, nobody by name). */
+export interface Guardian {
+  c: number;
+  kind: GuardianKind;
+}
+
+/** CQFAM (r27): one choice the guardian made for the heir. */
+export interface WardChoice {
+  day: number;
+  title: string;
+  choice: string;
+  /** How a check went (null: there was none). */
+  ok: boolean | null;
+}
+
+/** CQFAM (r27): how things stood when the guardian took charge, for the account at the end. */
+export interface WardStart {
+  purse: number;
+  renown: number;
+  lifestyle: Lifestyle;
+  /** Property by id, name and size. */
+  property: { id: number; name: string; level: number }[];
+  boats: { id: number; name: string }[];
+  /** Your people: their follower id and character. */
+  people: { id: number; c: number }[];
+  skills: Partial<Record<Skill, number>>;
+  /** Kin (ids) living then, with whom they were married to. */
+  kin: { c: number; spouse: number }[];
+  ties: Record<number, Tie>;
+  /** Achievements held already. */
+  ach: string[];
+  /** Betrothals already made (ids). */
+  betrothals: number[];
+}
+
+/** CQFAM (r27): the guardian running things while the heir grows up. */
+export interface WardState {
+  g: Guardian;
+  /** Their hand with an estate: -3 (careless) to 3 (careful), fixed when they take charge. */
+  skill: number;
+  /** The day it began, the age it runs to, and the day the heir reaches it. */
+  from: number;
+  to: number;
+  until: number;
+  start: WardStart;
+  /** The choices the guardian made, oldest first (the last forty). */
+  log: WardChoice[];
+  /** Choices made in all (the log keeps only the last forty). */
+  choices: number;
+  /** What the guardian's management made (or lost) in all. */
+  managed: number;
+  /** What their schooling cost. */
+  schooling: number;
+  /** Guardians before this one, and why they gave it up. */
+  past?: { c: number; kind: GuardianKind; until: number; why: string }[];
+  /** Things the guardian did that the heir may want to undo. */
+  undo?: string[];
+}
+
+/** CQFAM (r27): the account of the years in a guardian's care, given when they end. */
+export interface WardReport {
+  from: number;
+  until: number;
+  /** The age reached, and whether it stopped before the age chosen (taken in hand early). */
+  age: number;
+  early: boolean;
+  /** Who had the care of the heir, in a line. */
+  guardian: string;
+  sections: { key: string; title: string; lines: string[] }[];
+  /** Put away from Yourself (still on the Family page). */
+  seen?: true;
+}
+
+export interface Life {
+  /** CQFAM (r27): a child heir's guardian, named when they succeeded. */
+  guard?: Guardian | null;
+  /** CQFAM (r27): the guardian in charge, while the years are skipped (or waited out at a shared table). */
+  ward?: WardState | null;
+  /** CQFAM (r27): the last account of a guardian's years. */
+  wardReport?: WardReport | null;
+}
+
+/** CQFAM (r27): skip to an age in the guardian's care, take charge early, or put the account away. */
+export interface WardCommand {
+  k: "ward";
+  act: "start" | "stop" | "seen";
+  /** The age to skip to (12, 14 or 16). */
+  to?: number;
 }

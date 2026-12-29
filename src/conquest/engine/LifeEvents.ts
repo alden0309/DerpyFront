@@ -4185,6 +4185,58 @@ export function answerLifeEvent(
   return null;
 }
 
+/**
+ * CQFAM (r27): what a guardian weighs in an event put to their ward: each
+ * choice open now (its words, and its odds, null with no check), and the one
+ * it would take left unanswered (its quiet course).
+ */
+export function eventOptions(
+  g: ConquestGame,
+  life: Life,
+  ev: LifeEventPending,
+): {
+  quiet: number;
+  options: { i: number; label: string; tip: string; odds: number | null }[];
+} {
+  const def = byKey(ev.key);
+  const options: {
+    i: number;
+    label: string;
+    tip: string;
+    odds: number | null;
+  }[] = [];
+  if (def)
+    def.choices.forEach((c, i) => {
+      if (c.blocked?.(g, life, ev.ctx)) return;
+      options.push({
+        i,
+        label: text(c.label, g, life, ev.ctx),
+        tip: text(c.tip, g, life, ev.ctx),
+        odds: choiceOdds(g, life, c, ev.ctx),
+      });
+    });
+  return { quiet: firstAllowed(g, life, ev), options };
+}
+
+/** CQFAM (r27): someone else (a guardian) answers an event for a life: the choice, or its quiet course if that one isn't open. */
+export function answerFor(
+  g: ConquestGame,
+  life: Life,
+  id: number,
+  choice: number,
+): void {
+  const ev = life.events.find((e) => e.id === id);
+  if (!ev) return;
+  const def = byKey(ev.key);
+  const c = def?.choices[choice];
+  answer(
+    g,
+    life,
+    ev,
+    c && !c.blocked?.(g, life, ev.ctx) ? choice : firstAllowed(g, life, ev),
+  );
+}
+
 /** The server's clock ran out for an event: it decides itself. */
 export function autoAnswerLife(
   g: ConquestGame,

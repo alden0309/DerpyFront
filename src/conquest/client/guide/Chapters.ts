@@ -79,14 +79,18 @@ import {
   SEAT_PORTFOLIO,
   seatTitleOf,
 } from "../../engine/CouncilTitles";
-import { SKIP_DAYS_PER_SECOND, SKIP_MAX_DAYS } from "../../engine/Pace";
+import {
+  SKIP_DAYS_PER_SECOND,
+  SKIP_MAX_DAYS,
+  WARD_DAYS_PER_SECOND, // CQFAM (r27)
+} from "../../engine/Pace";
 import {
   FOUND_COST,
   MAX_WRITERS,
   PAPER_YEAR,
   WRITER_WAGE,
 } from "../../engine/Press";
-import { END_YEAR, LETTER_SECONDS } from "../../engine/Rules";
+import { ADULT_AGE, END_YEAR, LETTER_SECONDS } from "../../engine/Rules";
 import {
   BOOK_COOLDOWN,
   BOOK_POINTS,
@@ -788,6 +792,9 @@ ${(
 
 ## Skip ahead
 The **⏩** button (key 5) runs the days fast (${SKIP_DAYS_PER_SECOND} a second) until something needs you, then drops back to the speed you had. It stops for a letter or event to answer, arriving somewhere, a matter at work, a promotion or the sack, the court, your people coming home or leaving, news of your boats, your company, a birth or death in the family, and a battle you're in. It never runs more than ${SKIP_MAX_DAYS} days at a stretch, and can't start while letters are waiting for an answer.
+
+## Skipping to coming of age
+When your line passes to a child, a guardian has the care of them until they're ${ADULT_AGE}: the surviving parent, the nearest grown kin, the late parent's friend as executor, a trustee of standing in the town, or the parish (among the native peoples, the mother's brother or the elders). On Yourself you can **skip to coming of age** (or to 12 or 14, for a youngster's lessons and errands). The guardian answers the letters as their nature would, keeps the books (a careful one adds a little, a careless one loses a little, never ruin) and sees to the lessons; the years run at ${WARD_DAYS_PER_SECOND} days a second, and at the end you get an account of them: the money and property, the household, the family's births, deaths and marriages, what was decided, friendships, what was learned, and anything you may want to undo. **Take charge yourself** ends it at any time. At a shared table the clock is everyone's: the guardian runs things at the table's pace, your letters never stop anyone's skip, and the others needn't wait for you to skip ahead.
 
 ## Work while time runs
 Your days at your post are worked for you; wages come at the month's end. You don't need to keep any page open, and you can be anywhere else in the same town.

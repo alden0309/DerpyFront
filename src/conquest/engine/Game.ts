@@ -106,6 +106,7 @@ import {
   Province,
 } from "./Types";
 import { militaryCommand, warDaily, warMonthly } from "./War";
+import "./Ward"; // CQFAM (r27): a child heir's guardian, and the years skipped to coming of age
 import "./WorkR21"; // WORK (r21): leaving from anywhere, a business's staff, buyouts by offer, the work itself
 
 export { STATE_VERSION } from "./Setup";
@@ -456,6 +457,7 @@ export class ConquestGame {
     diceDaily(this); // DICE (r14)
     for (const h of hooks.daily) h(this); // SEA (r15): hurricanes, ships at sea
     if (isMonthStart(s.day)) this.month();
+    for (const h of hooks.dayEnd) h(this); // CQFAM (r27): a guardian's answers
     if (s.day >= s.endDay) this.finish();
   }
 

@@ -78,6 +78,7 @@ import { sittingPrompt } from "./Sitting";
 import { personSociety } from "./Society"; // SOCIETY (r11)
 import { steadySet } from "./Steady";
 import { term, termMark } from "./Terms";
+import { wardReportCard, wardSection } from "./Ward"; // CQFAM (r27)
 import { openStaffFor } from "./WorkR21"; // WORK (r21)
 
 export function traitChips(c: Character, life = false): TemplateResult {
@@ -230,6 +231,8 @@ export function youTab(ui: GameUi): TemplateResult {
         )}
       </div>
     </div>
+    ${wardReportCard(ui) /* CQFAM (r27): the account of the years */}
+    ${wardSection(ui) /* CQFAM (r27): your guardian, and skipping the years */}
     ${child ? nothing : glance(ui)}
     ${child
       ? nothing
@@ -293,12 +296,17 @@ export function youTab(ui: GameUi): TemplateResult {
           )}
         </ul>`,
     )}
-    ${child
+    ${child && !wardSectionShown(ui)
       ? html`<p class="cq-callout small">
           A child of ${ageOfLife(s, life)}: you can't work, marry or hold office
           until sixteen, but you can learn: study, pray, listen, and visit.
         </p>`
       : nothing}`;
+}
+
+/** CQFAM (r27): the guardian's part shows on Yourself (and says what a child may do). */
+function wardSectionShown(ui: GameUi): boolean {
+  return wardSection(ui) !== nothing;
 }
 
 /** Estate › Purse: how you live, and what it costs. */

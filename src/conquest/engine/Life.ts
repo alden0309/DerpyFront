@@ -1228,6 +1228,7 @@ export function succeedTo(
       ? job
       : null;
   const heirAge = ageOf(s, heir);
+  const was = { c: old.id, ties: life.ties }; // CQFAM (r27): the late parent's friends
   life.job = null;
   delete life.cooldowns.estateKind;
   life.skills = heirSkills(
@@ -1297,7 +1298,7 @@ export function succeedTo(
       ? `You are now ${charName(heir)}, a child of ${heirAge}. Until sixteen you can't work, marry or hold office, but you can learn.`
       : `You are now ${charName(heir)}, ${heirAge}.`,
   );
-  for (const h of hooks.heir) h(g, life, heir); // EDU (r13): home from school
+  for (const h of hooks.heir) h(g, life, heir, was); // EDU (r13): home from school; CQFAM (r27): a guardian
   visit(g, life, life.prov);
 }
 

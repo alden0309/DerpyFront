@@ -45,10 +45,12 @@ import { lifeOfSeat, lifeScore } from "../../conquest/engine/LifeQueries";
 import { AMERICAS } from "../../conquest/engine/Map";
 import { NOTE_MAX } from "../../conquest/engine/Notes"; // INTRIGUE (r15)
 import {
+  allInWard,
   attentionMark,
-  SKIP_DAYS_PER_SECOND,
-  SKIP_MAX_DAYS,
+  inWard,
   skipBlocker,
+  skipCap,
+  skipRate,
   whyWoken,
 } from "../../conquest/engine/Pace";
 import {
@@ -1762,13 +1764,16 @@ export class ConquestRooms {
     });
   }
 
-  /** Players whose say counts: connected and living a life. */
+  /**
+   * Players whose say counts: connected and living a life. CQFAM (r27): not
+   * a child heir left in a guardian's care (the guardian answers for them).
+   */
   private skipVoters(room: Room): Seat[] {
     const s = room.game!.state;
     return room.seats.filter((x) => {
       if (!x.conn) return false;
       const life = lifeOfSeat(s, x.id);
-      return !!life && !life.watching && life.c >= 0;
+      return !!life && !life.watching && life.c >= 0 && !inWard(life);
     });
   }
 
@@ -1973,6 +1978,28 @@ export class ConquestRooms {
     // Show the result straight away rather than on the next beat.
     this.flush(room);
     this.send(seat.conn, { t: "ack", id, err });
+    if (!err) this.afterWard(room, seat, c);
+  }
+
+  /**
+   * CQFAM (r27): a child heir left in a guardian's care skips the years: on
+   * their own (or when everyone left living is a ward) at once; at a shared
+   * table it's a say for skipping ahead, which the others needn't wait for.
+   * Taking charge again ends a skip under way: they're needed now.
+   */
+  private afterWard(room: Room, seat: Seat, c: unknown): void {
+    const cmd = c as { k?: unknown; act?: unknown };
+    if (cmd?.k !== "ward" || !room.game) return;
+    if (cmd.act === "start") {
+      if (room.skip.on) room.skip.mark = attentionMark(room.game.state);
+      else this.askSkip(room, seat, true);
+    } else if (cmd.act === "stop" && room.skip.on)
+      this.stopSkip(
+        room,
+        room.solo
+          ? "You've taken charge of your affairs."
+          : `${seat.name} has taken charge of their affairs.`,
+      );
   }
 
   /** INTRIGUE (r15): private letters sent by each seat lately (times, by the server's clock). */
@@ -2273,7 +2300,8 @@ export class ConquestRooms {
     const skipping = room.skip.on;
     room.owed +=
       (dt / 1000) *
-      (skipping ? SKIP_DAYS_PER_SECOND : SPEED_DAYS_PER_SECOND[room.speed]) *
+      // CQFAM (r27): faster while every life is a child in a guardian's care.
+      (skipping ? skipRate(game.state) : SPEED_DAYS_PER_SECOND[room.speed]) *
       TEST_FAST;
     let ticks = 0;
     while (room.owed >= 1 && ticks < 10 * TEST_FAST && !game.state.over) {
@@ -2288,9 +2316,14 @@ export class ConquestRooms {
           this.stopSkip(room, whyWoken(game.state, room.skip.mark));
           break;
         }
-        if (game.state.day - room.skip.from >= SKIP_MAX_DAYS) {
+        if (game.state.day - room.skip.from >= skipCap(game.state)) {
           this.flush(room);
-          this.stopSkip(room, "A whole year went by quietly.");
+          this.stopSkip(
+            room,
+            allInWard(game.state)
+              ? "Many years went by."
+              : "A whole year went by quietly.",
+          );
           break;
         }
       }

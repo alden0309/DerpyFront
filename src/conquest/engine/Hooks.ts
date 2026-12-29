@@ -73,8 +73,17 @@ export const hooks = {
     s: import("./Types").GameState,
     life: Life,
   ) => { label: string; value: number }[])[],
-  /** An heir has just taken up the line (after the purse, skills and business passed). */
-  heir: [] as ((g: ConquestGame, life: Life, heir: Character) => void)[],
+  /**
+   * An heir has just taken up the line (after the purse, skills and business
+   * passed). CQFAM (r27): with who they took it from and that one's friends
+   * (the ties are cleared by then).
+   */
+  heir: [] as ((
+    g: ConquestGame,
+    life: Life,
+    heir: Character,
+    was?: { c: number; ties: Record<number, import("./Types").Tie> },
+  ) => void)[],
   // PARTNERS (r13)
   /**
    * A player's letter reached its reader (Letters.ts): another module that
@@ -286,6 +295,9 @@ export const hooks = {
    * the month's roll for death passes it by and no hurt takes it lower.
    */
   shield: [] as ((g: ConquestGame, life: Life) => number | null)[],
+  // CQFAM (r27)
+  /** At the very end of each day (after the month, if one turned): nothing waits overnight. */
+  dayEnd: [] as ((g: ConquestGame) => void)[],
 };
 
 /** CQTUT (r26): the least health a shielded life may fall to, or null if it isn't shielded. */

@@ -96,6 +96,7 @@ import {
 } from "./Society";
 import { term, termMark } from "./Terms";
 import { townPage } from "./Towns"; // TOWNS (r17)
+import { wardReportKept } from "./Ward"; // CQFAM (r27)
 import { peopleTab } from "./World";
 import { fogOfUi } from "./WorldUi";
 
@@ -193,7 +194,8 @@ function youPage(ui: GameUi, sub: string): TemplateResult {
         "Your husband or wife, your children and your heir, your line, and the people who matter to you.",
       )}
       ${familyTreeSection(ui)} ${schoolingSection(ui)} ${familySection(ui, me)}
-      ${heartSection(ui)} ${tiesSection(ui)}
+      ${wardReportKept(ui) /* CQFAM (r27) */} ${heartSection(ui)}
+      ${tiesSection(ui)}
       ${!spouse?.alive && !isChildLife(s, life)
         ? section(
             "Marrying",
