@@ -2005,7 +2005,9 @@ export type LifeCommand =
   // CQTUT (r26): a first life's lessons.
   | TutorialCommand
   // CQFAM (r27): a child heir's guardian, and the years skipped to coming of age.
-  | WardCommand;
+  | WardCommand
+  // CQFAM (r27): which of the colonies you rule the government pages are for.
+  | { k: "govern"; n: number };
 
 /** What changed since the last delta, for sending to players. */
 export interface GameDelta {
@@ -6338,6 +6340,8 @@ export interface WardReport {
 }
 
 export interface Life {
+  /** CQFAM (r27): the colony chosen on the government pages, of those the player rules (decisions apply to it). */
+  govern?: number;
   /** CQFAM (r27): a child heir's guardian, named when they succeeded. */
   guard?: Guardian | null;
   /** CQFAM (r27): the guardian in charge, while the years are skipped (or waited out at a shared table). */

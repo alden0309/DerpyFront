@@ -56,6 +56,7 @@ import { expeditionsPage } from "./Expeditions"; // GOV (r21)
 import { familyTreeSection } from "./FamilyTree"; // HOME (r12)
 import { pressPage } from "./Gazette"; // POWER (r12)
 import { deskSection, revSideSection } from "./GovDesk"; // GOV (r21)
+import { governSwitch } from "./Govern"; // CQFAM (r27)
 import { verdictChip } from "./Here";
 import { housesSection } from "./Home"; // HOME (r12)
 import { intriguePage } from "./Intrigue"; // INTRIGUE (r15)
@@ -753,7 +754,8 @@ function societyPage(ui: GameUi, sub: string): TemplateResult {
     case "office": {
       const held = localOfficesOf(s, me.id);
       const gov = governingSection(ui);
-      return html`${gov}
+      return html`${governSwitch(ui) /* CQFAM (r27): every colony you govern */}
+        ${gov}
         ${
           deskSection(ui) /* GOV (r21): the governor's desk, and independence */
         }
@@ -816,7 +818,9 @@ function societyPage(ui: GameUi, sub: string): TemplateResult {
       )}
       ${causeSection(ui)}`;
     case "colony":
-      return html`${constituteCallout(ui)} ${foundingPage(ui)}`;
+      return html`${constituteCallout(ui)}
+      ${governSwitch(ui) /* CQFAM (r27): every colony you govern */}
+      ${foundingPage(ui)}`;
     case "war": // DLC (r21): the War of Independence (a game begun in 1776)
       return warPage(ui);
     default: {

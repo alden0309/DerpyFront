@@ -2182,7 +2182,10 @@ At **${RISE_SUPPORT} support** and **${RISE_MEMBERS} sworn** (the leader among t
 On arrival the site becomes a real province: you're its founder and governor under your crown, or an independent new nation if you went without a charter or broke with it.
 
 ## A new nation
-After a rising you led wins (an overthrow or independence), or when an independent colony is planted, you frame the government: its **name** and adjective, its **flag** (colours, a division, a charge), its colour on the map, its **form** (republic, commonwealth, confederacy, kingdom), its capital, and its first officers. The new nation appears on the map, and the computer runs it alongside you.${FOUNDING_R21 /* GOV (r21) */}`,
+After a rising you led wins (an overthrow or independence), or when an independent colony is planted, you frame the government: its **name** and adjective, its **flag** (colours, a division, a charge), its colour on the map, its **form** (republic, commonwealth, confederacy, kingdom), its capital, and its first officers. The new nation appears on the map, and the computer runs it alongside you.
+
+## More than one colony
+Plant another colony of your own and you govern every one: each keeps its own treasury, council, desk, laws and duties, and each month's business comes to you from all of them (a matter names its colony). **Your colonies**, at the top of Society › Office, Council and Colony, lists them with their counties, people and treasury: choose one, and the pages below (and what you decide there) are for it. A colony you found from another of yours bears it no grudge, and when you die each passes on as a colony of your own does.${FOUNDING_R21 /* GOV (r21) */}`,
   },
   {
     id: "europe",

@@ -87,6 +87,7 @@ import {
   Life,
   Lifestyle,
   MapDef,
+  NationKind,
   PlaceKind,
   Seat,
   SEATS,
@@ -147,6 +148,48 @@ export function lifeIsNative(s: GameState, life: Life): boolean {
 export function ageOfLife(s: GameState, life: Life): number {
   const me = meOf(s, life);
   return me ? ageOf(s, me) : 0;
+}
+
+/**
+ * CQFAM (r27): every nation a player's character rules (governs, leads, or
+ * captains in a rising): their own nation first, then by when they came to it.
+ */
+export function ruledBy(s: GameState, life: Life): number[] {
+  const me = meOf(s, life);
+  if (!me || life.watching) return [];
+  return s.nations
+    .filter((n) => n.alive && n.kind !== "crown" && n.ruler === me.id)
+    .sort(
+      (a, b) =>
+        Number(b.id === me.nation) - Number(a.id === me.nation) || a.id - b.id,
+    )
+    .map((n) => n.id);
+}
+
+/**
+ * CQFAM (r27): the one a player governs now (of the kinds asked): the one
+ * chosen on the government pages, else their own nation, else the first they
+ * rule; -1 if none. Decisions apply to it.
+ */
+export function governing(
+  s: GameState,
+  life: Life,
+  kinds?: readonly NationKind[],
+): number {
+  const all = ruledBy(s, life).filter(
+    (n) => !kinds || kinds.includes(s.nations[n].kind),
+  );
+  if (life.govern !== undefined && all.includes(life.govern))
+    return life.govern;
+  return all[0] ?? -1;
+}
+
+/**
+ * CQFAM (r27): each colony's assembly sits on its own clock: your own
+ * nation's under the old key, any other colony you govern under its own.
+ */
+export function lawKey(s: GameState, life: Life, n: number): string {
+  return meOf(s, life)?.nation === n ? "gov:law" : `gov:law:${n}`;
 }
 
 /** Under 16: a child heir, who can't work, marry or hold office yet. */

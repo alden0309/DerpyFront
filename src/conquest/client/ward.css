@@ -1,4 +1,4 @@
-/* CQFAM (r27): a child heir's guardian, the years skipped, and their account. */
+/* CQFAM (r27): a child heir's guardian, the years skipped, and their account; and every colony a player governs. */
 
 .cq-ward {
   padding: 0.7rem 0.85rem 0.8rem;
@@ -70,4 +70,44 @@
 }
 .cq-ward-report > .cq-btn {
   margin-top: 0.7rem;
+}
+
+/* CQFAM (r27): every colony a player governs, and which the pages are for. */
+.cq-govern-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+.cq-govern-pick {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0.1rem 0.6rem;
+  width: 100%;
+  padding: 0.45rem 0.7rem;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: 1px solid rgba(107, 79, 51, 0.3);
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.25);
+}
+.cq-govern-pick .cq-flag {
+  grid-row: span 2;
+}
+.cq-govern-pick:hover {
+  border-color: var(--brass);
+}
+.cq-govern-pick.on {
+  border-color: var(--verdigris);
+  border-left-width: 3px;
+  background: rgba(44, 106, 76, 0.08);
+}
+.cq-govern-name {
+  font-weight: 600;
+}
+.cq-govern-facts {
+  color: var(--ink-soft);
 }

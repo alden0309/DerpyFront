@@ -47,6 +47,7 @@ import {
   offerOdds,
   onCouncil,
   paidIn,
+  petitionColony, // CQFAM (r27)
   playerGoverns,
   pledgeCheck,
   rideCheck,
@@ -256,7 +257,7 @@ function begin(g: ConquestGame, life: Life, p: unknown): string | null {
     { key: "crown:petition", label: "A petition for an expedition" },
     () => spend(g, life, EXPEDITION.fee),
   );
-  const a = beginAsk(g, me.nation, p, me.id, false);
+  const a = beginAsk(g, petitionColony(s, life), p, me.id, false); // CQFAM (r27)
   quietNews(
     g,
     life,
@@ -419,7 +420,7 @@ function write(g: ConquestGame, life: Life): string | null {
 function drop(g: ConquestGame, life: Life): string | null {
   const s = g.s;
   const me = meOf(s, life);
-  const a = me ? askOf(s, me.nation) : undefined;
+  const a = me ? askOf(s, petitionColony(s, life)) : undefined; // CQFAM (r27)
   if (!a || a.by !== me!.id || a.stage !== "gathering")
     return "You have no petition gathering support.";
   endAsk(g, a, "dropped", "The governor let it drop");

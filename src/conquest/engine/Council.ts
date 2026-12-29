@@ -34,7 +34,9 @@ import {
 } from "./LifeCore";
 import {
   Check,
+  governing,
   isPlayed,
+  lawKey,
   lifeOfChar,
   meOf,
   no,
@@ -799,10 +801,12 @@ export const SEAT_ACTIONS: SeatActionDef[] = [
       });
       setFavour(g, n, by, 3);
       const gov = lifeOfChar(g.s, g.s.nations[n].ruler);
-      if (gov && (gov.cooldowns["gov:law"] ?? 0) > g.s.day)
-        touchLife(g, gov).cooldowns["gov:law"] = Math.max(
+      // CQFAM (r27): this colony's assembly.
+      const k = gov ? lawKey(g.s, gov, n) : "";
+      if (gov && (gov.cooldowns[k] ?? 0) > g.s.day)
+        touchLife(g, gov).cooldowns[k] = Math.max(
           g.s.day,
-          gov.cooldowns["gov:law"] - 45,
+          gov.cooldowns[k] - 45,
         );
       return vary(g, by, "draft", [
         "You put the colony's laws in good English and better Latin. The courts thank you; so does the governor.",
@@ -2173,17 +2177,23 @@ export function proclamationAdvice(
   };
 }
 
+/** CQFAM (r27): a proclamation's rest: your own nation's under the old key, another colony's under its own. */
+function procKey(me: Character, key: string, n: number): string {
+  return me.nation === n ? `proc:${key}` : `proc:${key}:${n}`;
+}
+
 export function proclaimCheck(s: GameState, life: Life, key: string): Check {
   const def = PROCLAMATION_BY_KEY.get(key);
   const me = meOf(s, life);
   if (!def || !me) return no("No such proclamation.");
-  const n = s.nations.findIndex((x) => x.alive && x.ruler === me.id);
+  const n = governing(s, life); // CQFAM (r27): the colony chosen
   if (n < 0) return no("Only the governor proclaims.");
   if (s.nations[n].kind !== "power" && s.nations[n].kind !== "native")
     return no("Not now.");
   const why = def.blocked?.(s, n);
   if (why) return no(why);
-  const left = (life.cooldowns[`proc:${key}`] ?? 0) - s.day;
+  // CQFAM (r27): each colony's proclamations on their own clock.
+  const left = (life.cooldowns[procKey(me, key, n)] ?? 0) - s.day;
   if (left > 0) return no(`Again in ${left} days.`);
   if (def.cost && s.nations[n].gold < def.cost)
     return no(`It costs ${def.cost} from the treasury.`);
@@ -2202,10 +2212,10 @@ export function proclaim(
   if (!check.ok) return check.why;
   const def = PROCLAMATION_BY_KEY.get(key)!;
   const me = meOf(s, life)!;
-  const n = s.nations.findIndex((x) => x.alive && x.ruler === me.id);
+  const n = governing(s, life); // CQFAM (r27): the colony chosen
   if (def.county && s.provinces[p]?.owner !== n)
     return "Choose a county of the colony.";
-  touchLife(g, life).cooldowns[`proc:${key}`] = s.day + def.cooldown;
+  touchLife(g, life).cooldowns[procKey(me, key, n)] = s.day + def.cooldown;
   if (def.cost) g.nation(n).gold -= def.cost;
   const advice = proclamationAdvice(s, n, key);
   const text = def.apply(g, n, p);
@@ -2291,7 +2301,7 @@ export function govAppoint(
 ): string | null {
   const s = g.s;
   const me = meOf(s, life);
-  const n = s.nations.findIndex((x) => x.alive && x.ruler === me?.id);
+  const n = governing(s, life); // CQFAM (r27): the colony chosen
   if (!me || n < 0) return "Only the governor appoints.";
   if (seat === "speaker") return "The house chooses its speaker.";
   if (!seatsOf(s.nations[n]).includes(seat)) return "No such seat.";
@@ -2330,7 +2340,7 @@ export function govDismiss(
 ): string | null {
   const s = g.s;
   const me = meOf(s, life);
-  const n = s.nations.findIndex((x) => x.alive && x.ruler === me?.id);
+  const n = governing(s, life); // CQFAM (r27): the colony chosen
   if (!me || n < 0) return "Only the governor dismisses.";
   if (seat === "speaker")
     return "The house chooses its speaker: dissolve the house instead.";

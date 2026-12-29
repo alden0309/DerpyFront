@@ -375,6 +375,13 @@ export function kill(g: ConquestGame, c: Character, cause: string): void {
   ch.scheme = null;
   if (ch.spouse >= 0 && s.chars[ch.spouse]) g.char(ch.spouse).spouse = -1;
   const n = s.nations[ch.nation];
+  // CQFAM (r27): a player who founded more than one colony rules the others
+  // too: each has its succession, not only the one they belong to. (The
+  // computer's people are left as they were, so the world's course is too.)
+  if (s.lives.some((l) => l.c === ch.id))
+    for (const o of s.nations)
+      if (o.alive && o.id !== n?.id && o.kind !== "crown" && o.ruler === ch.id)
+        succession(g, o.id);
   if (!n) {
     for (const h of hooks.death) h(g, ch, cause);
     return;
