@@ -44,8 +44,10 @@ export type StepDef =
       group: string;
       at: Place;
       count: number;
-      kind: "goon" | "worker" | "snowbird";
+      kind: "goon" | "worker" | "snowbird" | "tourist";
       armed?: boolean;
+      /** Spread them out this far round the place (m). */
+      spread?: number;
     }
   | { k: "enter"; label?: string; text: string; car: string }
   | {
@@ -57,6 +59,8 @@ export type StepDef =
       car?: string;
       timer?: number;
       failText?: string;
+      /** Bring them along: this many of a group of NPCs must be there too. */
+      with?: { group: string; count: number };
     }
   | {
       k: "chase";
@@ -77,6 +81,7 @@ export type StepDef =
       ramp?: Place;
       rampHeading?: number;
     }
+  /** Lose the police; with `stars`, the alarm goes up to that many first. */
   | { k: "lose"; label?: string; text: string; stars: number }
   | {
       k: "cutscene";
@@ -122,6 +127,8 @@ export interface Facts {
   >;
   /** Quest NPCs left standing, by group. */
   standing: Record<string, number>;
+  /** Where each group's standing NPCs are. */
+  npcs?: Record<string, { x: number; y: number }[]>;
   stars: number;
   /** Place lookup (POIs and offsets). */
   place(p: Place): { x: number; y: number };
@@ -139,6 +146,8 @@ export type Command =
   | { c: "spawnCar"; def: Extract<StepDef, { k: "spawnCar" }> }
   | { c: "spawnNpcs"; def: Extract<StepDef, { k: "spawnNpcs" }> }
   | { c: "ramp"; at: { x: number; y: number }; heading: number }
+  /** Raise the wanted level to at least this. */
+  | { c: "wanted"; stars: number }
   | { c: "cutscene"; def: Extract<StepDef, { k: "cutscene" }> }
   | { c: "passed"; money: number; headline: string | null }
   | { c: "failed"; why: string };
@@ -155,6 +164,7 @@ export class MissionRun {
   private taken = new Set<number>();
   private entered = false;
   private bestAir = 0;
+  private lastLeft = -1;
 
   constructor(readonly def: MissionDef) {}
 
@@ -179,6 +189,7 @@ export class MissionRun {
       this.taken = new Set();
       this.entered = false;
       this.bestAir = 0;
+      this.lastLeft = -1;
       if (!s || s.k === "end") {
         this.state = "passed";
         out.push({
@@ -216,6 +227,8 @@ export class MissionRun {
         default: {
           this.state = "running";
           if ("timer" in s && s.timer) this.timer = s.timer;
+          if (s.k === "lose" && s.stars > 0)
+            out.push({ c: "wanted", stars: s.stars });
           if (s.k === "stunt" && s.ramp)
             out.push({
               c: "ramp",
@@ -238,6 +251,9 @@ export class MissionRun {
     switch (s?.k) {
       case "goto":
         marker = { ...f.place(s.at), r: s.radius ?? 12 };
+        text = s.text;
+        break;
+      case "lose":
         text = s.text;
         break;
       case "enter": {
@@ -265,10 +281,11 @@ export class MissionRun {
         marker = s.ramp ? { ...f.place(s.ramp), r: 8 } : null;
         text = s.text;
         break;
-      case "defeat":
-      case "lose":
-        text = s.text;
+      case "defeat": {
+        const left = f.standing[s.group] ?? 0;
+        text = left > 0 ? `${s.text} (${left} left)` : s.text;
         break;
+      }
     }
     return { c: "objective", text, marker, timer: this.timer };
   }
@@ -305,15 +322,29 @@ export class MissionRun {
           // out of the quest car: point back at it
         }
         done = near(s.at, s.radius ?? 12, s.car);
+        if (done && s.with) {
+          const at = f.place(s.at);
+          const r = (s.radius ?? 12) + 6;
+          const here = (f.npcs?.[s.with.group] ?? []).filter(
+            (n) => Math.hypot(n.x - at.x, n.y - at.y) <= r,
+          ).length;
+          done = here >= s.with.count;
+        }
         break;
       case "chase": {
         const c = f.cars[s.car];
         done = !c || c.wrecked || c.stopped;
         break;
       }
-      case "defeat":
-        done = (f.standing[s.group] ?? 0) === 0;
+      case "defeat": {
+        const left = f.standing[s.group] ?? 0;
+        done = left === 0;
+        if (!done && left !== this.lastLeft) {
+          this.lastLeft = left;
+          return [this.objective(f)];
+        }
         break;
+      }
       case "collect": {
         s.at.forEach((p, i) => {
           if (!this.taken.has(i) && near(p, s.radius ?? 3)) this.taken.add(i);

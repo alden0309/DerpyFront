@@ -44,6 +44,21 @@ export interface QuestHost {
     { x: number; y: number; wrecked: boolean; stopped: boolean }
   >;
   clearQuestCars(): void;
+  spawnNpcs(
+    def: {
+      group: string;
+      kind: "goon" | "worker" | "snowbird" | "tourist";
+      count: number;
+      armed?: boolean;
+      spread?: number;
+    },
+    x: number,
+    y: number,
+  ): void;
+  npcStanding(): Record<string, number>;
+  npcPositions(): Record<string, { x: number; y: number }[]>;
+  /** A quest sets off the alarm: the wanted level goes to at least this. */
+  raiseWanted(stars: number): void;
   pay(money: number): void;
   setTarget(m: { x: number; y: number; r: number } | null): void;
   cutscene(
@@ -206,7 +221,8 @@ export class Quests {
         ...this.host.friends(),
       ],
       cars: this.host.questCars(),
-      standing: {},
+      standing: this.host.npcStanding(),
+      npcs: this.host.npcPositions(),
       stars: this.host.stars(),
       place: this.place,
     };
@@ -291,7 +307,13 @@ export class Quests {
         case "failed":
           this.finish(false, c.why, null);
           break;
-        case "spawnNpcs":
+        case "spawnNpcs": {
+          const at = this.place(c.def.at);
+          this.host.spawnNpcs(c.def, at.x, at.y);
+          break;
+        }
+        case "wanted":
+          this.host.raiseWanted(c.stars);
           break;
       }
     }

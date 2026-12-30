@@ -27,7 +27,7 @@ export interface PersonDraw {
   pitch?: number;
   /** A seed for their clothes and colours. */
   look: number;
-  uniform?: "cop" | "goon" | "worker";
+  uniform?: "cop" | "goon" | "worker" | "tourist";
   /** Swinging a fist or bat: 0..1 through the swing. */
   punch?: number;
   /** Their own colours (quest givers), instead of the seed's. */
@@ -88,6 +88,17 @@ export function lookOf(seed: number, uniform?: PersonDraw["uniform"]): Look {
   } else if (uniform === "goon") {
     l.shirt = 0xe86bb0;
     l.pants = 0x222222;
+  } else if (uniform === "tourist") {
+    // the full kit: a loud shirt, khaki shorts, white sneakers, a cap
+    l.shirt = [0xff6f61, 0x4ecdc4, 0xffe66d, 0xff9ff3, 0x7bd389][
+      Math.floor(r() * 5)
+    ];
+    l.pants = 0xd8c39a;
+    l.shorts = true;
+    l.shortSleeves = true;
+    l.shoes = 0xf8f8f6;
+    l.style = 3;
+    l.hair = [0xf4f4f2, 0xe85d75, 0x3a6fd8][Math.floor(r() * 3)];
   } else if (uniform === "worker") {
     l.shirt = 0xff7a1a;
     l.pants = 0x3c4a6b;
@@ -237,14 +248,16 @@ export class PeopleRenderer {
   private look(p: PersonDraw): Look {
     if (p.colors) return { ...lookOf(p.look, p.uniform), ...p.colors };
     const key =
-      p.look * 4 +
+      p.look * 8 +
       (p.uniform === "cop"
         ? 1
         : p.uniform === "goon"
           ? 2
           : p.uniform === "worker"
             ? 3
-            : 0);
+            : p.uniform === "tourist"
+              ? 5
+              : 0);
     let l = this.cache.get(key);
     if (!l) {
       l = lookOf(p.look, p.uniform);

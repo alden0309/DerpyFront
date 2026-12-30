@@ -27,6 +27,7 @@ import {
   Anim,
   EntKind,
   FLAG,
+  MAX_ENTS,
   Mode as NetMode,
   type DorpuEvent,
   type NetEnt,
@@ -53,6 +54,7 @@ import { buildLandmarks, type Landmarks } from "./Landmarks";
 import { Net, type RemoteEnt, type RemoteView } from "./Net";
 import { PeopleRenderer, type PersonDraw } from "./People";
 import { Police, type Cop } from "./Police";
+import { QuestNpcs, type Npc, type NpcKind } from "./QuestNpcs";
 import { Quests } from "./Quests";
 import { SaveSync } from "./Save";
 import { clockText, SkyRig } from "./Sky";
@@ -109,6 +111,7 @@ interface Pickup {
 type RayHit = { point: Vec; dist: number } & (
   | { kind: "ped"; id: number }
   | { kind: "cop"; cop: Cop }
+  | { kind: "npc"; npc: Npc }
   | { kind: "player"; pid: number }
   | { kind: "rent"; owner: number; id: number }
   | { kind: "car"; x: number; y: number }
@@ -124,6 +127,9 @@ const BLEED_SECONDS = 45;
 const KO_SECONDS = 8;
 /** A passer-by's health (two or three pistol shots, three punches). */
 const PED_HP = 40;
+
+/** Quest NPCs' kinds, by the index the room sees. */
+const NPC_KINDS: NpcKind[] = ["goon", "worker", "snowbird", "tourist"];
 
 /** The mini golf ball's entity id (one per player). */
 const GOLF_BALL_ID = 4000;
@@ -176,6 +182,8 @@ class Game implements GameHandle {
   private readonly labels = new Map<number, HTMLDivElement>();
   private chatEl: HTMLDivElement | null = null;
   private quests: Quests | null = null;
+  /** People a quest has put in the city (goons, tourists). */
+  private npcs!: QuestNpcs;
   /** Money and finished quests, kept by the server (and cached here). */
   private save: SaveSync | null = null;
   /** The dev server's test hooks can hold the camera here: x, y, z, then where it looks. */
@@ -299,6 +307,7 @@ class Game implements GameHandle {
     this.effects = new Effects(this.scene);
     this.effects.blood = this.settings.blood;
     this.police = new Police(this.world);
+    this.npcs = new QuestNpcs(this.world);
     this.traffic = new Traffic(this.world, this.seed, TRAFFIC_COUNT);
     this.peds = new Pedestrians(this.world, this.seed, PED_COUNT);
     this.hud = new Hud(this.host, this.world);
@@ -582,6 +591,21 @@ class Game implements GameHandle {
     // the police
     const cam = new THREE.Vector3();
     this.camera.getWorldDirection(cam);
+    const meT = {
+      x: me.x,
+      y: me.y,
+      z: me.z,
+      driving: this.mode === "drive",
+      speed: this.speed(),
+      helpless: this.life !== "ok",
+    };
+    for (const sh of this.npcs.update(
+      live ? dt : 0,
+      this.clock,
+      meT,
+      this.remotes.map((r) => ({ pid: r.pid, x: r.s.x, y: r.s.y })),
+    ))
+      this.copShot(sh.from, sh.to, sh.hit, sh.weapon, sh.damage);
     const frame = this.police.update(
       live ? dt : 0,
       this.clock,
@@ -771,6 +795,19 @@ class Game implements GameHandle {
           this.audio.punch();
           this.crime(hard ? "downed" : "runOver", false);
         }
+      }
+      for (const n of this.npcs.list) {
+        if (n.state === "down" || n.state === "ko") continue;
+        if (
+          circles.some((c) => Math.hypot(c.x - n.w.x, c.y - n.w.y) < c.r + 0.35)
+        )
+          this.hurtNpc(
+            n,
+            Math.abs(sp) > 10 ? 200 : 100,
+            Math.abs(sp) > 10,
+            Math.cos(s.heading),
+            Math.sin(s.heading),
+          );
       }
       for (const cop of this.police.cops) {
         if (cop.state !== "foot") continue;
@@ -1171,6 +1208,12 @@ class Game implements GameHandle {
       this.hurtCop(cop, w.damage, false, fx, fy);
       return;
     }
+    for (const n of this.npcs.list) {
+      if (n.state === "down" || n.state === "ko" || !inFront(n.w.x, n.w.y))
+        continue;
+      this.hurtNpc(n, w.damage, false, fx, fy);
+      return;
+    }
   }
 
   /** A gunshot from the player, through the crosshair. */
@@ -1269,6 +1312,14 @@ class Game implements GameHandle {
         dist: cop.dist,
         point: at(cop.dist + 0.15),
       };
+    const npc = this.npcs.raycast(o, d, limit());
+    if (npc && npc.dist > skip)
+      best = {
+        kind: "npc",
+        npc: npc.npc,
+        dist: npc.dist,
+        point: at(npc.dist + 0.15),
+      };
     // the others in the room, and the police they run
     for (const r of this.remotes) {
       if (r.s.mode === NetMode.Drive || r.s.mode === NetMode.Ride) continue;
@@ -1284,7 +1335,8 @@ class Game implements GameHandle {
         best = { kind: "player", pid: r.pid, dist: t, point: at(t + 0.15) };
     }
     for (const e of this.remoteEnts) {
-      if (e.kind !== EntKind.CopFoot || e.hp <= 0) continue;
+      if ((e.kind !== EntKind.CopFoot && e.kind !== EntKind.Goon) || e.hp <= 0)
+        continue;
       const [a, b, rad] = personCapsule(e.x, e.y, e.z, false, e.h);
       const t = rayCapsule(o, d, a, b, rad);
       if (t !== null && t > skip && t < limit())
@@ -1365,9 +1417,26 @@ class Game implements GameHandle {
         this.downPed(hit.id, "down", dir.x, dir.y);
         this.crime("downed", false);
       }
+    } else if (hit.kind === "npc") {
+      this.hurtNpc(hit.npc, damage, true, dir.x, dir.y);
     } else {
       this.hurtCop(hit.cop, damage, true, dir.x, dir.y);
     }
+  }
+
+  private hurtNpc(
+    n: Npc,
+    damage: number,
+    gun: boolean,
+    dx: number,
+    dy: number,
+  ): void {
+    const out = this.npcs.hurt(n, damage, gun, dx, dy, this.clock);
+    if (out === "down")
+      setTimeout(() => this.effects.pool(n.w.x, n.w.y, n.w.z), 600);
+    // shooting at a crowd of goons is still a crime in Orlando-ish
+    if (out) this.crime(out === "down" ? "downed" : "knockout", false);
+    else this.crime("assault", false);
   }
 
   /** Someone in the city goes down: knocked out (gets up) or for good. */
@@ -1811,6 +1880,8 @@ class Game implements GameHandle {
     }
     const cop = this.police.cops.find((p) => p.id === ent);
     if (cop) this.hurtCop(cop, d, !spec.melee, 0, 0);
+    const npc = this.npcs.list.find((n) => n.id === ent);
+    if (npc) this.hurtNpc(npc, d, !spec.melee, 0, 0);
   }
 
   private sendEvent(e: DorpuEvent): void {
@@ -1915,6 +1986,30 @@ class Game implements GameHandle {
         p.model,
         p.color,
       ]);
+    for (const n of this.npcs.list) {
+      const down = n.state === "down" || n.state === "ko";
+      const sp2 = Math.hypot(n.w.vx, n.w.vy);
+      e.push([
+        n.id,
+        EntKind.Goon,
+        n.w.x,
+        n.w.y,
+        n.w.z,
+        n.w.heading,
+        down
+          ? 99
+          : n.aiming
+            ? Anim.Aim
+            : sp2 > 4
+              ? Anim.Run
+              : sp2 > 0.3
+                ? Anim.Walk
+                : Anim.Idle,
+        down ? 0 : Math.max(1, n.hp),
+        NPC_KINDS.indexOf(n.kind),
+        n.look,
+      ]);
+    }
     const ball = this.golf?.myBall();
     if (ball) {
       const at = this.golf!.toWorld(ball.x, ball.y);
@@ -1930,6 +2025,15 @@ class Game implements GameHandle {
         0,
         0,
       ]);
+    }
+    // the room takes so many: the nearest first
+    if (e.length > MAX_ENTS) {
+      e.sort(
+        (a, b) =>
+          Math.hypot(a[2] - me.x, a[3] - me.y) -
+          Math.hypot(b[2] - me.x, b[3] - me.y),
+      );
+      e.length = MAX_ENTS;
     }
     return { s, e };
   }
@@ -2055,6 +2159,26 @@ class Game implements GameHandle {
         // what's parked goes; the one you're in becomes yours
         this.parked = this.parked.filter((p) => !p.questId);
         this.carQuestId = null;
+        this.npcs.clear();
+      },
+      spawnNpcs: (
+        def: {
+          group: string;
+          kind: NpcKind;
+          count: number;
+          armed?: boolean;
+          spread?: number;
+        },
+        x: number,
+        y: number,
+      ) => this.npcs.spawn(def, x, y),
+      npcStanding: () => this.npcs.standing(),
+      npcPositions: () => this.npcs.positions(),
+      raiseWanted: (stars: number) => {
+        if (this.wanted.stars < stars) {
+          this.wanted.stars = stars;
+          this.wanted.searchLeft = 30;
+        }
       },
       pay: (money: number) => {
         this.money += money;
@@ -2326,6 +2450,24 @@ class Game implements GameHandle {
         punch: cop.punch > 0 ? 1 - cop.punch : undefined,
       });
     }
+    for (const n of this.npcs.list) {
+      const sp = Math.hypot(n.w.vx, n.w.vy);
+      const down = n.state === "down" || n.state === "ko";
+      this.people.add({
+        x: n.w.x,
+        y: n.w.y,
+        z: n.w.z,
+        heading: n.w.heading,
+        phase: this.clock * sp * 2.3 + n.id,
+        swing: Math.min(1, sp / 5),
+        pose: down ? "down" : n.aiming ? "aim" : "stand",
+        fall: down ? Math.min(1, (this.clock - n.downAt) / 0.55) : 1,
+        fallDir: n.fallDir,
+        look: n.look,
+        uniform: n.kind === "snowbird" ? undefined : n.kind,
+        punch: n.punch > 0 ? 1 - n.punch : undefined,
+      });
+    }
     if (this.quests)
       for (const g of this.quests.giverDraws(this.clock)) this.people.add(g);
     this.drawBeacon();
@@ -2484,6 +2626,21 @@ class Game implements GameHandle {
           fallDir: 1,
           look: e.color,
           uniform: "cop",
+        });
+      } else if (e.kind === EntKind.Goon) {
+        const kind = NPC_KINDS[e.model] ?? "goon";
+        this.people.add({
+          x: e.x,
+          y: e.y,
+          z: e.z,
+          heading: e.h,
+          phase: this.clock * 6 + e.id,
+          swing: e.anim === Anim.Run ? 1 : e.anim === Anim.Walk ? 0.4 : 0,
+          pose: e.anim === 99 ? "down" : e.anim === Anim.Aim ? "aim" : "stand",
+          fall: 1,
+          fallDir: 1,
+          look: e.color,
+          uniform: kind === "snowbird" ? undefined : kind,
         });
       } else if (carEnt(e.kind)) {
         this.cars.add({
@@ -2722,6 +2879,9 @@ class Game implements GameHandle {
         blips.push({ x: e.x, y: e.y, kind: "cop" });
     for (const p of this.police.cops)
       if (p.state === "foot") blips.push({ x: p.w.x, y: p.w.y, kind: "cop" });
+    for (const n of this.npcs.list)
+      if (n.kind === "goon" && n.state !== "down" && n.state !== "ko")
+        blips.push({ x: n.w.x, y: n.w.y, kind: "cop" });
     let prompt = "";
     const friendCar =
       this.mode === "foot"

@@ -1,0 +1,123 @@
+{
+ "id": "dez_3",
+ "giver": "dez",
+ "chain": "dez",
+ "order": 3,
+ "title": "The Deed",
+ "blurb": "Steal Sunset Forever's deed book from their tower on Spinster Plaza, and get away with it.",
+ "reward": {
+  "money": 1200,
+  "headline": "Rival Timeshare Firms in 'Deed Book' Feud; Both Offer Police a Free Breakfast"
+ },
+ "steps": [
+  {
+   "k": "talk",
+   "lines": [
+    {
+     "who": "Dez",
+     "say": "Sunset Forever keeps their deed book in their office on Spinster Plaza. Every week of every unit they ever sold. Most of them twice."
+    },
+    {
+     "who": "Dez",
+     "say": "No book, no deeds. No deeds, no Sunset Forever. Bring it to me and we'll see who's in perpetuity now."
+    }
+   ],
+   "choices": [
+    {
+     "text": "Quietly, then.",
+     "set": {
+      "loud": 0
+     }
+    },
+    {
+     "text": "Is anyone going to notice?",
+     "set": {
+      "loud": 1
+     }
+    }
+   ]
+  },
+  {
+   "k": "if",
+   "flag": "loud",
+   "is": 0,
+   "then": "go"
+  },
+  {
+   "k": "talk",
+   "lines": [
+    {
+     "who": "Dez",
+     "say": "They have a red alarm button the size of a dinner plate. Brad loves that button. So, yes."
+    }
+   ]
+  },
+  {
+   "k": "goto",
+   "label": "go",
+   "text": "Get to the Sunset Forever office on Spinster Plaza",
+   "at": {
+    "poi": "spinster_plaza",
+    "dx": 20,
+    "dy": -8
+   },
+   "radius": 10
+  },
+  {
+   "k": "collect",
+   "text": "Grab the deed book",
+   "at": [
+    {
+     "poi": "spinster_plaza",
+     "dx": 24,
+     "dy": -10
+    }
+   ],
+   "radius": 3
+  },
+  {
+   "k": "talk",
+   "lines": [
+    {
+     "who": "Brad (Sunset Forever)",
+     "say": "THE BOOK! Somebody's got THE BOOK!"
+    },
+    {
+     "who": "Brad (Sunset Forever)",
+     "say": "(He slaps a red button the size of a dinner plate. Somewhere, a police scanner wakes up.)"
+    }
+   ]
+  },
+  {
+   "k": "lose",
+   "text": "Get away from the police with the deed book",
+   "stars": 2
+  },
+  {
+   "k": "goto",
+   "text": "Bring the deed book to Dez",
+   "at": {
+    "poi": "timeshare",
+    "dx": 0,
+    "dy": 9
+   },
+   "radius": 10
+  },
+  {
+   "k": "talk",
+   "lines": [
+    {
+     "who": "Dez",
+     "say": "Look at it. Two hundred pages of 'perpetuity.' You know what we do with this now?"
+    },
+    {
+     "who": "Dez",
+     "say": "We sell it back to them. With a free breakfast."
+    }
+   ]
+  },
+  {
+   "k": "end"
+  }
+ ]
+}

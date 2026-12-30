@@ -84,6 +84,44 @@ export interface PoliceFrame {
 
 let nextId = 1;
 
+/**
+ * A shot from someone on foot at the target: more likely to hit up close,
+ * at someone standing still, or on foot. (The police and quest goons share it.)
+ */
+export function fireAt(
+  w: WalkerState,
+  me: Target,
+  tgt: Vec,
+  d: number,
+  tase = false,
+  skill = 1,
+): PoliceShot {
+  const moving = Math.min(1, me.speed / 12);
+  const chance =
+    (tase ? 0.75 : 0.42) *
+    skill *
+    (1 - moving * 0.6) *
+    (me.driving ? 0.7 : 1) *
+    (1 - Math.min(0.5, d / 80));
+  const hit = Math.random() < chance;
+  const spread = hit ? 0 : 1.2;
+  return {
+    from: {
+      x: w.x + Math.cos(w.heading) * 0.5,
+      y: w.y + Math.sin(w.heading) * 0.5,
+      z: w.z + 1.4,
+    },
+    to: {
+      x: tgt.x + (Math.random() - 0.5) * spread * 2,
+      y: tgt.y + (Math.random() - 0.5) * spread * 2,
+      z: tgt.z + (Math.random() - 0.5) * spread,
+    },
+    hit,
+    weapon: tase ? 5 : 2,
+    damage: tase ? 100 : 9,
+  };
+}
+
 export class Police {
   readonly cops: Cop[] = [];
   readonly cars: CopCar[] = [];
@@ -220,29 +258,7 @@ export class Police {
           p.w.heading = Math.atan2(dy, dx);
           if (p.cooldown <= 0) {
             p.cooldown = tase ? 2.5 : 0.8 + Math.random() * 0.7;
-            const moving = Math.min(1, me.speed / 12);
-            const chance =
-              (tase ? 0.75 : 0.42) *
-              (1 - moving * 0.6) *
-              (me.driving ? 0.7 : 1) *
-              (1 - Math.min(0.5, d / 80));
-            const hit = Math.random() < chance;
-            const spread = hit ? 0 : 1.2;
-            out.shots.push({
-              from: {
-                x: p.w.x + Math.cos(p.w.heading) * 0.5,
-                y: p.w.y + Math.sin(p.w.heading) * 0.5,
-                z: p.w.z + 1.4,
-              },
-              to: {
-                x: tgt.x + (Math.random() - 0.5) * spread * 2,
-                y: tgt.y + (Math.random() - 0.5) * spread * 2,
-                z: tgt.z + (Math.random() - 0.5) * spread,
-              },
-              hit,
-              weapon: tase ? 5 : 2,
-              damage: tase ? 100 : 9,
-            });
+            out.shots.push(fireAt(p.w, me, tgt, d, tase));
           }
           if (d > 10) {
             mx = dx / d;

@@ -19,6 +19,26 @@
         "build": 0.95
       },
       "hello": "Gramma Jo is leaning on a golf cart that has flames painted on it."
+    },
+    {
+      "id": "dez",
+      "name": "Dez Marigold",
+      "short": "D",
+      "at": {
+        "poi": "timeshare",
+        "dx": 3,
+        "dy": 7
+      },
+      "look": {
+        "skin": 14724231,
+        "shirt": 2067075,
+        "pants": 16052198,
+        "hair": 2759956,
+        "style": 1,
+        "height": 1.02,
+        "build": 1.0
+      },
+      "hello": "Dez is holding a clipboard and a smile that has closed four thousand sales."
     }
   ]
 }
