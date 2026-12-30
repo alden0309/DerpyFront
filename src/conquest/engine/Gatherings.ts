@@ -45,6 +45,7 @@ import { ROLES } from "./LifeRules";
 import type { World } from "./Map";
 import { ordinal } from "./Ordinal"; // LIFE (r21): it said "the 2th of May"
 import { ageOf, charName, hasTrait } from "./Queries";
+import { metInPerson } from "./Regard"; // PEOPLE (r27)
 import { DAYS_PER_YEAR } from "./Rules";
 import { rumour } from "./Rumours";
 import { harvestNow } from "./Seasons"; // MAP (r12)
@@ -1211,6 +1212,7 @@ function conclude(g: ConquestGame, gat: Gathering): void {
     addStress(g, hostLife, mood >= 0 ? -(4 + gat.scale * 2) : 3);
     for (const c of came) {
       if (lifeOfChar(s, c.id)) continue;
+      metInPerson(g, hostLife, c.id); // PEOPLE (r27): an evening together
       const v = Math.max(-10, Math.min(18, 3 + mood * 2 + gat.scale * 2));
       remembers(
         g,
@@ -1255,6 +1257,7 @@ function conclude(g: ConquestGame, gat: Gathering): void {
     addStress(g, l, -3);
     addRenown(g, l, 0.5);
     const host = s.chars[gat.host];
+    if (host) metInPerson(g, l, host.id); // PEOPLE (r27)
     if (host && !lifeOfChar(s, host.id))
       remembers(
         g,

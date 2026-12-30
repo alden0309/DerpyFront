@@ -18,11 +18,13 @@ import { attachConquest } from "./conquest/ConquestRooms";
 import { adminPage } from "./derpy/admin/AdminPage"; // ADMIN (r26)
 import { setAdminSources } from "./derpy/admin/AdminSources"; // ADMIN (r26)
 import { derpyApiRouter } from "./derpy/DerpyApi";
+import { dorpuAuth } from "./derpy/DorpuAccess"; // DTD
 import { setLiveSources } from "./derpy/LiveGames";
 import { ensurePassSecret, setFrontLocks } from "./derpy/LobbyLock"; // FRIENDS (r25)
 import { presence } from "./derpy/Presence"; // FRIENDS (r25)
 import { attachReplayRooms } from "./derpy/ReplayRooms"; // DFX (r26)
 import { getDescriptor } from "./DesktopRelease";
+import { attachDorpu, DorpuRooms } from "./dorpu/DorpuRooms"; // DTD
 import {
   coordinatorUrl,
   LobbyCoordinatorClient,
@@ -76,6 +78,10 @@ const PAGES: Record<string, string> = {
   // only comes from /derpy/api/based, to the accounts allowed to play.
   "/based": "based.html",
   "/based/": "based.html",
+  // DTD: Derp Theft Dorpu. The same page for everyone; its map and story
+  // only come from /derpy/api/dorpu, to the accounts allowed to play.
+  "/dorpu": "dorpu.html",
+  "/dorpu/": "dorpu.html",
 };
 app.use(async (req, res, next) => {
   const page =
@@ -309,6 +315,8 @@ export async function startMaster() {
   });
   // DFX (r26): watching a replay together (rooms in memory, on /derpy/watch/ws).
   attachReplayRooms(server);
+  // DTD: Derp Theft Dorpu's rooms (in memory, on /dorpu/ws).
+  attachDorpu(server, new DorpuRooms(dorpuAuth));
 
   const PORT = 3000;
   server.listen(PORT, () => {

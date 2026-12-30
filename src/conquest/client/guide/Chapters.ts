@@ -88,14 +88,18 @@ import {
   SEAT_PORTFOLIO,
   seatTitleOf,
 } from "../../engine/CouncilTitles";
-import { SKIP_DAYS_PER_SECOND, SKIP_MAX_DAYS } from "../../engine/Pace";
+import {
+  SKIP_DAYS_PER_SECOND,
+  SKIP_MAX_DAYS,
+  WARD_DAYS_PER_SECOND, // CQFAM (r27)
+} from "../../engine/Pace";
 import {
   FOUND_COST,
   MAX_WRITERS,
   PAPER_YEAR,
   WRITER_WAGE,
 } from "../../engine/Press";
-import { END_YEAR, LETTER_SECONDS } from "../../engine/Rules";
+import { ADULT_AGE, END_YEAR, LETTER_SECONDS } from "../../engine/Rules";
 import {
   BOOK_COOLDOWN,
   BOOK_POINTS,
@@ -168,9 +172,10 @@ import {
 import { DECISIONS, MAX_DEBT } from "../../engine/Firms";
 import { BAILIFFS_AT } from "../../engine/Money";
 import {
+  BARGAIN,
   bizCost,
   bizJobs,
-  bizRoom,
+  bizRoom, // PEOPLE (r27)
   CALLS,
   CARGOES,
   FIRE_SALE,
@@ -180,6 +185,7 @@ import {
   MAX_ROUNDS,
   OFFER_DAYS,
   VOTE_DAYS,
+  WORK_SHARE, // PEOPLE (r27)
 } from "../../engine/PartnersCore";
 // LEDGER (r15): money made plain, its chapter and the boats' table.
 import { boatWorkTable, LEDGER_CHAPTER } from "./LedgerChapter";
@@ -627,7 +633,7 @@ export const CHAPTERS: Chapter[] = [
 - Climb the first rungs of your trade: wages rise fast at first.
 - Make two or three friends: friends forgive, lend and stand by you.
 - Put a little by. A house of your own (a cottage is ${HOUSES[0].cost} coins) eases the mind and lifts how people see you.
-- Marry, if you want heirs: when you die you carry on as your heir, and with no heir your story ends.
+- Marry, if you want heirs: when you die you carry on as your heir (a child; with none, the brother or sister nearest your age, or their child), and with no heir your story ends. Your own colonies, and a settlement you're proprietor of, go to the heir you carry on as.
 - Keep stress under 70 and health above half.
 
 ! Pitfall: Living beneath your station costs you stress and renown every month once you could afford better. Check Estate › Purse when your work moves up a rung.`,
@@ -797,6 +803,9 @@ ${(
 
 ## Skip ahead
 The **⏩** button (key 5) runs the days fast (${SKIP_DAYS_PER_SECOND} a second) until something needs you, then drops back to the speed you had. It stops for a letter or event to answer, arriving somewhere, a matter at work, a promotion or the sack, the court, your people coming home or leaving, news of your boats, your company, a birth or death in the family, and a battle you're in. It never runs more than ${SKIP_MAX_DAYS} days at a stretch, and can't start while letters are waiting for an answer.
+
+## Skipping to coming of age
+When your line passes to a child, a guardian has the care of them until they're ${ADULT_AGE}: the surviving parent, the nearest grown kin, the late parent's friend as executor, a trustee of standing in the town, or the parish (among the native peoples, the mother's brother or the elders). On Yourself you can **skip to coming of age** (or to 12 or 14, for a youngster's lessons and errands). The guardian answers the letters as their nature would, keeps the books (a careful one adds a little, a careless one loses a little, never ruin) and sees to the lessons; the years run at ${WARD_DAYS_PER_SECOND} days a second, and at the end you get an account of them: the money and property, the household, the family's births, deaths and marriages, what was decided, friendships, what was learned, and anything you may want to undo. **Take charge yourself** ends it at any time. At a shared table the clock is everyone's: the guardian runs things at the table's pace, your letters never stop anyone's skip, and the others needn't wait for you to skip ahead.
 
 ## Work while time runs
 Your days at your post are worked for you; wages come at the month's end. You don't need to keep any page open, and you can be anywhere else in the same town.
@@ -1148,10 +1157,10 @@ ${partnersTable()}
 On anyone's card (or at the market, under Partnerships, or from the Start a business window): **Propose a partnership**. In person if they're here; by post if they're not (the articles go as a letter, and can be lost at sea).
 
 **Presets** fill the articles in at a click, with the fair split and who runs it, and say them in plain words ("You put in 30; Agnes puts in her inn. You get 15 in a hundred of what it makes (about +1.2 a month once it's going); Agnes runs it."): **put money into their business as a silent partner**, **found a business together** (whoever knows the trade and is free runs it), **take on a partner in mine**, **pool money for cargoes**, **a trading company together**. A business brought in is valued at the more of 0.6 of what it would cost to set up, or twenty months of what it makes. Change any clause after. The articles say:
-- **I.** what the firm holds; **II.** its name ("Drackley & Cole", or your own); **III.** the shares (with the fair split marked: what each brings, and a fifth more for the one who does the work); **IV.** the capital each puts in; **V.** who manages, and whether matters are decided **by the greater part** (shares over half) or **all together**, and whether there's **a buy-out clause** (a partner holding more than half may buy another out at a fair price, or sell up, without their consent); **VI.** who draws them up.
+- **I.** what the firm holds; **II.** its name ("Drackley & Cole", or your own); **III.** the shares (with the fair split marked: what each brings, and a share more for the one who does the work, from ${Math.round(WORK_SHARE.biz.least * 100)} to ${Math.round((WORK_SHARE.biz.least + WORK_SHARE.biz.skilled) * 100)} in a hundred of all that's brought by their skill in the trade, a master's at ${WORK_SHARE.master}; half that for cargoes); **IV.** the capital each puts in; **V.** who manages, and whether matters are decided **by the greater part** (shares over half) or **all together**, and whether there's **a buy-out clause** (a partner holding more than half may buy another out at a fair price, or sell up, without their consent); **VI.** who draws them up.
 - **A lawyer** (an attorney or a law clerk in town, ${LAWYER_FEE.attorney} or ${LAWYER_FEE.clerk} coins, or yourself if you're in the law) draws up articles that **lean your way when partners fall out**: at arbitration, and in court. Another player who's a lawyer is paid the fee.
 
-**A computer character** signs or refuses there and then, with every reason shown, as with any interaction: what they think of you, your name, whether it's their trade, what the business should make, whether the terms are fair to them (the strongest reason of all), whether they could afford their part, who'd run it, their nature, and how many partnerships they're in already. By post, their answer comes back by post.
+**A computer character** signs or refuses there and then, with every reason shown, as with any interaction: what they think of you, your name, whether it's their trade, what the business should make, whether the terms are fair to them (the strongest reason of all: what they think of you, your Persuasion and Trade, a friend's goodwill and their own nature move them at most ${BARGAIN.most} points off a fair split, and below that they **won't hear of it**, however they like you; someone who dislikes you wants more than fair), whether they could afford their part, who'd run it, their nature, and how many partnerships they're in already. By post, their answer comes back by post.
 
 **Another player** gets the articles as a scene: **sign**, **decline**, or send back **terms of their own** (the shares and what each puts in), back and forth up to ${MAX_ROUNDS} times. By post if you're in different places, so it works from one colony to another. Unanswered articles lapse after ${OFFER_DAYS} days.
 
@@ -1564,14 +1573,17 @@ Married couples have children (and lovers, sometimes). Children grow up in your 
 When you die, **you carry on as your heir**. You › Family shows who that is:
 1. the child you've named your heir (name heir, beside them), if they're living and here;
 2. or your eldest living child;
-3. or your eldest living grandchild.
-With no heir, your story ends and you watch ([[death|Death and watching]]).
+3. or your eldest living grandchild;
+4. with no children, your brother or sister nearest you in age (the elder, between two as near);
+5. or, with none living, a nephew or niece (the nearest brother's or sister's eldest).
+With no heir, your story ends and you watch ([[death|Death and watching]]). An heir under sixteen has a guardian (see [[time|Skipping to coming of age]]).
 
 ## What passes on
 - **The purse**, less a third to your widow or widower if you chose to leave them one (the box on You › Family).
 - **The family business**, if your work was your own: an heir of sixteen or more takes it up at once; a younger one comes into it at sixteen.
 - Your houses and land, your boats, and some of your people.
 - About a third of your renown, and less than a third of your favour.
+- **Colonies of your own** (and a settlement you're proprietor of): they go to the heir you carry on as. A settlement's proprietorship is held in trust for an heir under sixteen.
 - Not your skills: the heir has their own (and what you taught them). Not your friendships, your patron, your ambitions or your offices.
 
 Your heir starts with good health and a clear head, at their own home.
@@ -2192,7 +2204,10 @@ At **${RISE_SUPPORT} support** and **${RISE_MEMBERS} sworn** (the leader among t
 On arrival the site becomes a real province: you're its founder and governor under your crown, or an independent new nation if you went without a charter or broke with it.
 
 ## A new nation
-After a rising you led wins (an overthrow or independence), or when an independent colony is planted, you frame the government: its **name** and adjective, its **flag** (colours, a division, a charge), its colour on the map, its **form** (republic, commonwealth, confederacy, kingdom), its capital, and its first officers. The new nation appears on the map, and the computer runs it alongside you.${FOUNDING_R21 /* GOV (r21) */}`,
+After a rising you led wins (an overthrow or independence), or when an independent colony is planted, you frame the government: its **name** and adjective, its **flag** (colours, a division, a charge), its colour on the map, its **form** (republic, commonwealth, confederacy, kingdom), its capital, and its first officers. The new nation appears on the map, and the computer runs it alongside you.
+
+## More than one colony
+Plant another colony of your own and you govern every one: each keeps its own treasury, council, desk, laws and duties, and each month's business comes to you from all of them (a matter names its colony). **Your colonies**, at the top of Society › Office, Council and Colony, lists them with their counties, people and treasury: choose one, and the pages below (and what you decide there) are for it. A colony you found from another of yours bears it no grudge, and when you die each passes on as a colony of your own does.${FOUNDING_R21 /* GOV (r21) */}`,
   },
   {
     id: "europe",

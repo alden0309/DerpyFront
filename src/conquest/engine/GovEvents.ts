@@ -15,13 +15,7 @@ import { relate } from "./Council";
 import { economyCommand } from "./Economy";
 import { registerFamily } from "./EventPacing";
 import type { ConquestGame } from "./Game";
-import {
-  deskOf,
-  deskView,
-  governedBy,
-  nativeNeighbours,
-  RANGERS,
-} from "./GovDesk";
+import { deskOf, deskView, nativeNeighbours, RANGERS } from "./GovDesk";
 import { hooks, raiseEvent } from "./Hooks";
 import {
   addRenown,
@@ -33,6 +27,7 @@ import {
   touchLife,
 } from "./LifeCore";
 import type { LCtx, LifeEventDef } from "./LifeEvents";
+import { ruledBy } from "./LifeQueries"; // CQFAM (r27)
 import {
   atWar,
   buyCheck,
@@ -1081,19 +1076,23 @@ export const DESK = {
   rest: 2 * DAYS_PER_YEAR,
 };
 
+// CQFAM (r27): every colony a player governs has its desk's matters, each on
+// its own clock (GovDesk.ts names the colony when there's more than one).
 hooks.lifeMonthly.push((g, life) => {
   const s = g.s;
-  const n = governedBy(s, life);
-  if (n < 0 || life.events.length >= 2) return;
-  const d = deskOf(g, n);
-  if ((d.nextMatter ?? 0) > s.day) return;
-  const m = matterFor(g, life, n);
-  const r = worldRng(s, 0x21f0000 + n);
-  d.nextMatter =
-    s.day + DESK.gap[0] + Math.floor(r.next() * (DESK.gap[1] - DESK.gap[0]));
-  if (!m) return;
-  touchLife(g, life).cooldowns[`gov:${m.key}`] = s.day + DESK.rest;
-  raiseEvent(g, life, m.key, m.ctx);
+  const all = ruledBy(s, life).filter((n) => s.nations[n].kind === "power");
+  for (const n of all) {
+    if (life.events.length >= 2) return;
+    const d = deskOf(g, n);
+    if ((d.nextMatter ?? 0) > s.day) continue;
+    const m = matterFor(g, life, n);
+    const r = worldRng(s, 0x21f0000 + n);
+    d.nextMatter =
+      s.day + DESK.gap[0] + Math.floor(r.next() * (DESK.gap[1] - DESK.gap[0]));
+    if (!m) continue;
+    touchLife(g, life).cooldowns[`gov:${m.key}`] = s.day + DESK.rest;
+    raiseEvent(g, life, m.key, m.ctx);
+  }
 });
 
 // ---------------------------------------------------------------- the question of independence

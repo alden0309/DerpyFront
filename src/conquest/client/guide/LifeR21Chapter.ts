@@ -16,8 +16,9 @@ import {
   xpToNext,
   xpToReach,
 } from "../../engine/LifeRules";
+import { LOAN_THANKS } from "../../engine/LoanCore"; // PEOPLE (r27)
 import { chanceWords } from "../../engine/Odds";
-import { REGARD, WARMTH } from "../../engine/Regard";
+import { HISTORY, REGARD, WARMTH } from "../../engine/Regard";
 import { POST_ORDER, postEffect, POSTS } from "../../engine/Retinue";
 import { TEACH, teachRate } from "../../engine/Teach";
 import type { Chapter } from "./Chapters";
@@ -122,7 +123,7 @@ Whatever takes health (a wound, a fever, a brawl, a month's wear) takes more of 
 ${stressTable()}
 
 - **Raises it**: hard work and overtime, debt, grief, scandal, threats, living beneath your station.
-- **Eases it**: rest at home, a room at the tavern (1 coin), prayer, drink and listen, an evening with your family, shirking at work, a gift to the town, living comfortably, a house of your own, reaching an ambition, a chaplain, an evening at the bawdy house.
+- **Eases it**: rest at home, a room at the tavern (1 coin), prayer (a few points a month between all your prayers, the first most: 4, or 5 for the zealous, and 1 more with Faith 12), drink and listen, an evening with your family, shirking at work, a gift to the town, living comfortably, a house of your own, reaching an ambition, a chaplain, an evening at the bawdy house.
 
 > Tip: When stress passes 40, every wound costs nearly a third more: ease to steady work and spend a week at home before you fight anyone.`;
 
@@ -133,7 +134,7 @@ function warmthTable(): string {
     for (let i = 0; i < 4; i++) {
       t = Math.min(
         w.cap,
-        Math.round((t + w.base * REGARD.again ** i) * 10) / 10,
+        Math.round((t + w.base * (w.again ?? REGARD.again) ** i) * 10) / 10,
       );
       steps.push(t);
     }
@@ -149,9 +150,21 @@ Liking takes time. Each kindness is remembered, and **doing it again while they 
 
 ${warmthTable()}
 
-A gift's first worth goes by its size against their standing (a townsman: 5 coins is +4, 20 coins +11; the great want more). **These kindnesses, all together, count in full to ${REGARD.soft} and half beyond** ("Kindnesses only go so far" in their opinion's reasons). What else they remember of you (a life saved, a second stood, a favour done) counts in full, and unkindness isn't softened.
+A gift's first worth goes by its size against their standing (a townsman: 5 coins is +4, 20 coins +11; the great want more). A loan is a modest favour: +${LOAN_THANKS.near[0]} at interest, +${LOAN_THANKS.near[1]} without (+${LOAN_THANKS.far[0]} and +${LOAN_THANKS.far[1]} by post).
 
-**Friendship** asks more: "Friendship takes time" (${REGARD.friendTime}), and until you've talked ${REGARD.knowTalks} times "You hardly know each other" (${REGARD.stranger}); talk ${REGARD.manyTalks} times or more and "You've passed many an hour" (+${REGARD.manyHours}). In practice: a few months of talk, a gift or two and a kind word, and someone who already thinks fairly well of you.
+**Favours only go so far without real history.** These kindnesses (courting too) and the other favours (a loan, a letter, a palm greased, a dinner given), all together, count in full only up to a most set by how well you know each other, and past it each point counts 1 in ${Math.round(1 / HISTORY.over)} ("Favours only go so far" in their opinion's reasons, with what you count to):
+
+| What you have together | Adds to the most |
+|---|---|
+| Having met in person at all (never met: ${HISTORY.never}) | ${HISTORY.base} |
+| Each month you've met in, a year's worth at most | +${HISTORY.perMonth} |
+| Each day you've met, ${HISTORY.meetings} at most | +${HISTORY.perMeeting} |
+| Each thing you've been through together (a gathering, a deed), ${HISTORY.shared} at most | +${HISTORY.perShared} |
+| Working together (your master, or one of your people) | +${HISTORY.together} |
+
+So a month's hard push on a stranger (talk every week, flattery, a gift, a loan without interest) comes to the forties at best, and someone thinks the world of you only after a year of real acquaintance, or for something real you did for them. What else they remember of you (a life saved, a second stood, a big debt forgiven) isn't a favour: it counts in full, and unkindness isn't softened.
+
+**Friendship** asks more: "Friendship takes time" (${REGARD.friendTime}); until you've known each other ${HISTORY.friendWeeks.map(([w, v]) => `${w} weeks ${v}`).join(", ")}; until you've talked ${REGARD.knowTalks} times "You hardly know each other" (${REGARD.stranger}); talk ${REGARD.manyTalks} times or more and "You've passed many an hour" (+${REGARD.manyHours}). Being friends is worth +${HISTORY.friendFirst} at first, and grows with the months you meet to +${HISTORY.friendYear} after a year. In practice: a season or two of talk, a gift or two and a kind word, and someone who already thinks fairly well of you.
 
 ## Their stats
 Anyone's card has **Their stats**: in a fight (their fighting, their health or how they look, the traits that tell in a duel, your odds against them with swords and pistols and to the death), their attributes and skills, and what they think of you. You see what you'd know: your family, friends, lovers, a rival, your teacher, your own people and your master exactly; those you've talked with often within 1; those you've met within 3; a stranger only their trade's skill, roughly. A sharp eye (Intrigue 9 or more) reads people a step better. Where you're guessing, the odds are rounded.`;

@@ -721,9 +721,11 @@ describe("lovers when married", () => {
     );
     like(g, life, other, 90);
     life.skills.persuasion = 20;
+    // PEOPLE (r27): sweethearts only after some weeks of acquaintance.
     for (let i = 0; i < 12 && life.ties[other.id] !== "lover"; i++) {
       life.cooldowns = {};
       g.lifeCommand("s1", { k: "person", c: other.id, act: "court" });
+      g.s.day += 7;
     }
     expect(life.ties[other.id]).toBe("lover");
     const a = affairWith(life, other.id)!;

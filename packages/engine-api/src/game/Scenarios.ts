@@ -33,7 +33,8 @@ export const SCENARIO_EDITION = 3;
  * 4 (SCEN3, r27) adds the armistice at minute 60. Europe 1939: 4 (SCEN3,
  * r27, still tuning) caps what Germany's cities add to its troops.
  * Continental Army 1776: 4 (SCEN3, r27) gives Britain a smaller army.
- * Thirteen Colonies 1776: 5 (SCEN3, r27) adds the Loyalist colonies.
+ * Thirteen Colonies 1776: 5 (SCEN3, r27) adds the Loyalist colonies, 6
+ * their British garrison.
  * Italy 1859: 4 (SCEN3, r27) gives Austria a bigger army. Three Kingdoms:
  * 4 (SCEN3, r27): a kingdom under 1% of the land is beaten, the Mandate of
  * Heaven passes at minute 60, and Wu's cities add at most 2M / 0.75M.
@@ -42,7 +43,7 @@ export const SCENARIO_EDITION = 3;
  */
 const SCENARIO_EDITION_OF: Readonly<Record<string, number>> = {
   civilwar1861: 4,
-  colonies1776: 5,
+  colonies1776: 6,
   continental1776: 4,
   europe1939: 4,
   italy1859: 4,

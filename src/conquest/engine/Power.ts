@@ -32,7 +32,14 @@ import { COUNCIL_ORDER } from "./CouncilTitles";
 import type { ConquestGame } from "./Game";
 import { hooks, raiseEvent } from "./Hooks";
 import { journal } from "./LifeCore";
-import { isChildLife, isPlayed, lifeOfChar, meOf } from "./LifeQueries";
+import {
+  governing,
+  isChildLife,
+  isPlayed,
+  lifeOfChar,
+  meOf,
+  ruledBy,
+} from "./LifeQueries";
 import { localOfficesOf } from "./Offices";
 import { oneOfficeSweep } from "./OneOffice";
 import {
@@ -156,7 +163,7 @@ function powerCommand(
   if (!me || life.watching) return "You're watching the world now.";
   if (isChildLife(s, life)) return "Not until you're grown.";
   const id = x.id ?? -1;
-  const govN = s.nations.findIndex((n) => n.alive && n.ruler === me.id);
+  const govN = governing(s, life); // CQFAM (r27): of several, the one chosen
   switch (x.act) {
     // ---- county and town offices
     case "use":
@@ -196,9 +203,18 @@ function powerCommand(
       return steerBill(g, life, id);
     case "speaker":
       return bidForSpeaker(g, life);
-    case "assent":
+    case "assent": {
       if (govN < 0) return "Only the governor assents.";
-      return answerBill(g, govN, id, !!x.yes);
+      // CQFAM (r27): a bill of any colony you govern, wherever it waits.
+      const ruled = ruledBy(s, life);
+      const at =
+        x.n !== undefined && ruled.includes(x.n)
+          ? x.n
+          : (ruled.find((n) =>
+              s.power?.cabinets[n]?.bills.some((b) => b.id === id),
+            ) ?? govN);
+      return answerBill(g, at, id, !!x.yes);
+    }
     case "dissolve":
       if (govN < 0) return "Only the governor dissolves the house.";
       return dissolve(g, govN);

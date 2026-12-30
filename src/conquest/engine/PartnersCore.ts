@@ -41,6 +41,44 @@ export const CARGOES = [10, 20, 40, 80];
 export const CALLS = [10, 20, 40, 80];
 /** What a lawyer charges for drawing up articles: an attorney, a law clerk. */
 export const LAWYER_FEE = { attorney: 6, clerk: 3 };
+
+/**
+ * PEOPLE (r27): what the work of managing is worth, as a share of what's
+ * brought: more in a business than in cargoes, and more from someone who
+ * knows the trade (their skill in it, a master's at 16 and more). Before,
+ * it was a fifth for any manager (a tenth for cargoes).
+ */
+export const WORK_SHARE = {
+  biz: { least: 0.1, skilled: 0.15 },
+  cargo: { least: 0.05, skilled: 0.1 },
+  /** The skill at which the work counts in full. */
+  master: 16,
+};
+
+/**
+ * PEOPLE (r27): how far from a fair split someone could be talked, and why:
+ * what they think of you, your way with words and your eye for a bargain, a
+ * friend's goodwill, their own nature. Ten points either way at most: they
+ * go below fair for you only so far, and someone who dislikes you wants more.
+ * Before, terms below fair only weighed against the rest (at most 45), so
+ * enough charm had anyone sign for 5 in a hundred.
+ */
+export const BARGAIN = {
+  /** At most this many points either way. */
+  most: 10,
+  /** A point for each this much of what they think of you (5 at most). */
+  opinionPer: 20,
+  opinionMost: 5,
+  /** A point for each this much Persuasion (3 at most), and Trade (2 at most). */
+  persuasionPer: 7,
+  persuasionMost: 3,
+  tradePer: 10,
+  tradeMost: 2,
+  friend: 1,
+  greedy: -3,
+  shrewd: -2,
+  generous: 2,
+};
 /** A managing partner keeping a second set of books pockets this much of the takings. */
 export const SKIM_SHARE = 0.25;
 /** A bankrupt's share fetches this much of its worth from the creditors. */

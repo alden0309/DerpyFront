@@ -5,6 +5,7 @@ import {
   Team,
   UnitType,
 } from "@openfront/engine-api/game/GameTypes";
+import { renderTroops } from "@openfront/engine-lib/Format";
 import {
   armisticeName,
   armisticeTicks,
@@ -354,9 +355,10 @@ export const COLONIES_1776_WAVES: ScenarioWave[] = [
  * in the scenario's own rule since SCEN3 r27, edition 5). A computer-run
  * colony among these whose capital falls to Britain's side (its capital
  * gone, and the spot it started on held by Britain's side) joins Britain's
- * side for good, and everyone hears ("New York declares for the King"). A
- * player's colony never changes sides. New York and the south, where the
- * Loyalists were strongest.
+ * side for good, and everyone hears ("New York declares for the King"),
+ * and (edition 6) a British garrison lands there from minute 10
+ * (COLONIES_1776_LOYALIST_GARRISON). A player's colony never changes
+ * sides. New York and the south, where the Loyalists were strongest.
  */
 export const COLONIES_1776_LOYALISTS: string[] = [
   "new_york",
@@ -371,6 +373,41 @@ export const COLONIES_1776_LOYALISTS: string[] = [
  * fell earlier and is still Britain's then counts.
  */
 export const COLONIES_1776_LOYALISTS_FROM = { minute: 0 };
+
+/**
+ * Thirteen Colonies 1776 (SCEN3 r27, edition 6): a colony that declares for
+ * the King gets a garrison of British troops, once: `troops` as the data
+ * counts them (a tenth of the engine's, like a wave's; half on a Compact
+ * map), and its troop cap raised by as much for good, as a British wave
+ * raises Britain's. It lands from `minute` of the game's clock (from the end
+ * of the spawn phase, like the goals'; half, rounded up, on a Compact map),
+ * not at the moment the colony turns; a colony that turns later gets it at
+ * once. The mark `garrison:<key>` (garrisonMark) holds the tick it landed:
+ * it lands only once, a restored game too, and the cap raise comes with it.
+ */
+export const COLONIES_1776_LOYALIST_GARRISON = { troops: 600_000, minute: 10 };
+
+export function garrisonMark(key: string): string {
+  return `garrison:${key}`;
+}
+
+/** The minute the garrisons land from on this game's map (5 on Compact). */
+export function loyalistGarrisonMinute(game: Game): number {
+  const minute = COLONIES_1776_LOYALIST_GARRISON.minute;
+  const scenario = game.scenario();
+  return scenario !== null && scenario.scale > 1
+    ? Math.ceil(minute / 2)
+    : minute;
+}
+
+/**
+ * Each second: Loyalist colonies whose capital has fallen join Britain, and
+ * those that have joined get their garrison once it is due.
+ */
+function colonies1776Loyalists(game: Game): void {
+  turnColonies1776Loyalists(game);
+  landColonies1776Garrisons(game);
+}
 
 /** Loyalist colonies whose capital has fallen this second join Britain. */
 function turnColonies1776Loyalists(game: Game): void {
@@ -395,30 +432,84 @@ function turnColonies1776Loyalists(game: Game): void {
       MessageType.ALLIANCE_ACCEPTED,
       null,
       undefined,
-      { name: p.displayName(), side },
+      { name: p.displayName(), side, minute: loyalistGarrisonMinute(game) },
       undefined,
       p.id(),
     );
   }
 }
 
+/**
+ * From the garrisons' minute, each Loyalist colony that has joined Britain
+ * (and is still in the war) gets its British garrison, once.
+ */
+function landColonies1776Garrisons(game: Game): void {
+  const scenario = game.scenario();
+  if (scenario === null) return;
+  // The game's clock, like the goals' and the armistice's.
+  const clock = Math.round(game.elapsedGameSeconds() * 10);
+  if (clock < loyalistGarrisonMinute(game) * 600) return;
+  const side = scenarioPlayer(game, "great_britain")?.team() ?? null;
+  if (side === null) return;
+  for (const p of game.players()) {
+    const key = scenario.nationOf(p)?.key;
+    if (key === undefined || !COLONIES_1776_LOYALISTS.includes(key)) continue;
+    if (p.type() !== PlayerType.Nation || !p.isAlive()) continue;
+    if (p.team() !== side) continue;
+    const mark = garrisonMark(key);
+    if (game.scenarioMark(mark) !== undefined) continue;
+    // The mark first: it raises the cap (loyalistGarrisonCap), so the troops
+    // don't fall back to the old one.
+    game.setScenarioMark(mark, game.ticks());
+    const troops =
+      (COLONIES_1776_LOYALIST_GARRISON.troops * 10) /
+      (scenario.scale > 1 ? 2 : 1);
+    p.addTroops(troops);
+    game.displayMessage(
+      "events_display.scenario_loyalist_garrison",
+      MessageType.NAVAL_INVASION_INBOUND,
+      null,
+      undefined,
+      { name: p.displayName(), troops: renderTroops(troops) },
+      undefined,
+      p.id(),
+    );
+  }
+}
+
+/**
+ * How much a Loyalist colony's garrison has raised `player`'s troop cap, as
+ * the data counts troops (a rule's troopCapBonus hook): the garrison's
+ * troops once it has landed, else 0.
+ */
+export function loyalistGarrisonCap(game: Game, player: Player): number {
+  const key = game.scenario()?.nationOf(player)?.key;
+  if (key === undefined || !COLONIES_1776_LOYALISTS.includes(key)) return 0;
+  return game.scenarioMark(garrisonMark(key)) === undefined
+    ? 0
+    : COLONIES_1776_LOYALIST_GARRISON.troops;
+}
+
 /** The special rules, by name. Add one here and name it in the data. */
 export const SCENARIO_RULES: Record<string, ScenarioRule> = {
   // SCEN3 (r27): Britain's army in waves, France, and (edition 5) the
-  // Loyalist colonies.
+  // Loyalist colonies, with (edition 6) their British garrisons.
   colonies1776: {
     tick: (game) => {
       landWaves(game, COLONIES_1776_WAVES, COLONIES_1776_PLACES);
-      turnColonies1776Loyalists(game);
+      colonies1776Loyalists(game);
     },
-    troopCapBonus: (game, player) => waveCap(game, COLONIES_1776_WAVES, player),
+    troopCapBonus: (game, player) =>
+      waveCap(game, COLONIES_1776_WAVES, player) +
+      loyalistGarrisonCap(game, player),
   },
   // The Loyalist colonies alone (round 25's idea C; colonies1776 runs them
-  // too since SCEN3 r27).
+  // too since SCEN3 r27), with their garrisons (edition 6).
   colonies1776_loyalists: {
     tick: (game) => {
-      turnColonies1776Loyalists(game);
+      colonies1776Loyalists(game);
     },
+    troopCapBonus: (game, player) => loyalistGarrisonCap(game, player),
   },
   // SCEN3 (r27): the UN's waves, China's, and the North's hold (data).
   korea1950: {

@@ -352,7 +352,15 @@ function officeRow(ui: GameUi, o: LocalOffice): TemplateResult {
     <div class="cq-office-holder">
       ${holder?.alive
         ? html`${token(ui, holder, "small")} ${charLink(ui, holder)}`
-        : html`<span class="cq-chip gold">vacant</span>`}
+        : o.trust // CQFAM (r27): kept for an heir not yet of age
+          ? html`<span class="cq-chip"
+              >held in trust for
+              ${charLink(
+                ui,
+                s.chars[s.lives.find((l) => l.seat === o.trust)?.c ?? -1],
+              )}</span
+            >`
+          : html`<span class="cq-chip gold">vacant</span>`}
       <span class="cq-muted small"
         >${def.pay} a month · renown ${def.renown}/month</span
       >

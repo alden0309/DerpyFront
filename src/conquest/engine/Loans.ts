@@ -32,6 +32,7 @@ import {
   meOf,
   no,
   opinionOf,
+  peopleHere, // PEOPLE (r27)
   yes,
 } from "./LifeQueries";
 import { ROLES } from "./LifeRules";
@@ -42,11 +43,12 @@ import {
   graceSpent,
   lawfulRate,
   lenderLife,
-  LOAN_MORE,
+  LOAN_MORE, // PEOPLE (r27)
   LOAN_OFFER_DAYS,
   LOAN_REMIND_DAYS,
   LOAN_SUMS,
   LOAN_TERMS,
+  LOAN_THANKS,
   loansChanged,
   loansOf,
   loanState,
@@ -585,12 +587,17 @@ function begin(g: ConquestGame, l: Loan): string | null {
     "good",
   );
   // They remember it was a kindness, and more so without interest.
+  // PEOPLE (r27): a favour, and a modest one (it was 8, and 16 without
+  // interest): it counts with the others, as far as your history lets; less
+  // again by post.
+  const near =
+    !!ll && peopleHere(s, ll.prov, ll).some((c) => c.id === l.borrower);
   minds(
     g,
     ll,
     l.borrower,
-    l.rate > 0 ? "Lent me money" : "Lent me money, and asked no interest",
-    l.rate > 0 ? 8 : 16,
+    `Lent me money${near ? "" : " by post"}${l.rate > 0 ? "" : ", and asked no interest"}`,
+    LOAN_THANKS[near ? "near" : "far"][l.rate > 0 ? 0 : 1],
   );
   return null;
 }
@@ -1238,6 +1245,25 @@ export function cantPay(
 
 // ---------------------------------------------------------------- the lender's remedies
 
+/** PEOPLE (r27): what a debt forgiven is remembered as: a deed when it was big for them, else a favour. */
+export function forgivenWorth(
+  what: number,
+  means: number,
+): { why: string; value: number; years: number } {
+  const m = Math.max(10, means);
+  if (what >= 20 && what >= m * 0.5)
+    return {
+      why: "Forgave my debt",
+      value: Math.min(30, Math.round(15 + (15 * what) / m)),
+      years: 10,
+    };
+  return {
+    why: "Forgave me a small debt",
+    value: Math.min(10, 2 + Math.round(what / 2)),
+    years: 3,
+  };
+}
+
 /** The lender forgives the debt (or one of the computer's people writes it off, `grudge`). */
 function forgiven(g: ConquestGame, l: Loan, grudge = false): void {
   const s = g.s;
@@ -1264,7 +1290,13 @@ function forgiven(g: ConquestGame, l: Loan, grudge = false): void {
   );
   if (ll) {
     const c = s.chars[l.borrower];
-    if (c?.alive) remembers(g, ll, c, "Forgave my debt", 30, 10);
+    // PEOPLE (r27): by what it was to them. A debt forgiven that was a good
+    // part of all they have is a deed, and counts in full; a small one is a
+    // favour, worth about a gift of the same (it was 30 for any sum).
+    if (c?.alive) {
+      const f = forgivenWorth(what, meansFor(s, c));
+      remembers(g, ll, c, f.why, f.value, f.years);
+    }
   }
 }
 

@@ -48,7 +48,7 @@ import "./CrownRegiments"; // CROWN (r18): regiments from Europe in wartime, for
 import { takeExpedDelta } from "./ExpedCore"; // GOV (r21)
 import "./Expeditions"; // GOV (r21): expeditions: solo, with companions, hired, together; grants
 import { fogDaily } from "./Fog";
-import "./GovDesk"; // GOV (r21): the governor's desk: duties, programmes, native affairs, the militia, pardons
+import { mendRulers } from "./GovDesk"; // GOV (r21): the governor's desk: duties, programmes, native affairs, the militia, pardons
 import "./GovEvents"; // GOV (r21): the desk's matters, a treaty council, the question of independence
 import "./Grandeur"; // CHAIR (r16): marks of greatness: a hall, a coach, portraits, endowments
 import "./Household"; // HOME (r12): the household's commands register themselves
@@ -107,6 +107,7 @@ import {
   Province,
 } from "./Types";
 import { militaryCommand, warDaily, warMonthly } from "./War";
+import "./Ward"; // CQFAM (r27): a child heir's guardian, and the years skipped to coming of age
 import "./WorkR21"; // WORK (r21): leaving from anywhere, a business's staff, buyouts by offer, the work itself
 
 export { STATE_VERSION } from "./Setup";
@@ -166,6 +167,11 @@ export class ConquestGame {
     mendOldCampaign(this);
     // LIFE (r21): an old save's skill progress carried onto the longer road.
     carryAllSkills(state);
+    // PEOPLE (r27): a save from before acquaintances were kept: whoever
+    // remembers a player's character now counts as long known (Regard.ts).
+    state.acqFrom ??= Math.max(1, state.day);
+    // CQFAM (r27): a founder's earlier colonies, left waiting on them, governed again.
+    mendRulers(state);
     this.seenId = state.nextId;
     // Players start from the whole state as it is now: later changes to
     // anything in it go out as just the fields that changed.
@@ -457,6 +463,7 @@ export class ConquestGame {
     diceDaily(this); // DICE (r14)
     for (const h of hooks.daily) h(this); // SEA (r15): hurricanes, ships at sea
     if (isMonthStart(s.day)) this.month();
+    for (const h of hooks.dayEnd) h(this); // CQFAM (r27): a guardian's answers
     if (s.day >= s.endDay) this.finish();
   }
 

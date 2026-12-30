@@ -16,6 +16,7 @@ import { ageOf, charName } from "../../engine/Queries";
 import { arms } from "../Arms";
 import { portrait } from "../Portrait";
 import type { GameUi } from "./Context";
+import { openPerson } from "./Context"; // PEOPLE (r27)
 import { kinView } from "./KinView"; // TREE (r25): the window, shared with the dynasty
 import { eduKinBadge } from "./Schooling"; // EDU (r13)
 
@@ -143,7 +144,7 @@ export function familyTreeSection(ui: GameUi): TemplateResult {
       The family tree
       <span class="cq-muted small">${n} ${n === 1 ? "soul" : "souls"}</span>
     </h3>
-    ${familyTreeView(ui, "page", (c) => ui.open({ k: "char", c }))}
+    ${familyTreeView(ui, "page", (c) => openPerson(ui, c))}
     <div class="cq-btnrow">
       <button class="cq-btn small" @click=${() => ui.modal({ k: "tree" })}>
         Open it large
@@ -160,9 +161,9 @@ export function familyTreeSection(ui: GameUi): TemplateResult {
 export function familyTreeModal(ui: GameUi): TemplateResult {
   return html`<div class="cq-kin-modal">
     <h2 class="cq-h1">Your family</h2>
-    ${familyTreeView(ui, "modal", (c) => {
-      ui.modal(null);
-      ui.open({ k: "char", c });
-    })}
+    ${
+      // PEOPLE (r27): the window steps aside, with a way back.
+      familyTreeView(ui, "modal", (c) => openPerson(ui, c))
+    }
   </div>`;
 }
