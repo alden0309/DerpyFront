@@ -2560,7 +2560,8 @@ class Game implements GameHandle {
     this.drawProps();
     this.drawBeacon();
     // cars
-    this.cars.begin(dt);
+    this.cars.begin(dt, me.x, me.y);
+    this.cars.setNight(this.sky.night);
     this.drawRemotes();
     const crange = 420 * this.gfx.crowd;
     for (const t of this.traffic.movers) {
@@ -3149,6 +3150,7 @@ class Game implements GameHandle {
       poi: (id: string) => this.world.data.pois.find((p) => p.id === id),
       golf: () => this.golf,
       look: (at: number[] | null) => (this.debugCam = at),
+      carModels: () => CARS.length,
       state: () => ({
         ...this.position(),
         mode: this.mode,

@@ -9,6 +9,7 @@ import {
   newWalker,
   stepCar,
   stepWalker,
+  TRAFFIC_MODELS,
 } from "../../src/dorpu/engine/Physics";
 import { planRoute } from "../../src/dorpu/engine/Route";
 import { Pedestrians, Traffic } from "../../src/dorpu/engine/Traffic";
@@ -257,5 +258,30 @@ describe("Route", () => {
     expect(r!.length).toBeGreaterThan(590);
     expect(r!.length).toBeLessThan(620);
     expect(r!.pts.slice(0, 2)).toEqual([0, 0]);
+  });
+});
+
+describe("Car models", () => {
+  it("are numbered by their place in the list, with invented names", () => {
+    CARS.forEach((c, i) => expect(c.id).toBe(i));
+    expect(new Set(CARS.map((c) => c.name)).size).toBe(CARS.length);
+  });
+
+  it("puts only everyday cars in traffic (no cruisers, carts or the ice-cream truck)", () => {
+    for (const m of TRAFFIC_MODELS) {
+      expect(CARS[m]).toBeDefined();
+      expect(["cop", "cart", "truck"]).not.toContain(CARS[m].kind);
+    }
+    expect(TRAFFIC_MODELS.some((m) => CARS[m].kind === "suv")).toBe(true);
+  });
+
+  it("drives the ice-cream truck slower than a sedan, and it still goes", () => {
+    const truck = CARS.find((c) => c.kind === "truck")!;
+    expect(truck.maxSpeed).toBeLessThan(CARS[0].maxSpeed);
+    const w = world();
+    const s = newCar(0, 100, 0, 0);
+    for (let i = 0; i < 120; i++)
+      stepCar(w, truck, s, { throttle: 1, steer: 0, handbrake: false }, 1 / 60);
+    expect(carSpeed(s)).toBeGreaterThan(3);
   });
 });

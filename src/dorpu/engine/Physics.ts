@@ -7,7 +7,15 @@ import { WATER_LEVEL, type World } from "./World";
 
 // ------------------------------------------------------------------ cars
 
-export type CarKind = "car" | "cop" | "cart" | "van" | "sport" | "taxi";
+export type CarKind =
+  | "car"
+  | "cop"
+  | "cart"
+  | "van"
+  | "sport"
+  | "taxi"
+  | "suv"
+  | "truck";
 
 export interface CarSpec {
   id: number;
@@ -150,10 +158,40 @@ export const CARS: CarSpec[] = [
     steer: 0.7,
     seats: 2,
   },
+  {
+    id: 8,
+    name: "Grand Snowbird SUV",
+    kind: "suv",
+    maxSpeed: 37,
+    accel: 8.5,
+    brake: 21,
+    grip: 6.5,
+    len: 4.8,
+    wid: 2.0,
+    height: 1.8,
+    wheelbase: 2.9,
+    steer: 0.58,
+    seats: 4,
+  },
+  {
+    id: 9,
+    name: "Sundae Driver Ice-Cream Truck",
+    kind: "truck",
+    maxSpeed: 27,
+    accel: 6,
+    brake: 17,
+    grip: 5.5,
+    len: 5.6,
+    wid: 2.1,
+    height: 2.7,
+    wheelbase: 3.3,
+    steer: 0.5,
+    seats: 2,
+  },
 ];
 
 /** The models traffic is made of (and how often each turns up). */
-export const TRAFFIC_MODELS = [0, 0, 0, 1, 1, 1, 2, 2, 3, 4, 5, 5];
+export const TRAFFIC_MODELS = [0, 0, 0, 1, 1, 1, 2, 2, 3, 4, 5, 5, 8, 8, 8];
 
 export interface CarState {
   x: number;

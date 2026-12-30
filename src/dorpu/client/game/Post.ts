@@ -93,6 +93,24 @@ const GRADE = {
   `,
 };
 
+const BLOOM_HIGH_PASS = `
+  uniform sampler2D tDiffuse;
+  uniform sampler2D tDepth;
+  uniform float uNear;
+  uniform float uFar;
+  uniform float luminosityThreshold;
+  uniform float smoothWidth;
+  varying vec2 vUv;
+  void main() {
+    vec3 c = min(texture2D(tDiffuse, vUv).rgb, vec3(6.0));
+    float z = texture2D(tDepth, vUv).x;
+    float dist = (uNear * uFar) / (uFar - z * (uFar - uNear));
+    float v = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    float a = smoothstep(luminosityThreshold, luminosityThreshold + smoothWidth, v) * step(dist, 1700.0);
+    gl_FragColor = vec4(c * a, 1.0);
+  }
+`;
+
 export class Post {
   private readonly composer: EffectComposer;
   private readonly scenePass: ScenePass;
@@ -124,6 +142,16 @@ export class Post {
     }
     if (cfg.bloom) {
       this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.35, 0.45, 1.05);
+      // only the city glows, not the sky (it's brighter than the brightest
+      // sign, and blurred it would fog the whole picture): what's past the
+      // fog is left out, by the scene's depth, and the rest is capped
+      const hp = this.bloom.materialHighPassFilter;
+      hp.uniforms.tDepth = { value: this.scenePass.target.depthTexture };
+      hp.uniforms.uNear = { value: camera.near };
+      hp.uniforms.uFar = { value: camera.far };
+      hp.fragmentShader = BLOOM_HIGH_PASS;
+      hp.needsUpdate = true;
+      this.bloom.highPassUniforms.smoothWidth.value = 0.35;
       this.composer.addPass(this.bloom);
     }
     if (cfg.grade) {
@@ -142,10 +170,10 @@ export class Post {
   /** The light of the moment: night (bloom up), the golden hour, the storm. */
   setMood(night: number, golden: number, storm: number): void {
     if (this.bloom) {
-      // by day only the sun's glare (the sky itself is brighter than 1);
-      // at night the lit windows, the signs and the lamps
-      this.bloom.strength = 0.12 + night * 0.55;
-      this.bloom.threshold = 3.0 - night * 2.45;
+      // by day only the brightest glints; at night the lit windows, the
+      // signs, the lamps and the headlights
+      this.bloom.strength = 0.15 + night * 0.5;
+      this.bloom.threshold = 2.1 - night * 1.55;
     }
     if (this.grade) {
       this.grade.uniforms.uWarm.value = golden;
