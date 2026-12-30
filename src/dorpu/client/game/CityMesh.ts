@@ -21,6 +21,7 @@ import {
   roadMaterial,
   waterMaterial,
 } from "./Env";
+import { SIGN_COLS, SIGN_COUNT, signMaterial } from "./Storefronts";
 import { canvasTexture, speckle } from "./Three";
 
 export const TILE = 400;
@@ -85,7 +86,13 @@ const STYLE_COLORS: Record<string, number[]> = {
   motel: [0xf6c36e, 0x7ec8c0, 0xf28c74, 0xeeeeee],
   box: [0xd8d3c8, 0xbdb6a7, 0xe6dfd1],
   brick: [0x9b5a44, 0xa8674e, 0x8a4d3b, 0xb57a5a],
+  garage: [0xc9c5bd, 0xbab6ae, 0xd4d0c8],
 };
+/** A style the client makes from some big plain blocks: the window shader's index for it. */
+const GARAGE = 8;
+const AWNING_COLORS = [
+  0x1f8a83, 0xe2547a, 0xf2c14e, 0x2b4f9e, 0xf28c74, 0x2f8f5a, 0x7a3b8f,
+];
 const ROOF_COLORS = [0xb5543a, 0x6b6e72, 0x7a5a45, 0x9c6b4e, 0x5d6a74];
 
 export interface City {
@@ -183,6 +190,27 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
           y: p.y,
           a: p.heading + (side > 0 ? Math.PI / 2 : -Math.PI / 2),
         });
+      }
+      // palms down the avenues, both sides, between the lamps
+      if (e.kind === "art") {
+        const r = rng(hash(e.id, 0x9a1));
+        for (let s = 34; s < e.len - 10; s += 19) {
+          for (const side of [-1, 1]) {
+            if (r() < 0.25) continue;
+            const p = world.pointOn(
+              e,
+              s + (r() - 0.5) * 4,
+              side * (half + SIDEWALK - 0.7),
+            );
+            if (world.solidAt(p.x, p.y, 1)) continue;
+            tileOf(p.x, p.y).trees.push({
+              x: p.x,
+              y: p.y,
+              kind: 1,
+              s: 0.95 + r() * 0.35,
+            });
+          }
+        }
       }
     }
   }
@@ -543,6 +571,142 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
     return mesh;
   };
 
+  // flat roofs: a cornice and some rooftop kit; shops: an awning and a sign
+  const trimMat = new THREE.MeshStandardMaterial({ roughness: 0.85 });
+  const awningMat = new THREE.MeshStandardMaterial({
+    roughness: 0.7,
+    side: THREE.DoubleSide,
+  });
+  const signMat = signMaterial();
+  const off = new THREE.Vector3();
+  const xAxis = new THREE.Vector3(1, 0, 0);
+  const tiltQ = new THREE.Quaternion();
+  const place = (
+    i: number,
+    ox: number,
+    oy: number,
+    oz: number,
+    sx: number,
+    sy: number,
+    sz: number,
+    tilt = 0,
+  ) => {
+    q.setFromAxisAngle(yAxis, L[i + 4] / 1000);
+    off.set(ox, oy, oz).applyQuaternion(q);
+    pos.set(L[i] + off.x, off.y, -L[i + 1] + off.z);
+    if (tilt) q.multiply(tiltQ.setFromAxisAngle(xAxis, tilt));
+    scl.set(sx, sy, sz);
+    return m4.compose(pos, q, scl);
+  };
+  function addRoofsAndFronts(
+    t: Tile,
+    flat: { i: number; s: string; c: THREE.Color }[],
+  ): void {
+    const units: [
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+    ][] = [];
+    const cornice = new THREE.InstancedMesh(boxGeo, trimMat, flat.length);
+    const shops = flat.filter((f) => f.s === "shop" && L[f.i + 2] >= 7);
+    flat.forEach(({ i, s, c }, k) => {
+      const w = L[i + 2];
+      const d = L[i + 3];
+      const h = Math.max(3, L[i + 5]);
+      const r = rng(hash(i, 0xac));
+      cornice.setMatrixAt(k, place(i, 0, h - 0.25, 0, w + 0.45, 0.6, d + 0.45));
+      cornice.setColorAt(
+        k,
+        col.copy(c).multiplyScalar(s === "garage" ? 0.85 : 0.78),
+      );
+      if (s === "garage") return;
+      if (s === "tower") {
+        // a plant room on top: a smaller block, sometimes a second step
+        units.push([i, 0, h, 0, w * 0.45, 3.2, d * 0.45, 0xb9c2ca]);
+        if (r() < 0.5)
+          units.push([i, 0, h + 3.2, 0, w * 0.22, 2.2, d * 0.22, 0xb9c2ca]);
+        return;
+      }
+      const n = w * d > 300 ? 3 : w * d > 120 ? 2 : 1;
+      for (let a = 0; a < n; a++) {
+        const ox = (r() - 0.5) * Math.max(0, w - 4);
+        const oz = (r() - 0.5) * Math.max(0, d - 4);
+        units.push([i, ox, h, oz, 1.8, 1.1, 1.4, 0xcfd3d6]);
+      }
+    });
+    t.group.add(finish(cornice));
+    if (units.length) {
+      const kit = new THREE.InstancedMesh(boxGeo, trimMat, units.length);
+      units.forEach(([i, ox, oy, oz, sx, sy, sz, c], k) => {
+        kit.setMatrixAt(k, place(i, ox, oy, oz, sx, sy, sz));
+        kit.setColorAt(k, col.set(c));
+      });
+      t.detail.add(finish(kit));
+    }
+    if (!shops.length) return;
+    const awnings = new THREE.InstancedMesh(boxGeo, awningMat, shops.length);
+    const signs = new THREE.InstancedMesh(boxGeo, signMat, shops.length);
+    const cells = new Float32Array(shops.length * 2);
+    shops.forEach(({ i }, k) => {
+      const w = L[i + 2];
+      const d = L[i + 3];
+      const h = Math.max(3, L[i + 5]);
+      const r = rng(hash(i, 0x5165));
+      // the front: the side nearer the street (local +z is the -normal side)
+      const a = L[i + 4] / 1000;
+      const near = world.nearestRoad(L[i], L[i + 1], 60);
+      let front = 1;
+      if (near) {
+        const e = world.edges[near.e];
+        const p = world.pointOn(e, near.along, 0);
+        front =
+          (p.x - L[i]) * Math.sin(a) - (p.y - L[i + 1]) * Math.cos(a) >= 0
+            ? 1
+            : -1;
+      }
+      const ay = Math.min(3.2, h - 0.9);
+      // a canopy sloping down to the street
+      awnings.setMatrixAt(
+        k,
+        place(
+          i,
+          0,
+          ay - 0.35,
+          front * (d / 2 + 0.85),
+          w * 0.92,
+          0.1,
+          1.8,
+          front * 0.38,
+        ),
+      );
+      awnings.setColorAt(
+        k,
+        col.set(AWNING_COLORS[Math.floor(r() * AWNING_COLORS.length)]),
+      );
+      const sw = Math.min(w * 0.75, 8.5);
+      const sy = Math.min(ay + 0.35, h - 1.2);
+      // a box whose front face is the sign: turned so that face looks out
+      const m = place(i, 0, sy, front * (d / 2 + 0.12), sw, 1.05, 0.2);
+      if (front < 0) m.multiply(new THREE.Matrix4().makeRotationY(Math.PI));
+      signs.setMatrixAt(k, m);
+      const cell = Math.floor(r() * SIGN_COUNT);
+      cells[k * 2] = cell % SIGN_COLS;
+      cells[k * 2 + 1] = Math.floor(cell / SIGN_COLS);
+    });
+    signs.geometry = boxGeo.clone();
+    signs.geometry.setAttribute(
+      "aCell",
+      new THREE.InstancedBufferAttribute(cells, 2),
+    );
+    t.detail.add(finish(awnings), finish(signs));
+    signs.castShadow = false;
+  }
+
   for (const t of tiles.values()) {
     for (const [k, g] of t.roads) {
       const geo = g.build();
@@ -564,23 +728,35 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
       const mesh = new THREE.InstancedMesh(boxGeo.clone(), bMat, t.lots.length);
       const style = new Float32Array(t.lots.length);
       const houses: number[] = [];
+      const flat: { i: number; s: string; c: THREE.Color }[] = [];
       t.lots.forEach((i, k) => {
-        const s = LOT_STYLES[L[i + 6]];
+        let s = LOT_STYLES[L[i + 6]];
+        let st = L[i + 6];
         const r = rng(hash(i, 0xb1d));
+        const h = Math.max(3, L[i + 5]);
+        // some of the big plain blocks are parking garages
+        if (
+          (s === "box" || s === "office") &&
+          h >= 9 &&
+          L[i + 2] * L[i + 3] >= 600 &&
+          rng(hash(i, 0x9a7))() < 0.35
+        ) {
+          s = "garage";
+          st = GARAGE;
+        }
         pos.set(L[i], 0, -L[i + 1]);
         q.setFromAxisAngle(yAxis, L[i + 4] / 1000);
-        scl.set(L[i + 2], Math.max(3, L[i + 5]), L[i + 3]);
+        scl.set(L[i + 2], h, L[i + 3]);
         m4.compose(pos, q, scl);
         mesh.setMatrixAt(k, m4);
         const pal = STYLE_COLORS[s];
-        mesh.setColorAt(
-          k,
-          col
-            .set(pal[Math.floor(r() * pal.length)])
-            .multiplyScalar(0.92 + r() * 0.12),
-        );
-        style[k] = L[i + 6];
+        col
+          .set(pal[Math.floor(r() * pal.length)])
+          .multiplyScalar(0.92 + r() * 0.12);
+        mesh.setColorAt(k, col);
+        style[k] = st;
         if (s === "house" || s === "motel") houses.push(i);
+        else flat.push({ i, s, c: col.clone() });
       });
       mesh.geometry.setAttribute(
         "aStyle",
@@ -607,6 +783,7 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
         });
         t.group.add(finish(roofs));
       }
+      if (flat.length) addRoofsAndFronts(t, flat);
     }
     // trees
     const kinds: [
@@ -749,6 +926,9 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
         lampMat,
         waterMat,
         groundMat,
+        trimMat,
+        awningMat,
+        signMat,
       ])
         m.dispose();
       groundTex.dispose();

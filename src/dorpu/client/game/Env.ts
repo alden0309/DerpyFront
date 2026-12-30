@@ -121,17 +121,20 @@ export function buildingMaterial(): THREE.MeshStandardMaterial {
           else if (st == 5) { fh = 3.2; ww = 4.0; x0 = vec2(0.5, 0.8); y0 = vec2(0.3, 0.8); }
           else if (st == 6) { fh = 50.0; ww = 50.0; x0 = vec2(2.0, 2.0); y0 = vec2(2.0, 2.0); }
           else if (st == 7) { fh = 3.3; ww = 2.4; x0 = vec2(0.25, 0.75); y0 = vec2(0.28, 0.82); }
+          // parking garages: open decks between slabs, a column every 6 m
+          else if (st == 8) { fh = 3.0; ww = 6.0; x0 = vec2(0.07, 0.93); y0 = vec2(0.34, 0.86); }
           vec2 cell = vec2(u / ww, (v - 0.3) / fh);
           vec2 f = fract(cell);
           float w = step(x0.x, f.x) * step(f.x, x0.y) * step(y0.x, f.y) * step(f.y, y0.y);
           // shop fronts: one tall pane at street level
           float shopFront = (st == 2 || st == 7 || st == 1) ? step(0.4, v) * step(v, 3.4) * step(0.08, fract(u / 6.0)) * step(fract(u / 6.0), 0.92) : 0.0;
-          float upper = step(3.6, v);
+          float upper = st == 8 ? step(0.6, v) : step(3.6, v);
           if (st == 2) upper = upper * step(0.5, fract(cell.y * 0.5)); // small shops: fewer upper windows
           dpWin = facade * max(w * (st == 3 ? 1.0 : upper), shopFront) * (st == 6 ? 0.0 : 1.0);
-          dpLit = step(0.62, dpHash(floor(cell) + floor(vDpW.xz / 40.0))) * dpWin;
+          dpLit = step(st == 8 ? 0.85 : 0.62, dpHash(floor(cell) + floor(vDpW.xz / 40.0))) * dpWin;
           vec3 glass = mix(vec3(0.16, 0.22, 0.28), vec3(0.32, 0.42, 0.5), step(0.5, f.y));
           if (st == 0) glass = vec3(0.24, 0.36, 0.46);
+          if (st == 8) glass = vec3(0.06, 0.065, 0.075);
           diffuseColor.rgb = mix(diffuseColor.rgb, glass, dpWin * 0.92);
           diffuseColor.rgb *= mix(1.0, 0.55, roof);
           // a darker band where the walls meet the ground
@@ -139,7 +142,8 @@ export function buildingMaterial(): THREE.MeshStandardMaterial {
           diffuseColor.rgb *= 1.0 - uWet * 0.25 * facade;
         }
       `,
-      afterRoughness: "roughnessFactor = mix(roughnessFactor, 0.18, dpWin);",
+      afterRoughness:
+        "roughnessFactor = mix(roughnessFactor, vStyle > 7.5 ? 0.95 : 0.18, dpWin);",
       afterEmissive:
         "totalEmissiveRadiance += dpLit * uNight * vec3(1.0, 0.7, 0.36) * 0.75;",
     },
