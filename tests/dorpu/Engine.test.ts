@@ -62,6 +62,24 @@ describe("World", () => {
     expect(w.solidAt(tee.x, tee.y, 1)).toBe(false);
   });
 
+  it("the lake fountain's island is solid out to its edge, open water past it", () => {
+    const data = testWorld();
+    data.pois.push({
+      id: "eola_fountain",
+      name: "The Fountain",
+      kind: "fountain",
+      x: 150,
+      y: 150,
+      w: 22,
+      d: 22,
+      rot: 0,
+    });
+    const w = new World(data);
+    expect(w.solidAt(150 + 7.5, 150, 1)).toBe(true);
+    expect(w.solidAt(150, 150 - 7.5, 1)).toBe(true);
+    expect(w.solidAt(150 + 11, 150, 1)).toBe(false);
+  });
+
   it("a front yard: the house at the back is solid, the lawn isn't", () => {
     const data = testWorld();
     const yard = {

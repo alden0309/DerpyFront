@@ -151,7 +151,7 @@ export class Post {
       hp.uniforms.uFar = { value: camera.far };
       hp.fragmentShader = BLOOM_HIGH_PASS;
       hp.needsUpdate = true;
-      this.bloom.highPassUniforms.smoothWidth.value = 0.35;
+      hp.uniforms.smoothWidth.value = 0.35;
       this.composer.addPass(this.bloom);
     }
     if (cfg.grade) {

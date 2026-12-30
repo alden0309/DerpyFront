@@ -320,7 +320,10 @@ class Game implements GameHandle {
     );
     if (this.gfx.tier !== "low")
       this.post = new Post(this.renderer, this.scene, this.camera, this.gfx);
-    this.city = buildCity(this.world, { shadows: this.shadows });
+    this.city = buildCity(this.world, {
+      shadows: this.shadows,
+      propReach: this.gfx.propReach,
+    });
     this.scene.add(this.city.root);
     this.landmarks = buildLandmarks(this.world, this.shadows);
     this.scene.add(this.landmarks.root);

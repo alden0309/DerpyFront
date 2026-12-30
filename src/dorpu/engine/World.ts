@@ -629,7 +629,8 @@ export function solidOfPoi(
     case "shop":
       return [w, d, 40];
     case "fountain":
-      return [w * 0.5, d * 0.5, 4];
+      // the island it stands on, out in the lake
+      return [w * 0.75, d * 0.75, 4];
     case "wheel":
       return [w * 0.3, d * 0.3, 8];
     case "spire":
