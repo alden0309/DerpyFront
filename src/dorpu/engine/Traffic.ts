@@ -4,6 +4,10 @@
 // one ended. So every client in a room sees the same car at the same corner
 // without a byte sent about it.
 //
+// Cars keep to the traffic signals and stop signs: the lights run on the
+// room's clock (Signals.ts), so a timetable can plan each wait at a red
+// light ahead of time, and every client plans the same one.
+//
 // The one thing a timetable can't know is a player in the way. A car held
 // up runs a little behind its timetable, then catches up at a third over
 // its usual pace, so every client's city comes back together within
@@ -13,17 +17,36 @@
 
 import { CARS, TRAFFIC_MODELS } from "./Physics";
 import { hash, rng, type Rand } from "./Rng";
+import {
+  approachPhase,
+  goTime,
+  signalNodes,
+  stopBack,
+  stopNodes,
+} from "./Signals";
 import type { Edge, World } from "./World";
 import { ROAD_SPEC } from "./WorldData";
 
 /** One stretch of a trip: an edge, in one direction. */
-interface Step {
+export interface Step {
   e: number;
   /** +1 from a to b, -1 from b to a. */
   dir: 1 | -1;
   /** Timetable seconds when it starts and ends. */
   t0: number;
   t1: number;
+  /**
+   * The part of the edge it covers, as distance travelled along it (0 at
+   * the end it entered by); both the same while waiting at a light.
+   */
+  a0: number;
+  a1: number;
+}
+
+/** Where a car stops before a junction, and until when (from when it gets there). */
+export interface StopRule {
+  back: number;
+  until: (t: number) => number;
 }
 
 interface Cursor {
@@ -94,6 +117,10 @@ abstract class Timetable<M extends Mover> {
   ) {}
 
   protected abstract speedOn(e: Edge, m: M): number;
+  /** A stop before reaching `node` along `e` (a light, a stop sign), or none. */
+  protected stopFor(_e: Edge, _node: number): StopRule | null {
+    return null;
+  }
   protected abstract canUse(e: Edge): boolean;
   protected abstract place(m: M, e: Edge, along: number, dir: 1 | -1): void;
 
@@ -115,10 +142,25 @@ abstract class Timetable<M extends Mover> {
       if (e < 0) break;
       const E = this.world.edges[e];
       const dir: 1 | -1 = E.a === at ? 1 : -1;
-      const d = E.len / this.speedOn(E, m);
-      steps.push({ e, dir, t0: t, t1: t + d });
-      t += d;
-      at = dir === 1 ? E.b : E.a;
+      const v = this.speedOn(E, m);
+      const next = dir === 1 ? E.b : E.a;
+      const stop = this.stopFor(E, next);
+      const s1 = stop ? E.len - stop.back : E.len;
+      const tStop = t + s1 / v;
+      const go = stop && s1 > 4 ? stop.until(tStop) : tStop;
+      if (go > tStop + 0.05) {
+        // up to the line, wait there, then across
+        steps.push({ e, dir, t0: t, t1: tStop, a0: 0, a1: s1 });
+        steps.push({ e, dir, t0: tStop, t1: go, a0: s1, a1: s1 });
+        const rest = (E.len - s1) / v;
+        steps.push({ e, dir, t0: go, t1: go + rest, a0: s1, a1: E.len });
+        t = go + rest;
+      } else {
+        const d = E.len / v;
+        steps.push({ e, dir, t0: t, t1: t + d, a0: 0, a1: E.len });
+        t += d;
+      }
+      at = next;
       came = e;
       if (steps.length > 400) break;
     }
@@ -181,6 +223,12 @@ abstract class Timetable<M extends Mover> {
     return this.cursors[i].trip;
   }
 
+  /** The stretch mover i's timetable is on now (for tests and the debug view). */
+  stepOf(i: number): Readonly<Step> {
+    const c = this.cursors[i];
+    return c.steps[c.i];
+  }
+
   /** Moves everything to clock time `t` (seconds), given who's in the way. */
   update(
     t: number,
@@ -220,13 +268,16 @@ abstract class Timetable<M extends Mover> {
       else m.lag = Math.max(0, m.lag - CATCH_UP * dt);
       const { step, frac } = this.seek(i, t - m.lag);
       const E = this.world.edges[step.e];
-      const along = step.dir === 1 ? frac * E.len : (1 - frac) * E.len;
+      const dist = step.a0 + frac * (step.a1 - step.a0);
+      const along = step.dir === 1 ? dist : E.len - dist;
       const ox = m.x;
       const oy = m.y;
       this.place(m, E, along, step.dir);
-      m.speed = blocked
-        ? 0
-        : (E.len / (step.t1 - step.t0)) * (m.lag > 0 ? 1 + CATCH_UP : 1);
+      m.speed =
+        blocked || step.a1 === step.a0
+          ? 0
+          : ((step.a1 - step.a0) / (step.t1 - step.t0 || 1)) *
+            (m.lag > 0 ? 1 + CATCH_UP : 1);
       if (dt > 0 && Math.hypot(m.x - ox, m.y - oy) > 40) m.speed = 0; // a jump (new trip)
       m.visible = true;
     }
@@ -259,8 +310,14 @@ abstract class Timetable<M extends Mover> {
 }
 
 export class Traffic extends Timetable<TrafficCar> {
+  /** The lights: junction -> the roads they control (and stop signs, the same). */
+  private readonly lights: Map<number, Set<number>>;
+  private readonly stops: Map<number, Set<number>>;
+
   constructor(world: World, seed: number, count: number) {
     super(world, seed);
+    this.lights = signalNodes(world);
+    this.stops = stopNodes(world);
     const usable = world.edges.filter((e) => this.canUse(e));
     const hint = idriveHint(world);
     const weights = usable.map(
@@ -297,6 +354,20 @@ export class Traffic extends Timetable<TrafficCar> {
 
   protected canUse(e: Edge): boolean {
     return e.kind !== "path";
+  }
+
+  protected stopFor(e: Edge, node: number): StopRule | null {
+    if (this.lights?.get(node)?.has(e.id)) {
+      const phase = approachPhase(this.world, e, node);
+      return {
+        back: stopBack(this.world, node),
+        until: (t) => goTime(t, phase),
+      };
+    }
+    if (this.stops?.get(node)?.has(e.id))
+      // a stop sign: a full stop, a look both ways
+      return { back: stopBack(this.world, node), until: (t) => t + 1.6 };
+    return null;
   }
 
   protected speedOn(e: Edge): number {

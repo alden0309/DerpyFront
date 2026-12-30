@@ -25,6 +25,8 @@ export interface TierConfig {
   crowd: number;
   /** Street furniture and small props are drawn this far out (m). */
   propReach: number;
+  /** People this close (m) get the detailed body, the rest the light one. */
+  peopleNear: number;
 }
 
 const TIERS: Record<Tier, TierConfig> = {
@@ -40,6 +42,7 @@ const TIERS: Record<Tier, TierConfig> = {
     grade: false,
     crowd: 0.55,
     propReach: 160,
+    peopleNear: 0,
   },
   medium: {
     tier: "medium",
@@ -53,6 +56,7 @@ const TIERS: Record<Tier, TierConfig> = {
     grade: true,
     crowd: 0.8,
     propReach: 260,
+    peopleNear: 18,
   },
   high: {
     tier: "high",
@@ -66,6 +70,7 @@ const TIERS: Record<Tier, TierConfig> = {
     grade: true,
     crowd: 1,
     propReach: 380,
+    peopleNear: 32,
   },
 };
 
