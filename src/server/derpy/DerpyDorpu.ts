@@ -9,6 +9,7 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { z } from "zod";
+import { acceptSave, SaveSchema, type SaveData } from "../../dorpu/engine/Save";
 import { Account, accountForToken } from "./DerpyAuth";
 import { db } from "./DerpyDb";
 import { canPlayDorpu } from "./DorpuAccess";
@@ -59,11 +60,12 @@ const GolfScore = z.object({
   mode: z.enum(["solo", "coop", "versus"]),
 });
 
-// The best-score board: a table made the first time it's used (additive,
-// safe on a live database), the best round per account.
-let golfTable: Promise<void> | null = null;
-function golfReady(): Promise<void> {
-  golfTable ??= (async () => {
+// Two tables, made the first time either is used (additive, safe on a live
+// database): the golf board (the best round per account) and the saves
+// (each account's money and finished quests).
+let dorpuTables: Promise<void> | null = null;
+function tablesReady(): Promise<void> {
+  dorpuTables ??= (async () => {
     const client = await (await db()).connect();
     try {
       await client.query("BEGIN");
@@ -76,16 +78,35 @@ function golfReady(): Promise<void> {
            rounds INTEGER NOT NULL DEFAULT 1,
            updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
       );
+      await client.query(
+        `CREATE TABLE IF NOT EXISTS derpy_dorpu_save (
+           account_id BIGINT PRIMARY KEY REFERENCES derpy_accounts(id) ON DELETE CASCADE,
+           money BIGINT NOT NULL,
+           done JSONB NOT NULL DEFAULT '[]'::jsonb,
+           rev BIGINT NOT NULL,
+           updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+      );
       await client.query("COMMIT");
     } catch (e) {
       await client.query("ROLLBACK").catch(() => {});
-      golfTable = null;
+      dorpuTables = null;
       throw e;
     } finally {
       client.release();
     }
   })();
-  return golfTable;
+  return dorpuTables;
+}
+
+function rowToSave(r: {
+  money: unknown;
+  done: unknown;
+  rev: unknown;
+}): SaveData {
+  const done = Array.isArray(r.done)
+    ? r.done.filter((x): x is string => typeof x === "string")
+    : [];
+  return { money: Number(r.money), done, rev: Number(r.rev) };
 }
 
 /** The missions written so far (story/missions/*.json), by id. */
@@ -186,7 +207,7 @@ export function dorpuRouter({ handle }: DorpuRouterDeps): express.Router {
   router.get(
     "/golf/board",
     player(async (req, res) => {
-      await golfReady();
+      await tablesReady();
       const pool = await db();
       const top = await pool.query(
         `SELECT a.username, g.strokes, g.mode, g.updated_at FROM derpy_dorpu_golf g
@@ -217,7 +238,7 @@ export function dorpuRouter({ handle }: DorpuRouterDeps): express.Router {
         res.status(400).json({ error: "invalid_score" });
         return;
       }
-      await golfReady();
+      await tablesReady();
       const r = await (
         await db()
       ).query(
@@ -231,6 +252,69 @@ export function dorpuRouter({ handle }: DorpuRouterDeps): express.Router {
         [req.dorpu!.id, parsed.data.strokes, parsed.data.mode],
       );
       res.json({ best: Number(r.rows[0].strokes) });
+    }),
+  );
+
+  // The player's money and finished quests. The browser keeps a copy; the
+  // newer revision wins, and finished quests are kept from both.
+  router.get(
+    "/save",
+    player(async (req, res) => {
+      await tablesReady();
+      const r = await (
+        await db()
+      ).query(
+        "SELECT money, done, rev FROM derpy_dorpu_save WHERE account_id = $1",
+        [req.dorpu!.id],
+      );
+      res.setHeader("Cache-Control", "private, no-store");
+      res.json({ save: r.rows[0] ? rowToSave(r.rows[0]) : null });
+    }),
+  );
+
+  router.put(
+    "/save",
+    express.json({ limit: "16kb" }),
+    player(async (req, res) => {
+      const parsed = SaveSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: "invalid_save" });
+        return;
+      }
+      await tablesReady();
+      const client = await (await db()).connect();
+      try {
+        await client.query("BEGIN");
+        const r = await client.query(
+          "SELECT money, done, rev FROM derpy_dorpu_save WHERE account_id = $1 FOR UPDATE",
+          [req.dorpu!.id],
+        );
+        const result = acceptSave(
+          r.rows[0] ? rowToSave(r.rows[0]) : null,
+          parsed.data,
+        );
+        if (result.ok) {
+          await client.query(
+            `INSERT INTO derpy_dorpu_save (account_id, money, done, rev, updated_at)
+             VALUES ($1, $2, $3::jsonb, $4, now())
+             ON CONFLICT (account_id) DO UPDATE SET
+               money = EXCLUDED.money, done = EXCLUDED.done, rev = EXCLUDED.rev, updated_at = now()`,
+            [
+              req.dorpu!.id,
+              result.save.money,
+              JSON.stringify(result.save.done),
+              result.save.rev,
+            ],
+          );
+        }
+        await client.query("COMMIT");
+        res.json(result);
+      } catch (e) {
+        await client.query("ROLLBACK").catch(() => {});
+        throw e;
+      } finally {
+        client.release();
+      }
     }),
   );
 
