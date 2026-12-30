@@ -56,6 +56,9 @@ import {
   shipFx,
   shipProv,
   townSeamen,
+  lotCost, // SHIPPING (cq-trade)
+  lotSale, // SHIPPING (cq-trade)
+  VENTURE_GOODS, // SHIPPING (cq-trade)
   ventureCharter,
   ventureCost,
   ventureSale,
@@ -69,7 +72,7 @@ import {
   SHIP_ROLES,
   STAY_DAYS,
 } from "../../engine/ShipsData";
-import type { Boat, Character, Hire, Life } from "../../engine/Types";
+import type { Boat, Character, Good, Hire, Life } from "../../engine/Types";
 import { GOODS } from "../../engine/Types";
 import { action, bar, charLink, type GameUi, provLink } from "./Context";
 import { oddsLine, oddsPanel } from "./Odds";
@@ -718,7 +721,7 @@ function marketsFrom(ui: GameUi, b: Boat): number[] {
     .map((x) => x[0]);
 }
 
-/** A venture of your own: a good bought here, sold there. */
+/** A venture of your own: a good bought here, sold there (SHIPPING, cq-trade: or up to three, a mixed cargo). */
 function venturePart(
   ui: GameUi,
   owner: Life,
@@ -736,35 +739,71 @@ function venturePart(
   const goods = GOODS.filter((g) => soldHere(s, ui.w, b.prov, g));
   const ports = marketsFrom(ui, b);
   if (!goods.length || !ports.length) return nothing;
-  const good = pick(`vg:${b.id}`, goods[0]) as string;
+  const hold = BOATS[b.kind].loads;
   const to = pick(`vt:${b.id}`, ports[0]) as number;
-  const loads = Math.min(
-    BOATS[b.kind].loads,
-    pick(`vl:${b.id}`, Math.min(20, BOATS[b.kind].loads)) as number,
+  // Her lots: the first good, and up to two more.
+  const count = Math.max(
+    1,
+    Math.min(VENTURE_GOODS, pick(`vn:${b.id}`, 1) as number),
   );
-  const c = ventureCharter(s, ui.w, b, good, to, loads);
+  const lots: { good: string; loads: number }[] = [];
+  let room = hold;
+  for (let i = 0; i < count; i++) {
+    const free = goods.filter((g) => !lots.some((x) => x.good === g));
+    if (!free.length || room <= 0) break;
+    const want = pick(`vg${i || ""}:${b.id}`, free[0]) as string;
+    const good = free.includes(want as (typeof goods)[number]) ? want : free[0];
+    const n = Math.max(
+      1,
+      Math.min(room, pick(`vl${i || ""}:${b.id}`, Math.min(20, room)) as number),
+    );
+    lots.push({ good, loads: n });
+    room -= n;
+  }
+  const first = lots[0];
+  const more = lots.slice(1);
+  const c = ventureCharter(s, ui.w, b, first.good, to, first.loads, more);
   const cost = c ? ventureCost(s, ui.w, owner, c) : 0;
   const sale = c ? ventureSale(s, ui.w, owner, c) : 0;
   const check = c
     ? charterCheck(s, ui.w, owner, b, c, false)
     : { ok: false as const, why: "She can't reach it" };
-  const step = (d: number) =>
-    setPick(
-      ui,
-      `vl:${b.id}`,
-      Math.max(1, Math.min(BOATS[b.kind].loads, loads + d)),
-    );
-  return html`<div class="cq-ship-venture">
-    <p class="cq-ship-sub">A venture of your own</p>
-    <div class="cq-btnrow">
+  const send = (aboard: boolean) =>
+    void ui.cmd({
+      k: "ship",
+      act: "venture",
+      id: b.id,
+      key: first.good,
+      to,
+      pay: first.loads,
+      arg: aboard ? 1 : 0,
+      ...(more.length ? { more } : {}),
+    });
+  const lotRow = (x: { good: string; loads: number }, i: number) => {
+    const others = lots.filter((y) => y !== x).map((y) => y.good);
+    const opts = goods.filter((g) => !others.includes(g));
+    const step = (d: number) =>
+      setPick(
+        ui,
+        `vl${i || ""}:${b.id}`,
+        Math.max(1, Math.min(x.loads + room, x.loads + d)),
+      );
+    const lc = lotCost(s, ui.w, owner, b.prov, x.good as Good, x.loads);
+    const ls = lotSale(s, ui.w, owner, to, x.good as Good, x.loads);
+    return html`<div class="cq-btnrow">
       <select
         class="cq-select small"
         aria-label="Good"
         @change=${(e: Event) =>
-          setPick(ui, `vg:${b.id}`, (e.target as HTMLSelectElement).value)}
+          setPick(
+            ui,
+            `vg${i || ""}:${b.id}`,
+            (e.target as HTMLSelectElement).value,
+          )}
       >
-        ${goods.map(
-          (g) => html`<option value=${g} ?selected=${g === good}>${g}</option>`,
+        ${opts.map(
+          (g) =>
+            html`<option value=${g} ?selected=${g === x.good}>${g}</option>`,
         )}
       </select>
       <span class="cq-ship-pay">
@@ -775,7 +814,7 @@ function venturePart(
         >
           −
         </button>
-        <span class="cq-ship-loads">${loads} loads</span>
+        <span class="cq-ship-loads">${x.loads} loads</span>
         <button
           class="cq-btn tiny"
           aria-label="More loads"
@@ -784,7 +823,37 @@ function venturePart(
           +
         </button>
       </span>
-      <span class="small">for</span>
+      <span class="small cq-muted"
+        >${coins(lc)} here, about ${coins(ls)} there
+        (${ls >= lc ? "+" : "−"}${coins(Math.abs(ls - lc))})</span
+      >
+      ${i > 0 && i === lots.length - 1
+        ? html`<button
+            class="cq-btn tiny quiet"
+            aria-label="Take this good off"
+            @click=${() => setPick(ui, `vn:${b.id}`, lots.length - 1)}
+          >
+            ×
+          </button>`
+        : nothing}
+    </div>`;
+  };
+  return html`<div class="cq-ship-venture">
+    <p class="cq-ship-sub">A venture of your own</p>
+    ${lots.map(lotRow)}
+    <div class="cq-btnrow">
+      ${lots.length < VENTURE_GOODS &&
+      room > 0 &&
+      goods.length > lots.length
+        ? html`<button
+            class="cq-btn small quiet"
+            title="A mixed cargo: each good is bought and sold in its own market, so a big hold can carry what one market couldn't take"
+            @click=${() => setPick(ui, `vn:${b.id}`, lots.length + 1)}
+          >
+            + Another good
+          </button>`
+        : nothing}
+      <span class="small">${hold - room} of ${hold} loads, for</span>
       <select
         class="cq-select small"
         aria-label="To"
@@ -816,37 +885,19 @@ function venturePart(
       ${action(
         html`Load and send her${price(cost, { have: owner.purse })}`,
         check,
-        () =>
-          void ui.cmd({
-            k: "ship",
-            act: "venture",
-            id: b.id,
-            key: good,
-            to,
-            pay: loads,
-            arg: 0,
-          }),
+        () => send(false),
         "small",
       )}
       ${!here
         ? nothing
         : action(
-        html`Load and sail in her${price(cost, { have: owner.purse })}`,
-        c ? charterCheck(s, ui.w, owner, b, c, true) : check,
-        () =>
-          void ui.cmd({
-            k: "ship",
-            act: "venture",
-            id: b.id,
-            key: good,
-            to,
-            pay: loads,
-            arg: 1,
-          }),
-        "small quiet",
-        undefined,
-        false,
-      )}
+            html`Load and sail in her${price(cost, { have: owner.purse })}`,
+            c ? charterCheck(s, ui.w, owner, b, c, true) : check,
+            () => send(true),
+            "small quiet",
+            undefined,
+            false,
+          )}
     </div>
   </div>`;
 }

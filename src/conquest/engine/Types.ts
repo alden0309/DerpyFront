@@ -5331,6 +5331,12 @@ export interface Charter {
   good?: string;
   loads?: number;
   heads?: number;
+  /**
+   * SHIPPING (cq-trade): a venture of your own's other goods (a mixed cargo:
+   * fish, lumber and flour for the islands), each bought and sold in its own
+   * market. `loads` is the first good's alone.
+   */
+  more?: { good: string; loads: number }[];
   /** Coins on delivery; a month for the packet and the seasons (an expected month's catch). */
   pay: number;
   /** Days allowed to deliver. */
@@ -5423,6 +5429,8 @@ export interface ShipCommand {
   key?: string;
   to?: number;
   arg?: number;
+  /** SHIPPING (cq-trade): a venture's other goods (a mixed cargo). */
+  more?: { good: string; loads: number }[];
 }
 
 /** SHIPS (r21): travelling parties (Parties.ts). */

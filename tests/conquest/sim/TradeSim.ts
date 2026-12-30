@@ -45,6 +45,9 @@ import {
   seekerChar,
   seekersAt,
   townSeamen,
+  lotCost,
+  lotSale,
+  VENTURE_GOODS,
   ventureCharter,
   ventureCost,
   ventureSale,
@@ -253,31 +256,64 @@ class Books {
 export interface VenturePick {
   good: Good;
   loads: number;
+  /** A mixed cargo's other goods. */
+  more: { good: Good; loads: number }[];
   cost: number;
   sale: number;
 }
 
-/** What the venture panel shows paying best from where she lies to `to` (loads by fives). */
+/**
+ * What the venture panel shows paying best from where she lies to `to`: five
+ * loads at a time of whichever good adds most, up to three goods (a mixed
+ * cargo), till her hold is full or nothing more would pay.
+ */
 export function bestVenture(
   g: ConquestGame,
   life: Life,
   b: Boat,
   to: number,
+  most = VENTURE_GOODS,
 ): VenturePick | null {
   const s = g.s;
-  let best: VenturePick | null = null;
-  for (const good of GOODS) {
-    if (!soldHere(s, g.w, b.prov, good)) continue;
-    for (let n = 5; n <= BOATS[b.kind].loads; n += 5) {
-      const c = ventureCharter(s, g.w, b, good, to, n);
-      if (!c) continue;
-      const cost = ventureCost(s, g.w, life, c);
-      const sale = ventureSale(s, g.w, life, c);
-      if (!best || sale - cost > best.sale - best.cost)
-        best = { good, loads: n, cost, sale };
+  if (!ventureCharter(s, g.w, b, GOODS.find((x) => soldHere(s, g.w, b.prov, x)) ?? "grain", to, 5))
+    return null;
+  const goods = GOODS.filter((x) => soldHere(s, g.w, b.prov, x));
+  const lots = new Map<Good, number>();
+  const gain = (good: Good, n: number) =>
+    n <= 0
+      ? 0
+      : lotSale(s, g.w, life, to, good, n) - lotCost(s, g.w, life, b.prov, good, n);
+  let room = BOATS[b.kind].loads;
+  let best: { good: Good; d: number } | null = null;
+  do {
+    best = null;
+    for (const good of goods) {
+      if (!lots.has(good) && lots.size >= most) continue;
+      const n = lots.get(good) ?? 0;
+      const k = Math.min(5, room);
+      if (k <= 0) continue;
+      const d = gain(good, n + k) - gain(good, n);
+      if (!best || d > best.d) best = { good, d };
     }
-  }
-  return best;
+    if (best && (best.d > 0 || !lots.size)) {
+      const k = Math.min(5, room);
+      lots.set(best.good, (lots.get(best.good) ?? 0) + k);
+      room -= k;
+    } else break;
+  } while (room > 0 && best && best.d > 0);
+  const list = [...lots.entries()].sort((a, z) => z[1] - a[1]);
+  if (!list.length) return null;
+  const [good, loads] = list[0];
+  const more = list.slice(1).map(([gd, n]) => ({ good: gd, loads: n }));
+  const c = ventureCharter(s, g.w, b, good, to, loads, more);
+  if (!c) return null;
+  return {
+    good,
+    loads,
+    more,
+    cost: ventureCost(s, g.w, life, c),
+    sale: ventureSale(s, g.w, life, c),
+  };
 }
 
 export interface RouteOpts {
@@ -294,6 +330,8 @@ export interface RouteOpts {
   port?: number;
   /** Load the best the panel shows even when it shows a loss (else sail in ballast). */
   always?: boolean;
+  /** One good a cargo (as before mixed cargoes). */
+  single?: boolean;
   /**
    * A roving trader: each leg, to whichever of these ports the panel shows
    * paying best over her running costs for the passage (else to the route's
@@ -323,7 +361,7 @@ export function shipVentures(o: RouteOpts): Trip[] {
     // Away from her, by letter to her captain (or in ballast, with none).
     const byLetter = cap >= 0;
     let pick =
-      here || o.aboard || byLetter ? bestVenture(g, life, b, to) : null;
+      here || o.aboard || byLetter ? bestVenture(g, life, b, to, o.single ? 1 : VENTURE_GOODS) : null;
     if (o.rove && (here || o.aboard || byLetter)) {
       let best = -Infinity;
       for (const name of o.rove) {
@@ -331,7 +369,7 @@ export function shipVentures(o: RouteOpts): Trip[] {
         if (q === b.prov) continue;
         const way = passageOf(g.s, g.map, life, b, q);
         if (!way) continue;
-        const v = bestVenture(g, life, b, q);
+        const v = bestVenture(g, life, b, q, o.single ? 1 : VENTURE_GOODS);
         if (!v) continue;
         const score =
           v.sale - v.cost - runningDay(b) * (way.days + (o.port ?? 3));
@@ -343,7 +381,7 @@ export function shipVentures(o: RouteOpts): Trip[] {
       }
       if (best <= 0) {
         to = b.prov === ends[0] ? ends[1] : ends[0];
-        pick = bestVenture(g, life, b, to);
+        pick = bestVenture(g, life, b, to, o.single ? 1 : VENTURE_GOODS);
       }
     }
     const books = new Books(life, `bc:${b.id}`);
@@ -353,7 +391,10 @@ export function shipVentures(o: RouteOpts): Trip[] {
     let err: string | null;
     let what: string;
     if (pick && (pick.sale > pick.cost || o.always)) {
-      what = `${pick.loads} ${pick.good}`;
+      what = [
+        `${pick.loads} ${pick.good}`,
+        ...pick.more.map((x) => `${x.loads} ${x.good}`),
+      ].join(" + ");
       err = cmd(g, {
         k: "ship",
         act: "venture",
@@ -362,6 +403,7 @@ export function shipVentures(o: RouteOpts): Trip[] {
         to,
         pay: pick.loads,
         arg: o.aboard ? 1 : 0,
+        ...(pick.more.length ? { more: pick.more } : {}),
       });
     } else {
       what = "ballast";
@@ -392,6 +434,13 @@ export function shipVentures(o: RouteOpts): Trip[] {
         break;
     }
     const lost = !life.boats?.includes(b);
+    if (lost && process.env.CQ_TRADE_DEBUG)
+      console.log(
+        "LOST",
+        o.kind,
+        (b.log ?? []).slice(-3).map((x) => x.text),
+        life.journal.slice(-4).map((x) => x.text),
+      );
     const days = g.s.day - day0 + (o.port ?? 3);
     const sale = books.total + laid;
     const cost =
@@ -659,13 +708,17 @@ export function summary(trips: Trip[]): {
   q3: number;
   mean: number;
   lost: number;
+  /** Profit a month at it, all told (its days end to end). */
+  month: number;
 } {
   const ms = trips.map(margin).sort((a, z) => a - z);
   const q = (f: number) =>
     ms.length ? ms[Math.min(ms.length - 1, Math.floor(f * ms.length))] : 0;
   const out = trips.reduce((m, t) => m + t.cost, 0);
   const got = trips.reduce((m, t) => m + profit(t), 0);
+  const days = trips.reduce((m, t) => m + t.days, 0);
   return {
+    month: days ? (got / days) * 30.4 : 0,
     n: trips.length,
     paid: trips.length
       ? trips.filter((t) => profit(t) > 0).length / trips.length
@@ -683,20 +736,20 @@ const pct = (v: number) => `${Math.round(v * 100)}%`;
 export function table(title: string, groups: Map<string, Trip[]>): string {
   const rows = [
     `${title}`,
-    `| route | n | profitable | median margin | middle half | pooled margin | ships lost |`,
-    `|---|---|---|---|---|---|---|`,
+    `| route | n | profitable | median margin | middle half | pooled margin | ships lost | a month |`,
+    `|---|---|---|---|---|---|---|---|`,
   ];
   const all: Trip[] = [];
   for (const [k, ts] of groups) {
     all.push(...ts);
     const v = summary(ts);
     rows.push(
-      `| ${k} | ${v.n} | ${pct(v.paid)} | ${pct(v.median)} | ${pct(v.q1)} to ${pct(v.q3)} | ${pct(v.mean)} | ${v.lost} |`,
+      `| ${k} | ${v.n} | ${pct(v.paid)} | ${pct(v.median)} | ${pct(v.q1)} to ${pct(v.q3)} | ${pct(v.mean)} | ${v.lost} | ${r1(v.month)} |`,
     );
   }
   const v = summary(all);
   rows.push(
-    `| **all** | ${v.n} | ${pct(v.paid)} | ${pct(v.median)} | ${pct(v.q1)} to ${pct(v.q3)} | ${pct(v.mean)} | ${v.lost} |`,
+    `| **all** | ${v.n} | ${pct(v.paid)} | ${pct(v.median)} | ${pct(v.q1)} to ${pct(v.q3)} | ${pct(v.mean)} | ${v.lost} | ${r1(v.month)} |`,
   );
   return rows.join("\n");
 }

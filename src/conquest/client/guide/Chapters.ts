@@ -1208,7 +1208,9 @@ When a firm is wound up (sold up with every partner's agreement, under the artic
 
 ## How prices behave
 - **Every load you buy makes the next dearer; every load you sell makes the next cheaper.** Selling the same good again and again in one place drives its price right down.
-- Prices drift back to normal over two or three months.
+- Prices drift back to normal over two or three months; a port quicker (a harbour in about two, a great port in six weeks or so), since it ships on what it can't use.
+- **Ports are deep markets**: a harbour takes three times the loads an inland town of its size does before the price sags, a great port five times.
+- **What each country wants**: the sugar islands and the tropics pay far more for flour, salt fish and lumber than the northern colonies that make them (about 1.7 times, lumber 1.9); the northern colonies pay more for sugar and molasses (1.3 times); the fishing stations pay more for bread (1.45 times). A country's own staple (the islands' sugar, Virginia's tobacco) is cheapest where it's grown.
 - **Seasons**: corn is cheap after the harvest and dear in spring; prime furs come in spring; tobacco after the cure; sugar during the grinding; fish dear in a northern winter.
 - **War** makes guns, tools and food dearer. A colony at war is blockaded: imports dearer, exports cheaper. A besieged or occupied town is dear for everything.
 - **News** shakes prices: failed or bumper harvests, a glut of furs, no ship from home, a fire in the warehouses. It's talked about in the taverns.
@@ -1219,6 +1221,9 @@ Click a good, choose buy or sell and how many loads; the deal box shows the tota
 
 ## Carrying
 You can carry ${CARRY} loads (goods and wares together); hands in your service carry more, and your own boat's hold more still.
+
+## A cargo of your own
+A ship of yours can carry a venture: a cargo bought here and sold there (her page, Charters). A shipload is dealt at half the cut a stranger pays over the counter, and where the country makes the goods she loads them at the landings, under the market's price. Her keep, her crew and her officers are paid for the passage whatever she carries, so a cheap cargo has to fetch a good deal more to pay for her; sugar, tobacco and furs carry her costs more easily than lumber and grain. The same two ports, again and again, glut each other; a trader who goes where the prices are does better.
 
 > Tip: Buy where a good is made, sell where it's wanted, and spread your loads across several towns. Ports take more of the export goods. Read the gazette for prices at the nearest ports.`,
   },

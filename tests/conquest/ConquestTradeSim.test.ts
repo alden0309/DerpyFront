@@ -20,6 +20,7 @@ const PART = process.env.CQ_TRADE_PART ?? "all";
 const SEEDS = Number(process.env.CQ_TRADE_SEEDS ?? 4);
 const START = Number(process.env.CQ_TRADE_START ?? 1700) as StartYear;
 const OUT = process.env.CQ_TRADE_OUT;
+const SINGLE = !!process.env.CQ_TRADE_SINGLE;
 
 /** Real routes of the period, both ways round. */
 export const ROUTES: [string, string][] = [
@@ -61,6 +62,7 @@ describe.skipIf(!ON)("the trade's numbers", { timeout: 3_600_000 }, () => {
               legs: 6,
               aboard,
               always: ALWAYS,
+              single: SINGLE,
             });
             const cargo = trips.filter((t) => t.what !== "ballast");
             ballast.push(...trips.filter((t) => t.what === "ballast"));
@@ -119,6 +121,7 @@ describe.skipIf(!ON)("the trade's numbers", { timeout: 3_600_000 }, () => {
             legs: 8,
             aboard: true,
             rove: ROVE,
+            single: SINGLE,
           });
           ballast.push(...trips.filter((t) => t.what === "ballast"));
           byShip.set(kind, [
