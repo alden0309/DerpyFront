@@ -2237,6 +2237,7 @@ class Game implements GameHandle {
     const focus = toV3(me.x, me.y, me.z);
     this.updateCamera(dt);
     this.sky.update(this.clock + this.dayShift, focus, dt);
+    if (this.sky.updateEnv(this.renderer)) this.cars.setEnv(this.sky.envMap);
     this.city.update(me.x, me.y);
     this.landmarks.update(this.clock, dt);
 
@@ -2766,7 +2767,7 @@ class Game implements GameHandle {
     // talking or watching: nothing else on screen asks for a key
     const talking = this.dialogue.open || this.cut !== null;
     if (talking) prompt = "";
-    this.hud.quiet(talking);
+    this.hud.quiet(talking, this.cut !== null);
     const w = WEAPONS[this.weapon];
     const a = this.ammo.get(this.weapon);
     const ammo =

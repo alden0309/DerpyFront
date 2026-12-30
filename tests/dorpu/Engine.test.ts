@@ -90,7 +90,7 @@ describe("Physics", () => {
       stepCar(w, spec, s, { throttle: 1, steer: 0, handbrake: false }, 1 / 60);
       air = Math.max(air, s.air);
     }
-    // the quest asks for 0.85 s
+    // the quest asks for 0.7 s; flat out there is room to spare
     expect(air).toBeGreaterThan(0.85);
   });
 

@@ -53,6 +53,17 @@ export class SkyRig {
   /** Lightning flash, 0..1, decaying. */
   flash = 0;
   private nextFlash = 0;
+  /**
+   * What shiny things reflect: a blurred sky (zenith, horizon, ground)
+   * remade as the light changes. Cars' paint and glass use it.
+   */
+  envMap: THREE.Texture | null = null;
+  private readonly envScene = new THREE.Scene();
+  private readonly envDome: THREE.Mesh;
+  private pmrem: THREE.PMREMGenerator | null = null;
+  private envTarget: THREE.WebGLRenderTarget | null = null;
+  private envKey = "";
+  private readonly zenith = new THREE.Color();
 
   constructor(scene: THREE.Scene, shadows: boolean) {
     this.sky.scale.setScalar(3800);
@@ -75,6 +86,9 @@ export class SkyRig {
       c.far = 600;
       this.sun.shadow.bias = -0.0004;
       this.sun.shadow.normalBias = 0.6;
+      // soft edges (the PCF filter's spread, in shadow-map texels)
+      this.sun.shadow.radius = 2.5;
+      this.sun.shadow.intensity = 0.9;
     }
     scene.add(this.sun, this.sun.target, this.hemi);
     // stars
@@ -143,6 +157,52 @@ export class SkyRig {
     );
     this.rain.frustumCulled = false;
     scene.add(this.rain);
+    const dome = new THREE.SphereGeometry(10, 32, 16);
+    dome.setAttribute(
+      "color",
+      new THREE.Float32BufferAttribute(
+        new Float32Array(dome.getAttribute("position").count * 3),
+        3,
+      ),
+    );
+    this.envDome = new THREE.Mesh(
+      dome,
+      new THREE.MeshBasicMaterial({
+        side: THREE.BackSide,
+        vertexColors: true,
+        fog: false,
+      }),
+    );
+    this.envScene.add(this.envDome);
+  }
+
+  /** Remakes the reflections when the light has changed enough (a few times a game hour). */
+  updateEnv(renderer: THREE.WebGLRenderer): boolean {
+    const key = `${Math.round(this.hour * 4)}:${Math.round(this.storm * 4)}`;
+    if (key === this.envKey && this.envMap) return false;
+    this.envKey = key;
+    this.pmrem ??= new THREE.PMREMGenerator(renderer);
+    const day = 1 - this.night;
+    const horizon = this.fog.color;
+    const ground = new THREE.Color(0.16, 0.17, 0.13).multiplyScalar(
+      0.3 + 0.7 * day,
+    );
+    const g = this.envDome.geometry;
+    const pos = g.getAttribute("position");
+    const col = g.getAttribute("color");
+    const c = new THREE.Color();
+    for (let i = 0; i < pos.count; i++) {
+      const t = pos.getY(i) / 10;
+      if (t >= 0) c.copy(horizon).lerp(this.zenith, Math.pow(t, 0.6));
+      else c.copy(horizon).lerp(ground, Math.min(1, -t * 5));
+      col.setXYZ(i, c.r, c.g, c.b);
+    }
+    col.needsUpdate = true;
+    const rt = this.pmrem.fromScene(this.envScene, 0.04, 0.1, 100);
+    this.envTarget?.dispose();
+    this.envTarget = rt;
+    this.envMap = rt.texture;
+    return true;
   }
 
   update(clockSeconds: number, focus: THREE.Vector3, dt: number): void {
@@ -212,6 +272,14 @@ export class SkyRig {
       .lerp(fogNight, this.night)
       .lerp(fogStorm, this.storm * (0.8 - this.night * 0.5));
     this.fog.color.copy(fc);
+    this.zenith
+      .setRGB(0.3, 0.52, 0.86)
+      .lerp(new THREE.Color(0.55, 0.42, 0.55), golden * 0.7)
+      .lerp(new THREE.Color(0.02, 0.03, 0.07), this.night)
+      .lerp(
+        new THREE.Color(0.3, 0.33, 0.37),
+        this.storm * (0.8 - this.night * 0.5),
+      );
     this.fog.near = 260 - this.storm * 180;
     this.fog.far = 1500 - this.storm * 900 - this.night * 300;
 

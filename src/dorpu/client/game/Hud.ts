@@ -236,8 +236,10 @@ export class Hud {
   }
 
   /** While talking (or in a cutscene): the street banner keeps out of the way. */
-  quiet(on: boolean): void {
+  quiet(on: boolean, cinema = false): void {
     this.el.classList.toggle("quiet", on);
+    // a cutscene: no HUD at all
+    this.el.classList.toggle("cinema", cinema);
   }
 
   toast(text: string, seconds = 3): void {
