@@ -379,6 +379,9 @@ const PART = {
   hardhat: 10,
 };
 
+/** The lips: skin, tinted in the shading pass. */
+const LIPS = 11;
+
 /** Hair styles and extras: only the person's own are drawn. */
 const VAR = {
   always: 0,
@@ -604,24 +607,63 @@ function proceduralBody(): THREE.BufferGeometry {
   const b = new BodyBuilder();
   const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   b.torso();
-  // neck and head
+  // neck (flaring into the shoulders), the slope of the shoulders, a collar
   b.rigid(
-    new THREE.CylinderGeometry(0.052, 0.06, 0.14, 10).translate(0, 1.53, 0),
+    new THREE.LatheGeometry(
+      [
+        new THREE.Vector2(0.075, 1.455),
+        new THREE.Vector2(0.06, 1.5),
+        new THREE.Vector2(0.053, 1.55),
+        new THREE.Vector2(0.055, 1.6),
+        new THREE.Vector2(0.05, 1.62),
+      ],
+      12,
+    ).scale(1, 1, 1.05),
     B.neck,
     PART.skin,
   );
-  const head = new THREE.SphereGeometry(0.118, 18, 14)
-    .scale(1, 1.13, 0.93)
-    .translate(0.005, 1.66, 0);
-  b.rigid(head, B.head, PART.skin);
-  // jaw, nose, ears, eyes, brows
+  for (const side of [-1, 1])
+    b.rigid(
+      new THREE.SphereGeometry(0.1, 10, 6)
+        .scale(0.55, 0.32, 1.0)
+        .rotateX(side * 0.35)
+        .translate(-0.01, 1.455, side * 0.1),
+      B.chest,
+      PART.shirt,
+      0,
+      0.4,
+    );
   b.rigid(
-    new THREE.SphereGeometry(0.085, 12, 8)
-      .scale(1.05, 0.75, 1.05)
-      .translate(0.03, 1.59, 0),
-    B.head,
-    PART.skin,
+    new THREE.TorusGeometry(0.068, 0.014, 5, 16)
+      .rotateX(Math.PI / 2)
+      .scale(1, 1, 1.08)
+      .translate(0.004, 1.47, 0),
+    B.chest,
+    PART.shirt,
   );
+  // the head, one smooth shape: the lower half narrows into a jaw and the
+  // chin comes forward (no separate jaw piece to seam against it)
+  const head = new THREE.SphereGeometry(0.118, 20, 16).scale(1, 1.13, 0.93);
+  {
+    const hp = head.getAttribute("position");
+    for (let i = 0; i < hp.count; i++) {
+      const x = hp.getX(i);
+      const y = hp.getY(i);
+      const z = hp.getZ(i);
+      const t = Math.min(1, Math.max(0, -y / 0.133));
+      const front = Math.max(0, x / 0.118);
+      hp.setXYZ(
+        i,
+        x + t * front * 0.028 + t * 0.01,
+        y - t * t * 0.012,
+        z * (1 - 0.22 * t * t),
+      );
+    }
+    head.computeVertexNormals();
+  }
+  head.translate(0.005, 1.66, 0);
+  b.rigid(head, B.head, PART.skin);
+  // nose, ears, eyes, brows
   b.rigid(
     new THREE.ConeGeometry(0.02, 0.05, 6)
       .rotateZ(-Math.PI / 2)
@@ -659,10 +701,14 @@ function proceduralBody(): THREE.BufferGeometry {
       PART.hair,
     );
   }
+  // the lips
   b.rigid(
-    new THREE.BoxGeometry(0.01, 0.008, 0.045).translate(0.118, 1.6, 0),
+    new THREE.CapsuleGeometry(0.0085, 0.034, 3, 6)
+      .rotateX(Math.PI / 2)
+      .scale(0.7, 1, 1)
+      .translate(0.127, 1.603, 0),
     B.head,
-    PART.dark,
+    LIPS,
   );
   // arms: shoulder to elbow (sleeve on top), elbow to wrist, hands
   for (const [s, side] of [
@@ -751,12 +797,48 @@ function proceduralBody(): THREE.BufferGeometry {
       .scale(1, 1.13, 0.95)
       .rotateZ(0.38)
       .translate(-0.004, 1.672, 0);
-  b.rigid(cap(0.124, Math.PI * 0.5), B.head, PART.hair, VAR.short);
-  b.rigid(cap(0.128, Math.PI * 0.55), B.head, PART.hair, VAR.long);
+  b.rigid(cap(0.127, Math.PI * 0.5), B.head, PART.hair, VAR.short);
+  // short: some volume on top and at the back
   b.rigid(
-    new THREE.CapsuleGeometry(0.09, 0.16, 4, 10)
-      .scale(0.55, 1, 1.15)
-      .translate(-0.08, 1.56, 0),
+    new THREE.SphereGeometry(0.1, 12, 8)
+      .scale(1.15, 0.55, 1.12)
+      .translate(0.0, 1.755, 0),
+    B.head,
+    PART.hair,
+    VAR.short,
+  );
+  b.rigid(
+    new THREE.SphereGeometry(0.1, 10, 8)
+      .scale(0.7, 0.95, 1.1)
+      .translate(-0.05, 1.67, 0),
+    B.head,
+    PART.hair,
+    VAR.short,
+  );
+  b.rigid(cap(0.132, Math.PI * 0.56), B.head, PART.hair, VAR.long);
+  b.rigid(
+    new THREE.CapsuleGeometry(0.1, 0.2, 4, 10)
+      .scale(0.6, 1, 1.2)
+      .translate(-0.075, 1.55, 0),
+    B.head,
+    PART.hair,
+    VAR.long,
+  );
+  // long: locks falling either side of the face, a fringe
+  for (const z of [-1, 1])
+    b.rigid(
+      new THREE.CapsuleGeometry(0.035, 0.16, 3, 6)
+        .rotateX(z * 0.12)
+        .translate(0.0, 1.58, z * 0.115),
+      B.head,
+      PART.hair,
+      VAR.long,
+    );
+  b.rigid(
+    new THREE.SphereGeometry(0.1, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.45)
+      .scale(0.55, 0.5, 1.1)
+      .rotateZ(-0.9)
+      .translate(0.06, 1.73, 0),
     B.head,
     PART.hair,
     VAR.long,
@@ -776,6 +858,20 @@ function proceduralBody(): THREE.BufferGeometry {
     PART.hair,
     VAR.curly,
   );
+  // curly: lumpy, not a ball
+  for (let k = 0; k < 7; k++) {
+    const a = (k / 7) * Math.PI * 2;
+    b.rigid(
+      new THREE.IcosahedronGeometry(0.07, 0).translate(
+        -0.02 + Math.cos(a) * 0.12,
+        1.74 + (k % 2) * 0.04,
+        Math.sin(a) * 0.13,
+      ),
+      B.head,
+      PART.hair,
+      VAR.curly,
+    );
+  }
   // extras: a cap, sunglasses, a visor, a hard hat, a tote bag
   b.rigid(
     new THREE.SphereGeometry(0.13, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5)
@@ -933,8 +1029,12 @@ mat4 dpSkinBone(float bone) {
   if (iAnimA.w > 0.001) m = m * (1.0 - iAnimA.w) + dpAt(vec4(iAnimB.xyz, iLook2.w), bone) * iAnimA.w;
   return m;
 }
+// the looks are sRGB (hex colours, as picked); lighting works in linear
+vec3 dpLin(vec3 c) {
+  return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
+}
 vec3 dpRgb(float v) {
-  return vec3(floor(v / 65536.0), mod(floor(v / 256.0), 256.0), mod(v, 256.0)) / 255.0;
+  return dpLin(vec3(floor(v / 65536.0), mod(floor(v / 256.0), 256.0), mod(v, 256.0)) / 255.0);
 }
 float dpBit(float flags, float bit) { return mod(floor(flags / exp2(bit)), 2.0); }
 `;
@@ -970,12 +1070,29 @@ const VERTEX_POS = `
   else if (dpPart > 1.5 && dpPart < 2.5) c = dpRgb(iLook0.z);
   else if (dpPart > 2.5 && dpPart < 3.5) c = dpRgb(iLook0.w);
   else if (dpPart > 3.5 && dpPart < 4.5) c = dpRgb(iLook1.x);
-  else if (dpPart > 4.5 && dpPart < 5.5) c = vec3(0.06);
+  else if (dpPart > 4.5 && dpPart < 5.5) c = vec3(0.012);
   else if (dpPart > 5.5 && dpPart < 6.5) c = dpBit(dpFlags, 1.0) > 0.5 ? dpSkinC : dpRgb(iLook0.y);
   else if (dpPart > 6.5 && dpPart < 7.5) c = dpBit(dpFlags, 0.0) > 0.5 ? dpSkinC : dpRgb(iLook0.z);
   else if (dpPart > 7.5 && dpPart < 8.5) c = dpRgb(iLook0.z) * 0.9;
-  else if (dpPart > 8.5 && dpPart < 9.5) c = vec3(0.93);
-  else if (dpPart > 9.5) c = vec3(0.95, 0.78, 0.12);
+  else if (dpPart > 8.5 && dpPart < 9.5) c = vec3(0.86);
+  else if (dpPart > 9.5 && dpPart < 10.5) c = dpLin(vec3(0.95, 0.76, 0.19));
+  // simple facial shading on the built body (by where each vertex sits in
+  // its rest pose): deep-set eyes, colour in the cheeks and lips, a shadow
+  // down the front of the neck, under the jaw
+  if (DP_FACE == 1) {
+    float bone = skinIndex.x;
+    vec3 q = vec3(position.x, position.y, abs(position.z));
+    if (dpPart > 10.5) c *= vec3(0.86, 0.58, 0.58);
+    else if (dpPart < 0.5 && abs(bone - ${B.head}.0) < 0.5) {
+      float socket = max(0.0, 1.0 - pow(distance(q, vec3(0.1, 1.684, 0.044)) / 0.034, 2.0));
+      float cheek = max(0.0, 1.0 - pow(distance(q, vec3(0.088, 1.625, 0.068)) / 0.04, 2.0));
+      float brow = max(0.0, 1.0 - pow(distance(q, vec3(0.112, 1.708, 0.044)) / 0.03, 2.0));
+      float k = 1.0 - socket * 0.3 + brow * 0.06;
+      c *= k * vec3(1.0 + cheek * 0.07, 1.0 - cheek * 0.05, 1.0 - cheek * 0.05);
+    } else if (dpPart < 0.5 && abs(bone - ${B.neck}.0) < 0.5) {
+      c *= 1.0 - clamp((q.y - 1.53) / 0.06, 0.0, 1.0) * (q.x > 0.0 ? 0.22 : 0.11);
+    }
+  }
   vDpColor = c;
 `;
 
@@ -987,10 +1104,14 @@ function patchVertex(
   },
   tex: THREE.Texture,
   colour: boolean,
+  face: boolean,
 ): void {
   shader.uniforms.uAnim = { value: tex };
   shader.vertexShader = shader.vertexShader
-    .replace("#include <common>", `#include <common>\n${VERTEX_HEAD}`)
+    .replace(
+      "#include <common>",
+      `#include <common>\n#define DP_FACE ${face ? 1 : 0}\n${VERTEX_HEAD}`,
+    )
     .replace("#include <beginnormal_vertex>", VERTEX_SKIN)
     .replace("#include <begin_vertex>", VERTEX_POS);
   if (colour)
@@ -1100,15 +1221,20 @@ export class Crowd {
       roughness: 0.72,
       metalness: 0,
     });
-    this.mat.onBeforeCompile = (sh) => patchVertex(sh, tex, true);
-    this.mat.customProgramCacheKey = () => "dp-crowd";
+    // the face shading is placed for the built body; a pack's model has its own
+    const face = model.source === "procedural";
+    this.mat.onBeforeCompile = (sh) => patchVertex(sh, tex, true, face);
+    this.mat.customProgramCacheKey = () => `dp-crowd-${face ? 1 : 0}`;
     this.depth = new THREE.MeshDepthMaterial({
       depthPacking: THREE.RGBADepthPacking,
     });
     this.depth.onBeforeCompile = (sh) => {
       sh.uniforms.uAnim = { value: tex };
       sh.vertexShader = sh.vertexShader
-        .replace("#include <common>", `#include <common>\n${VERTEX_HEAD}`)
+        .replace(
+          "#include <common>",
+          `#include <common>\n#define DP_FACE 0\n${VERTEX_HEAD}`,
+        )
         .replace("#include <begin_vertex>", `${VERTEX_SKIN}\n${VERTEX_POS}`);
     };
     this.depth.customProgramCacheKey = () => "dp-crowd-depth";
