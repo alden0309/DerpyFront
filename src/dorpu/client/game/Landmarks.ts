@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import type { World } from "../../engine/World";
 import type { PoiDef } from "../../engine/WorldData";
-import { env } from "./Env";
+import { buildingMaterial, env } from "./Env";
 import { canvasTexture } from "./Three";
 
 export interface Landmarks {
@@ -71,6 +71,9 @@ function sign(
   m.customProgramCacheKey = () => "dp-sign";
   return m;
 }
+
+const STYLE_TOWER = 0;
+const STYLE_OFFICE = 1;
 
 export function buildLandmarks(world: World, shadows: boolean): Landmarks {
   const root = new THREE.Group();
@@ -170,6 +173,35 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
     o.position.set(x, y + h / 2, z);
     return o;
   };
+  // a block with windows (the city's window shader): a style index, a colour
+  const windowed = (
+    p: THREE.Object3D,
+    w: number,
+    h: number,
+    d: number,
+    x: number,
+    y: number,
+    z: number,
+    style: number,
+    color: number,
+  ) => {
+    const geo = new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0);
+    const nv = geo.getAttribute("position").count;
+    geo.setAttribute(
+      "aStyle",
+      new THREE.Float32BufferAttribute(new Float32Array(nv).fill(style), 1),
+    );
+    // its size, for the window layout (the city's boxes take it from their instance)
+    const size = new Float32Array(nv * 3);
+    for (let k = 0; k < nv; k++) size.set([w, h, d], k * 3);
+    geo.setAttribute("aSize", new THREE.Float32BufferAttribute(size, 3));
+    const m = buildingMaterial();
+    m.color.set(color);
+    mats.push(m);
+    const o = mesh(geo, m, p);
+    o.position.set(x, y, z);
+    return o;
+  };
   const signBoard = (
     p: THREE.Object3D,
     text: string,
@@ -203,121 +235,335 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
     const D = p.d;
     switch (p.kind) {
       case "fountain": {
-        // tiers on a round base in the lake, lit in colours at night
+        // Out in the lake: a round island, a crown of flared white fins, a
+        // stepped column with a sunburst dish and a spire; a tall plume and
+        // a ring of arcing jets; coloured lights at night.
         g.position.y = 0;
-        cyl(g, M.white, 9, 10, 1.2, 0, -0.6);
-        cyl(g, M.white, 6.5, 7, 2.2, 0, 0.6);
-        cyl(g, M.concrete, 4.5, 5.2, 3.0, 0, 2.8);
-        cyl(g, M.white, 2.8, 3.4, 2.4, 0, 5.8);
-        const top = cyl(g, M.steel, 0.5, 1.5, 3.5, 0, 8.2, 0, 8);
-        top.castShadow = false;
-        const sprays = mesh(
-          new THREE.ConeGeometry(3.6, 9, 16, 1, true),
+        cyl(g, M.concrete, 9.5, 10.2, 1.4, 0, -0.9, 0, 32);
+        cyl(g, M.white, 7.4, 7.6, 1.3, 0, 0.5, 0, 32);
+        const pool = mesh(new THREE.CircleGeometry(7.1, 40), M.water, g);
+        pool.rotation.x = -Math.PI / 2;
+        pool.position.y = 1.62;
+        // the fins: twelve curved blades leaning out like petals
+        const fin = new THREE.Shape();
+        fin.moveTo(0, 0);
+        fin.quadraticCurveTo(1.4, 3.2, 0.9, 7.2);
+        fin.lineTo(0.5, 7.0);
+        fin.quadraticCurveTo(0.7, 3.2, -0.5, 0);
+        fin.lineTo(0, 0);
+        const finGeo = new THREE.ExtrudeGeometry(fin, {
+          depth: 0.35,
+          bevelEnabled: true,
+          bevelThickness: 0.08,
+          bevelSize: 0.08,
+          bevelSegments: 2,
+          curveSegments: 10,
+        }).translate(0, 0, -0.175);
+        geos.push(finGeo);
+        for (let k = 0; k < 12; k++) {
+          const a = (k / 12) * Math.PI * 2;
+          const f = new THREE.Mesh(finGeo, M.white);
+          f.castShadow = shadows;
+          f.position.set(Math.cos(a) * 3.2, 1.6, Math.sin(a) * 3.2);
+          f.rotation.y = -a;
+          g.add(f);
+        }
+        // the column, in steps, and the sunburst dish on top
+        cyl(g, M.white, 2.6, 3.0, 2.2, 0, 1.6, 0, 24);
+        cyl(g, M.concrete, 2.0, 2.4, 2.6, 0, 3.8, 0, 24);
+        cyl(g, M.white, 1.5, 1.8, 2.6, 0, 6.4, 0, 24);
+        const dishProfile = [
+          new THREE.Vector2(0.2, 0),
+          new THREE.Vector2(1.4, 0.2),
+          new THREE.Vector2(3.4, 1.2),
+          new THREE.Vector2(4.6, 2.2),
+          new THREE.Vector2(4.7, 2.45),
+          new THREE.Vector2(4.3, 2.3),
+          new THREE.Vector2(3.0, 1.6),
+          new THREE.Vector2(1.0, 1.0),
+          new THREE.Vector2(0.2, 1.0),
+        ];
+        const dish = mesh(new THREE.LatheGeometry(dishProfile, 32), M.white, g);
+        dish.position.y = 9.0;
+        for (let k = 0; k < 16; k++) {
+          const a = (k / 16) * Math.PI * 2;
+          const rib = box(
+            g,
+            M.concrete,
+            3.4,
+            0.25,
+            0.25,
+            Math.cos(a) * 2.6,
+            9.9,
+            Math.sin(a) * 2.6,
+          );
+          rib.rotation.y = -a;
+          rib.rotation.z = 0.5;
+        }
+        const spire = cyl(g, M.white, 0.05, 0.6, 5.5, 0, 10.0, 0, 12);
+        spire.castShadow = shadows;
+        // water: the plume, the arcing jets, a skirt of falling spray
+        const plume = mesh(
+          new THREE.CylinderGeometry(0.5, 1.4, 16, 14, 1, true),
           M.spray,
           g,
         );
-        sprays.position.set(0, 7.5, 0);
-        sprays.rotation.x = Math.PI;
-        sprays.castShadow = false;
+        plume.position.y = 15.5;
+        plume.castShadow = false;
+        const skirt = mesh(
+          new THREE.ConeGeometry(4.8, 6, 24, 1, true),
+          M.spray,
+          g,
+        );
+        skirt.position.set(0, 7.6, 0);
+        skirt.rotation.x = Math.PI;
+        skirt.castShadow = false;
+        const jets: THREE.Mesh[] = [];
+        for (let k = 0; k < 12; k++) {
+          const a = (k / 12) * Math.PI * 2 + Math.PI / 12;
+          const c = Math.cos(a);
+          const sn = Math.sin(a);
+          const curve = new THREE.QuadraticBezierCurve3(
+            new THREE.Vector3(c * 4.2, 7.5, sn * 4.2),
+            new THREE.Vector3(c * 8.5, 12.5, sn * 8.5),
+            new THREE.Vector3(c * 12.5, 0.2, sn * 12.5),
+          );
+          const j = mesh(
+            new THREE.TubeGeometry(curve, 16, 0.22, 5),
+            M.spray,
+            g,
+          );
+          j.castShadow = false;
+          jets.push(j);
+        }
+        // the lights: a band round the dish's rim and the pool's edge
         const lights = new THREE.MeshBasicMaterial({ color: 0xff5fa2 });
         mats.push(lights);
-        const ring = mesh(new THREE.TorusGeometry(6.9, 0.25, 6, 40), lights, g);
+        const ring = mesh(
+          new THREE.TorusGeometry(4.65, 0.12, 6, 48),
+          lights,
+          g,
+        );
         ring.rotation.x = Math.PI / 2;
-        ring.position.y = 2.9;
+        ring.position.y = 11.45;
+        ring.castShadow = false;
+        const ring2 = mesh(
+          new THREE.TorusGeometry(7.5, 0.14, 6, 56),
+          lights,
+          g,
+        );
+        ring2.rotation.x = Math.PI / 2;
+        ring2.position.y = 1.82;
+        ring2.castShadow = false;
         animated.push((c) => {
-          sprays.scale.set(
-            1 + Math.sin(c * 3) * 0.06,
-            1 + Math.sin(c * 2.1) * 0.08,
-            1 + Math.sin(c * 3) * 0.06,
+          plume.scale.set(
+            1 + Math.sin(c * 3.1) * 0.06,
+            1 + Math.sin(c * 1.7) * 0.07,
+            1 + Math.sin(c * 2.6) * 0.06,
           );
+          plume.position.y = 15.5 + Math.sin(c * 1.7) * 0.6;
+          skirt.scale.set(
+            1 + Math.sin(c * 2.2) * 0.04,
+            1,
+            1 + Math.sin(c * 2.2) * 0.04,
+          );
+          jets.forEach((j, k) => {
+            const s = 1 + Math.sin(c * 2.4 + k) * 0.05;
+            j.scale.set(s, 1 + Math.sin(c * 2.0 + k * 0.7) * 0.06, s);
+          });
+          // slow colour wash, bright enough to bloom after dark
           lights.color.setHSL(
             (c * 0.03) % 1,
-            0.8,
+            0.85,
             0.35 + env.uNight.value * 0.3,
           );
+          lights.color.multiplyScalar(1 + env.uNight.value * 2.5);
         });
         break;
       }
       case "wheel": {
-        // The Big Spinny: a 50 m observation wheel on two A-frames
+        // The Big Spinny: a 50 m observation wheel on two A-frames, its rims
+        // a trussed pair, cable spokes to a big hub, 24 glass pods; lights
+        // along the rims and spokes chase colours after dark.
         const R = 22;
         const hub = R + 4;
         const frame = new THREE.Group();
         g.add(frame);
-        for (const z of [-3.5, 3.5]) {
+        for (const z of [-3.6, 3.6]) {
           for (const sx of [-1, 1]) {
             const leg = mesh(
-              new THREE.CylinderGeometry(0.5, 0.7, Math.hypot(hub, 10), 8),
+              new THREE.CylinderGeometry(0.45, 0.75, Math.hypot(hub, 10), 10),
               M.steel,
               frame,
             );
             leg.position.set(sx * 5, hub / 2, z);
             leg.rotation.z = sx * Math.atan2(10, hub);
           }
+          // cross-bracing between each frame's legs
+          for (const h of [hub * 0.3, hub * 0.6]) {
+            const half = 10 * (1 - h / hub);
+            const br = box(frame, M.steel, half * 2, 0.35, 0.35, 0, h, z);
+            br.castShadow = shadows;
+          }
+          // the base plinths
+          for (const sx of [-1, 1])
+            box(frame, M.concrete, 3, 1, 3, sx * 10, 0, z);
         }
-        cyl(frame, M.steel, 1.2, 1.2, 8.4, 0, hub - 4.2, 0).rotation.x =
+        cyl(frame, M.steel, 1.0, 1.0, 8.6, 0, hub - 4.3, 0, 14).rotation.x =
           Math.PI / 2;
         const wheel = new THREE.Group();
         wheel.position.set(0, hub, 0);
         g.add(wheel);
-        const rim = mesh(
-          new THREE.TorusGeometry(R, 0.45, 8, 64),
+        const spin = new THREE.Group();
+        wheel.add(spin);
+        const rimA = mesh(
+          new THREE.TorusGeometry(R, 0.42, 8, 96),
           M.steel,
-          wheel,
+          spin,
         );
-        rim.castShadow = shadows;
-        const rim2 = mesh(
-          new THREE.TorusGeometry(R, 0.45, 8, 64),
+        const rimB = mesh(
+          new THREE.TorusGeometry(R, 0.42, 8, 96),
           M.steel,
-          wheel,
+          spin,
         );
-        rim.position.z = -1.6;
-        rim2.position.z = 1.6;
+        rimA.position.z = -1.7;
+        rimB.position.z = 1.7;
+        const inner = mesh(
+          new THREE.TorusGeometry(R - 2.2, 0.28, 6, 80),
+          M.steel,
+          spin,
+        );
+        inner.castShadow = false;
+        // the truss between the rims: a zigzag of struts all the way round
+        const strut = new THREE.CylinderGeometry(0.12, 0.12, 1, 5);
+        geos.push(strut);
+        const nTruss = 96;
+        const truss = new THREE.InstancedMesh(strut, M.steel, nTruss * 2);
+        const m4 = new THREE.Matrix4();
+        const qq = new THREE.Quaternion();
+        const up = new THREE.Vector3(0, 1, 0);
+        const va = new THREE.Vector3();
+        const vb = new THREE.Vector3();
+        let ti = 0;
+        const strutBetween = (p: THREE.Vector3, q: THREE.Vector3) => {
+          const d = vb.subVectors(q, p);
+          const len = d.length();
+          qq.setFromUnitVectors(up, d.normalize());
+          m4.compose(
+            va.addVectors(p, q).multiplyScalar(0.5),
+            qq,
+            new THREE.Vector3(1, len, 1),
+          );
+          truss.setMatrixAt(ti++, m4);
+        };
+        for (let k = 0; k < nTruss; k++) {
+          const a0 = (k / nTruss) * Math.PI * 2;
+          const a1 = ((k + 1) / nTruss) * Math.PI * 2;
+          const P = new THREE.Vector3(
+            Math.cos(a0) * R,
+            Math.sin(a0) * R,
+            k % 2 ? 1.7 : -1.7,
+          );
+          const Q = new THREE.Vector3(
+            Math.cos(a1) * R,
+            Math.sin(a1) * R,
+            k % 2 ? -1.7 : 1.7,
+          );
+          strutBetween(P, Q);
+          const I = new THREE.Vector3(
+            Math.cos(a0) * (R - 2.2),
+            Math.sin(a0) * (R - 2.2),
+            0,
+          );
+          strutBetween(P, I);
+        }
+        truss.castShadow = shadows;
+        spin.add(truss);
+        // spokes: cables from the hub to both rims
+        const nSpokes = 24;
+        for (let i = 0; i < nSpokes; i++) {
+          const a = (i / nSpokes) * Math.PI * 2;
+          for (const z of [-1.7, 1.7]) {
+            const end = new THREE.Vector3(
+              Math.cos(a) * (R - 0.3),
+              Math.sin(a) * (R - 0.3),
+              z,
+            );
+            const start = new THREE.Vector3(0, 0, z * 0.6);
+            const d = new THREE.Vector3().subVectors(end, start);
+            const sp = mesh(
+              new THREE.CylinderGeometry(0.06, 0.06, d.length(), 4),
+              M.steel,
+              spin,
+            );
+            sp.position.copy(start).addScaledVector(d, 0.5);
+            sp.quaternion.setFromUnitVectors(up, d.normalize());
+            sp.castShadow = false;
+          }
+        }
+        // the hub: a drum with a lit face
+        const drum = cyl(spin, M.white, 2.4, 2.4, 2.4, 0, -1.2, 0, 24);
+        drum.rotation.x = Math.PI / 2;
+        drum.position.set(0, 0, 0);
         const led = new THREE.MeshBasicMaterial({ color: 0xff5fa2 });
         mats.push(led);
-        const glow = mesh(
-          new THREE.TorusGeometry(R + 0.6, 0.4, 6, 96),
-          led,
-          wheel,
-        );
-        glow.castShadow = false;
-        for (let i = 0; i < 16; i++) {
-          const a = (i / 16) * Math.PI * 2;
-          const sp = mesh(
-            new THREE.CylinderGeometry(0.12, 0.12, R, 4),
-            M.steel,
-            wheel,
+        for (const z of [-1.75, 1.75]) {
+          const glow = mesh(
+            new THREE.TorusGeometry(R + 0.5, 0.22, 6, 128),
+            led,
+            spin,
           );
-          sp.position.set((Math.cos(a) * R) / 2, (Math.sin(a) * R) / 2, 0);
-          sp.rotation.z = a - Math.PI / 2;
-          sp.castShadow = false;
+          glow.position.z = z;
+          glow.castShadow = false;
         }
-        const pods: THREE.Mesh[] = [];
+        for (const z of [-1.25, 1.25]) {
+          const face = mesh(new THREE.RingGeometry(0.6, 2.3, 24), led, spin);
+          face.position.z = z * 1.0;
+          face.rotation.y = z > 0 ? 0 : Math.PI;
+        }
+        const pods: THREE.Group[] = [];
         for (let i = 0; i < 24; i++) {
-          const pod = mesh(
-            new THREE.CapsuleGeometry(1.2, 1.4, 4, 8),
+          const pod = new THREE.Group();
+          const shell = mesh(
+            new THREE.CapsuleGeometry(1.25, 1.6, 4, 10),
             M.glass,
-            wheel,
+            pod,
           );
-          pod.rotation.z = Math.PI / 2;
+          shell.rotation.z = Math.PI / 2;
+          box(pod, M.white, 3.6, 0.3, 2.3, 0, -1.4, 0);
+          const cap = mesh(new THREE.SphereGeometry(0.5, 8, 6), M.white, pod);
+          cap.position.y = 1.35;
+          wheel.add(pod);
           pods.push(pod);
         }
         animated.push((c) => {
           const turn = c * 0.035;
+          spin.rotation.z = turn;
           pods.forEach((pod, i) => {
             const a = turn + (i / pods.length) * Math.PI * 2;
             pod.position.set(
-              Math.cos(a) * (R + 1.4),
-              Math.sin(a) * (R + 1.4) - 0.6,
+              Math.cos(a) * (R + 1.5),
+              Math.sin(a) * (R + 1.5) - 1.2,
               0,
             );
           });
-          rim.rotation.z = rim2.rotation.z = turn;
           led.color.setHSL((c * 0.05) % 1, 0.9, 0.3 + env.uNight.value * 0.35);
+          led.color.multiplyScalar(1 + env.uNight.value * 2.2);
         });
-        // the boarding hall
-        box(g, M.white, 18, 5, 12, 0, 0, 10);
-        signBoard(g, "THE BIG SPINNY", 16, 2.4, 0, 6.4, 16.1, 0, {
+        // the boarding deck: a raised platform with a wavy canopy, stairs
+        box(g, M.concrete, 16, 1.6, 8, 0, 0, 0);
+        box(g, M.white, 18, 5, 10, 0, 0, 12);
+        const canopy = mesh(
+          new THREE.CylinderGeometry(10, 10, 16, 24, 1, true, -0.5, 1.0),
+          M.white,
+          g,
+        );
+        canopy.rotation.z = Math.PI / 2;
+        canopy.scale.set(1, 1, 0.35);
+        canopy.position.set(0, 4.2 - 10 * Math.cos(0.5) * 0.35 + 2.6, 0);
+        for (let k = 0; k < 4; k++)
+          box(g, M.concrete, 4, 0.4, 1.2 - k * 0.0, 0, k * 0.4, 4.6 + k * 0.6);
+        signBoard(g, "THE BIG SPINNY", 16, 2.4, 0, 6.4, 17.1, 0, {
           bg: "#1b1030",
           fg: "#ff8d6a",
         });
@@ -359,44 +605,261 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
         break;
       }
       case "arena": {
-        const a = mesh(new THREE.CylinderGeometry(1, 1, 26, 40), M.steel, g);
-        a.scale.set(W / 2, 1, D / 2);
-        a.position.y = 13;
+        // the Swamp Wizards' arena: a flared bowl wrapped in metal fins over
+        // a glass ground floor, a roof ring overhanging it, a video band
+        // that cycles colours, an entrance canopy out front
+        const rx = W / 2;
+        const rz = D / 2;
+        const bowl = [
+          new THREE.Vector2(0.86, 0),
+          new THREE.Vector2(0.86, 6),
+          new THREE.Vector2(0.92, 7),
+          new THREE.Vector2(0.98, 18),
+          new THREE.Vector2(1.03, 24),
+          new THREE.Vector2(0.0, 24),
+        ];
+        const shell = mesh(new THREE.LatheGeometry(bowl, 48), M.steel, g);
+        shell.scale.set(rx, 1, rz);
+        const glassBase = mesh(
+          new THREE.CylinderGeometry(0.88, 0.88, 6, 48, 1, true),
+          M.glass,
+          g,
+        );
+        glassBase.scale.set(rx, 1, rz);
+        glassBase.position.y = 3;
+        // vertical fins all round the bowl
+        const finGeo = new THREE.BoxGeometry(0.5, 17, 1.4);
+        geos.push(finGeo);
+        const nf = 64;
+        const fins = new THREE.InstancedMesh(finGeo, M.white, nf);
+        const fm = new THREE.Matrix4();
+        const fq = new THREE.Quaternion();
+        for (let k = 0; k < nf; k++) {
+          const a = (k / nf) * Math.PI * 2;
+          const x = Math.cos(a) * rx * 1.0;
+          const z = Math.sin(a) * rz * 1.0;
+          // the fin's face follows the ellipse's normal
+          const nx = Math.cos(a) / rx;
+          const nz = Math.sin(a) / rz;
+          fq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.atan2(nz, nx));
+          fm.compose(
+            new THREE.Vector3(x, 15.5, z),
+            fq,
+            new THREE.Vector3(1, 1, 1),
+          );
+          fins.setMatrixAt(k, fm);
+        }
+        fins.castShadow = shadows;
+        g.add(fins);
+        // the video band and the roof ring with its lip
         const band = mesh(
-          new THREE.CylinderGeometry(1.01, 1.01, 3, 40, 1, true),
+          new THREE.CylinderGeometry(1.045, 1.045, 3.2, 48, 1, true),
           M.led,
           g,
         );
-        band.scale.set(W / 2, 1, D / 2);
-        band.position.y = 21;
+        band.scale.set(rx, 1, rz);
+        band.position.y = 20.5;
         band.castShadow = false;
-        const roofM = mesh(
-          new THREE.SphereGeometry(1, 32, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+        const lip = mesh(
+          new THREE.CylinderGeometry(1.12, 1.05, 1.4, 48),
           M.white,
           g,
         );
-        roofM.scale.set(W / 2, 6, D / 2);
-        roofM.position.y = 26;
-        signBoard(g, "SWAMP WIZARDS ARENA", 36, 3.5, 0, 16, D / 2 + 0.3, 0, {
+        lip.scale.set(rx, 1, rz);
+        lip.position.y = 24.4;
+        const roofM = mesh(
+          new THREE.SphereGeometry(1, 40, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+          M.concrete,
+          g,
+        );
+        roofM.scale.set(rx * 1.04, 5, rz * 1.04);
+        roofM.position.y = 25;
+        // the entrance: a cantilevered canopy on columns, doors under it
+        box(g, M.white, 22, 0.6, 9, 0, 7.4, rz + 3.5);
+        for (const x of [-9, -3, 3, 9])
+          cyl(g, M.steel, 0.3, 0.3, 7.4, x, 0, rz + 7.5, 10);
+        signBoard(g, "SWAMP WIZARDS ARENA", 36, 3.5, 0, 16, rz + 1.6, 0, {
           bg: "#1b1030",
           fg: "#3fe0d0",
         });
-        animated.push((c) =>
-          (M.led as THREE.MeshBasicMaterial).color.setHSL(
+        animated.push((c) => {
+          const led = M.led as THREE.MeshBasicMaterial;
+          led.color.setHSL(
             0.55 + Math.sin(c * 0.4) * 0.15,
             0.85,
             0.3 + env.uNight.value * 0.3,
-          ),
-        );
+          );
+          led.color.multiplyScalar(1 + env.uNight.value * 1.8);
+        });
         break;
       }
       case "civic": {
-        box(g, M.concrete, W, 30, D);
-        box(g, M.glass, W * 0.7, 10, D * 0.7, 0, 30);
-        signBoard(g, "CITY HALL", 14, 2, 0, 5, D / 2 + 0.05, 0, {
+        // City Hall: a stone podium with a colonnade and steps, a glass
+        // tower on it, a clock up top and the flag; a fountain out front
+        windowed(g, W, 8, D, 0, 0, 0, STYLE_OFFICE, 0xd9d2c2);
+        windowed(
+          g,
+          W * 0.56,
+          34,
+          D * 0.56,
+          0,
+          8,
+          -D * 0.12,
+          STYLE_TOWER,
+          0x9fb6c8,
+        );
+        box(g, M.concrete, W * 0.6, 3, D * 0.6, 0, 42, -D * 0.12);
+        for (let k = 0; k < 8; k++) {
+          const x = -W * 0.4 + (k * W * 0.8) / 7;
+          cyl(g, M.white, 0.5, 0.55, 7, x, 0, D / 2 + 2, 10);
+        }
+        box(g, M.white, W * 0.88, 1.2, 4, 0, 7, D / 2 + 1.6);
+        for (let k = 0; k < 3; k++)
+          box(
+            g,
+            M.concrete,
+            W * 0.7 - k * 1.5,
+            0.3,
+            2.4 - k * 0.6,
+            0,
+            k * 0.3,
+            D / 2 + 4.6 - k * 0.6,
+          );
+        signBoard(g, "CITY HALL", 14, 1.0, 0, 7.6, D / 2 + 3.65, 0, {
           bg: "#f6f3ec",
           fg: "#3a3c40",
         });
+        // the clock on the tower's crown (both faces), the flag over it
+        for (const z of [1, -1]) {
+          const face = mesh(new THREE.CircleGeometry(2.6, 24), M.white, g);
+          face.position.set(0, 40, -D * 0.12 + z * (D * 0.28 + 0.06));
+          face.rotation.y = z > 0 ? 0 : Math.PI;
+          const hand = box(
+            g,
+            M.dark,
+            0.25,
+            2,
+            0.1,
+            0,
+            39.8,
+            -D * 0.12 + z * (D * 0.28 + 0.14),
+          );
+          hand.rotation.z = 0.7;
+        }
+        cyl(g, M.steel, 0.1, 0.12, 8, 0, 45, -D * 0.12, 6);
+        signBoard(g, "ORLANDO-ISH", 3.2, 1.8, 1.65, 51.5, -D * 0.12, 0, {
+          bg: "#ffd27a",
+          fg: "#1b1030",
+        });
+        // a fountain either side of the steps (the street is close in front)
+        for (const sx of [-1, 1]) {
+          const fx = sx * (W / 2 - 1);
+          const fz = D / 2 + 3.5;
+          cyl(g, M.concrete, 2.1, 2.3, 0.6, fx, 0, fz, 24);
+          const pool = mesh(new THREE.CircleGeometry(1.85, 24), M.water, g);
+          pool.rotation.x = -Math.PI / 2;
+          pool.position.set(fx, 0.62, fz);
+          cyl(g, M.white, 0.35, 0.5, 1.2, fx, 0.6, fz, 10);
+          cyl(g, M.white, 0.9, 0.3, 0.25, fx, 1.8, fz, 16);
+          const jet = mesh(
+            new THREE.ConeGeometry(0.9, 1.8, 12, 1, true),
+            M.spray,
+            g,
+          );
+          jet.position.set(fx, 1.9, fz);
+          jet.rotation.x = Math.PI;
+          jet.castShadow = false;
+        }
+        break;
+      }
+      case "yard": {
+        // Duane's place: a bungalow at the back, the yard in front, and in
+        // the yard: flamingos, a couch, a kiddie pool, a pyramid of cones and
+        // a flag of his own design
+        const lawn = new THREE.MeshStandardMaterial({
+          color: 0x6a9a3e,
+          roughness: 1,
+        });
+        const stucco = new THREE.MeshStandardMaterial({
+          color: 0xf0dca0,
+          roughness: 0.95,
+        });
+        const cone = new THREE.MeshStandardMaterial({
+          color: 0xff6a1a,
+          roughness: 0.7,
+        });
+        mats.push(lawn, stucco, cone);
+        box(g, lawn, W, 0.08, D);
+        const hz = -D / 2 + 6;
+        box(g, stucco, 15, 3.4, 9, 0, 0, hz);
+        const roof = mesh(new THREE.ConeGeometry(10.2, 2.6, 4, 1), M.rock, g);
+        roof.rotation.y = Math.PI / 4;
+        roof.scale.set(1.05, 1, 0.65);
+        roof.position.set(0, 3.4 + 1.3, hz);
+        box(g, M.dark, 1.2, 2.2, 0.2, 0, 0, hz + 4.55);
+        for (const x of [-4.5, 4.5])
+          box(g, M.glass, 2.2, 1.3, 0.2, x, 1.1, hz + 4.55);
+        // flamingos
+        for (const [x, z, a] of [
+          [-8, 5, 0.3],
+          [-6.5, 7, -0.4],
+          [-9.5, 8, 1.2],
+        ]) {
+          const f = new THREE.Group();
+          const body = mesh(new THREE.SphereGeometry(0.32, 10, 8), M.pink, f);
+          body.scale.set(1.5, 1, 0.9);
+          body.position.y = 1.05;
+          const neck = mesh(
+            new THREE.TorusGeometry(0.28, 0.06, 6, 12, Math.PI * 1.2),
+            M.pink,
+            f,
+          );
+          neck.position.set(0.35, 1.4, 0);
+          const head = mesh(new THREE.SphereGeometry(0.12, 8, 6), M.pink, f);
+          head.position.set(0.62, 1.62, 0);
+          for (const lz of [-0.06, 0.06])
+            cyl(f, M.dark, 0.015, 0.015, 0.9, 0, 0, lz, 4);
+          f.position.set(x, 0, z);
+          f.rotation.y = a;
+          g.add(f);
+        }
+        // the couch, the kiddie pool, the cones
+        box(g, M.brick, 3.2, 0.5, 1.1, 6, 0.3, 4);
+        box(g, M.brick, 3.2, 0.9, 0.3, 6, 0.3, 3.55);
+        const kpool = mesh(
+          new THREE.CylinderGeometry(1.4, 1.4, 0.4, 20),
+          M.teal,
+          g,
+        );
+        kpool.position.set(2, 0.2, 9);
+        const water = mesh(new THREE.CircleGeometry(1.3, 20), M.water, g);
+        water.rotation.x = -Math.PI / 2;
+        water.position.set(2, 0.36, 9);
+        const coneGeo = new THREE.ConeGeometry(0.28, 0.75, 10);
+        let ci = 0;
+        for (let row = 0; row < 4; row++)
+          for (let k = 0; k <= 3 - row; k++) {
+            const c = mesh(coneGeo.clone(), cone, g);
+            c.position.set(
+              9 + (k - (3 - row) / 2) * 0.62,
+              0.38 + row * 0.6,
+              8.5,
+            );
+            ci++;
+          }
+        // the flag: a pole, a banner
+        cyl(g, M.steel, 0.06, 0.08, 7, -11.5, 0, 10, 6);
+        signBoard(g, "SOVEREIGN NATION OF DUANE", 4.2, 1.4, -9.3, 6.2, 10, 0, {
+          bg: "#2f6b3a",
+          fg: "#ffd27a",
+        });
+        signBoard(g, "NO HOA", 1.6, 0.6, 0, 1.6, D / 2 - 0.2, 0, {
+          bg: "#ffffff",
+          fg: "#c0392b",
+        });
+        cyl(g, M.wood, 0.05, 0.05, 1.4, -0.6, 0, D / 2 - 0.25, 4);
+        cyl(g, M.wood, 0.05, 0.05, 1.4, 0.6, 0, D / 2 - 0.25, 4);
+        void ci;
         break;
       }
       case "opera": {
@@ -828,13 +1291,88 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
         break;
       }
       case "gate": {
-        for (const x of [-W / 2 + 2, W / 2 - 2])
-          box(g, M.pink, 3, 12, 3, x, 0, 0);
-        box(g, M.pink, W, 3, 4, 0, 12, 0);
-        signBoard(g, "WONDERWHELM", W - 6, 2.6, 0, 13.5, 2.05, 0, {
+        // Wonderwhelm's front gate: two striped towers with flamingo-pink
+        // domes, a sweeping arch between them with the park's name, ticket
+        // booths with awnings, turnstiles and flag poles
+        const T = W / 2 - 3;
+        for (const sx of [-1, 1]) {
+          const x = sx * T;
+          cyl(g, M.white, 2.6, 3.0, 14, x, 0, 0, 20);
+          for (let k = 0; k < 4; k++)
+            cyl(g, M.pink, 2.65, 2.65, 0.8, x, 2.5 + k * 3, 0, 20);
+          cyl(g, M.teal, 3.1, 2.7, 1.2, x, 14, 0, 20);
+          const dome = mesh(
+            new THREE.SphereGeometry(
+              2.9,
+              20,
+              12,
+              0,
+              Math.PI * 2,
+              0,
+              Math.PI / 2,
+            ),
+            M.pink,
+            g,
+          );
+          dome.position.set(x, 15.2, 0);
+          dome.scale.set(1, 1.5, 1);
+          const tip = cyl(g, M.yellow, 0.05, 0.4, 2.6, x, 19.4, 0, 8);
+          tip.castShadow = false;
+          // a pennant on top
+          const flag = mesh(new THREE.PlaneGeometry(1.6, 0.9), M.coral, g);
+          flag.position.set(x + 0.8, 21.4, 0);
+          flag.castShadow = false;
+          animated.push((c) => (flag.rotation.y = Math.sin(c * 2 + x) * 0.4));
+        }
+        // the arch: a curved beam between the towers, the sign on it
+        const archCurve = new THREE.QuadraticBezierCurve3(
+          new THREE.Vector3(-T + 2, 11.5, 0),
+          new THREE.Vector3(0, 19, 0),
+          new THREE.Vector3(T - 2, 11.5, 0),
+        );
+        const arch = mesh(
+          new THREE.TubeGeometry(archCurve, 32, 0.9, 10),
+          M.pink,
+          g,
+        );
+        arch.castShadow = shadows;
+        const arch2 = mesh(
+          new THREE.TubeGeometry(archCurve, 32, 0.35, 8),
+          M.yellow,
+          g,
+        );
+        arch2.position.y = -1.3;
+        signBoard(g, "WONDERWHELM", W - 14, 3.0, 0, 13.2, 0.95, 0, {
           bg: "#f27aa8",
           fg: "#ffffff",
         });
+        signBoard(g, "WONDERWHELM", W - 14, 3.0, 0, 13.2, -0.95, Math.PI, {
+          bg: "#f27aa8",
+          fg: "#ffffff",
+        });
+        // ticket booths with striped awnings, turnstiles between
+        for (const sx of [-1, 1]) {
+          const x = sx * (T - 6);
+          box(g, M.white, 4, 3, 3, x, 0, 4);
+          box(g, M.glass, 3.2, 1.2, 0.1, x, 1.2, 5.55);
+          for (let k = 0; k < 5; k++) {
+            const aw = box(
+              g,
+              k % 2 ? M.white : M.coral,
+              0.9,
+              0.08,
+              1.6,
+              x - 1.8 + k * 0.9,
+              3.0,
+              6.0,
+            );
+            aw.rotation.x = 0.35;
+          }
+        }
+        for (let k = -3; k <= 3; k++) {
+          cyl(g, M.steel, 0.35, 0.35, 1.0, k * 1.8, 0, 2.5, 10);
+          box(g, M.steel, 0.1, 0.1, 0.9, k * 1.8 + 0.5, 0.85, 2.5);
+        }
         break;
       }
       case "spire": {

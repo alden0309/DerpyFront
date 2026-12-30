@@ -1192,6 +1192,8 @@ pois.push(
     40,
     30,
   ),
+  // Duane Pickett's place: a bungalow with a big front yard, north of downtown
+  besideRoad("duane_house", "Duane's Place", "yard", -81.3905, 28.556, 30, 28),
 );
 
 for (const r of roads) {
@@ -1655,6 +1657,27 @@ const trees: number[] = [];
     if (!ok) continue;
     trees.push(round(x), round(y));
     grid[i] = 4;
+  }
+}
+
+// The fountain stands out in the lake, at its middle (moved last, so the
+// shore spot it held stays an open lawn and nothing else shifts).
+{
+  const f = pois.find((p) => p.id === "eola_fountain");
+  if (f && eolaPoly.length > 2) {
+    let A = 0;
+    let cx = 0;
+    let cy = 0;
+    for (let i = 0, j = eolaPoly.length - 1; i < eolaPoly.length; j = i++) {
+      const [x0, y0] = eolaPoly[j];
+      const [x1, y1] = eolaPoly[i];
+      const c = x0 * y1 - x1 * y0;
+      A += c;
+      cx += (x0 + x1) * c;
+      cy += (y0 + y1) * c;
+    }
+    f.x = round(cx / (3 * A));
+    f.y = round(cy / (3 * A));
   }
 }
 

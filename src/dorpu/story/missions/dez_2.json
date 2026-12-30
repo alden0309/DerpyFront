@@ -1,0 +1,110 @@
+{
+ "id": "dez_2",
+ "giver": "dez",
+ "chain": "dez",
+ "order": 2,
+ "title": "Kiosk Wars",
+ "blurb": "A rival kiosk is poaching Dez's tourists with free lanyards. Go and settle it.",
+ "reward": {
+  "money": 700,
+  "headline": "Timeshare Turf War Breaks Out on International Drive; Tourists Keep Walking"
+ },
+ "steps": [
+  {
+   "k": "talk",
+   "lines": [
+    {
+     "who": "Dez",
+     "say": "You see that plaza by the big wheel? Sunset Forever Vacation Club set up a kiosk there. They're giving away FREE LANYARDS."
+    },
+    {
+     "who": "Dez",
+     "say": "Lanyards! My tourists are walking past my muffin for a lanyard. That's my side of International Drive. Go explain that to them."
+    }
+   ],
+   "choices": [
+    {
+     "text": "I'll talk to them.",
+     "set": {
+      "nice": 1
+     }
+    },
+    {
+     "text": "Explain it with what?",
+     "set": {
+      "nice": 0
+     }
+    }
+   ]
+  },
+  {
+   "k": "if",
+   "flag": "nice",
+   "is": 1,
+   "then": "go"
+  },
+  {
+   "k": "talk",
+   "lines": [
+    {
+     "who": "Dez",
+     "say": "With your words. Mostly. They don't do words over there. Bring whatever you've got."
+    }
+   ]
+  },
+  {
+   "k": "spawnNpcs",
+   "label": "go",
+   "group": "rivals",
+   "kind": "goon",
+   "count": 4,
+   "armed": true,
+   "at": {
+    "poi": "spinster_plaza",
+    "dx": 0,
+    "dy": 0
+   },
+   "spread": 10
+  },
+  {
+   "k": "goto",
+   "text": "Go to the Sunset Forever kiosk on Spinster Plaza",
+   "at": {
+    "poi": "spinster_plaza",
+    "dx": 0,
+    "dy": 0
+   },
+   "radius": 28
+  },
+  {
+   "k": "talk",
+   "lines": [
+    {
+     "who": "Brad (Sunset Forever)",
+     "say": "Dez sent you? Tell Dez the lanyards are staying. And tell Dez the muffins are a war crime."
+    },
+    {
+     "who": "Brad (Sunset Forever)",
+     "say": "Boys. Show our guest the exit. The fast one."
+    }
+   ]
+  },
+  {
+   "k": "defeat",
+   "text": "Deal with the Sunset Forever crew",
+   "group": "rivals"
+  },
+  {
+   "k": "talk",
+   "lines": [
+    {
+     "who": "Dez (on the phone)",
+     "say": "I heard that from here. Is the kiosk still standing? Good. Leave it. I want them to see my muffin every morning."
+    }
+   ]
+  },
+  {
+   "k": "end"
+  }
+ ]
+}

@@ -160,6 +160,17 @@ function lookOf(spec: CarSpec): CarLook {
         front: 0.35,
         back: 0.06,
       };
+    case "suv":
+      // tall glass, short hood, a nearly upright tailgate
+      return {
+        c0: -L * 0.9,
+        c1: L * 0.36,
+        hood: belt + 0.06,
+        deck: belt + 0.1,
+        roof: H,
+        front: 0.5,
+        back: 0.1,
+      };
     default:
       return {
         c0: -L * 0.56,
@@ -316,6 +327,16 @@ export function modelParts(spec: CarSpec): {
           .translate(L + 0.05, 0.55, z),
         0xfff3c4,
       );
+    return {
+      paint: paint.build(),
+      glass: glass.build(),
+      fixed: fixed.build(),
+      lamps: lamps.build(),
+    };
+  }
+
+  if (spec.kind === "truck") {
+    iceCreamTruck(spec, paint, glass, fixed, lamps);
     return {
       paint: paint.build(),
       glass: glass.build(),
@@ -497,7 +518,78 @@ export function modelParts(spec: CarSpec): {
       0xd61f1f,
     );
   }
-  if (spec.kind === "taxi")
+  // number plates (blank: no words on anything), door seams
+  for (const e of [1, -1])
+    fixed.box(
+      e * (L + 0.095) - 0.012,
+      sill + 0.0,
+      -0.26,
+      e * (L + 0.095) + 0.012,
+      sill + 0.15,
+      0.26,
+      0xf1eee4,
+    );
+  for (const z of [-1, 1])
+    for (const sx of spec.seats > 2 && spec.kind !== "sport"
+      ? [mid + 0.02, mid - 0.9]
+      : [mid - 0.5]) {
+      if (sx < look.c0 + 0.05) continue;
+      fixed.box(
+        sx - 0.006,
+        sill + 0.12,
+        z * (hw + 0.002) - 0.004,
+        sx + 0.006,
+        base - 0.02,
+        z * (hw + 0.002) + 0.004,
+        0x0e0e10,
+      );
+    }
+  if (spec.kind === "suv") {
+    // roof rails on posts, dark cladding round the arches, a spare on the back
+    for (const z of [-1, 1]) {
+      fixed.box(
+        rx0 + 0.15,
+        look.roof + 0.05,
+        z * W * 0.36 - 0.025,
+        rx1 - 0.15,
+        look.roof + 0.09,
+        z * W * 0.36 + 0.025,
+        TRIM,
+      );
+      for (const x of [rx0 + 0.2, rx1 - 0.2])
+        fixed.box(
+          x - 0.04,
+          look.roof - 0.01,
+          z * W * 0.36 - 0.025,
+          x + 0.04,
+          look.roof + 0.06,
+          z * W * 0.36 + 0.025,
+          TRIM,
+        );
+      for (const wx of [-spec.wheelbase / 2, spec.wheelbase / 2])
+        fixed.add(
+          new THREE.TorusGeometry(r + 0.13, 0.05, 4, 16, Math.PI).translate(
+            wx,
+            r,
+            z * (hw + 0.005),
+          ),
+          TRIM,
+        );
+    }
+    fixed.add(
+      new THREE.CylinderGeometry(0.32, 0.32, 0.2, 16)
+        .rotateZ(Math.PI / 2)
+        .translate(-L - 0.1, look.deck - 0.2, 0),
+      0x1c1c1e,
+    );
+    fixed.add(
+      new THREE.CylinderGeometry(0.2, 0.2, 0.22, 12)
+        .rotateZ(Math.PI / 2)
+        .translate(-L - 0.1, look.deck - 0.2, 0),
+      0x8a8f95,
+    );
+  }
+  if (spec.kind === "taxi") {
     fixed.add(
       slab(
         roundRect(-0.28, look.roof, 0.28, look.roof + 0.22, 0.06),
@@ -506,8 +598,59 @@ export function modelParts(spec: CarSpec): {
       ),
       0xf2c14e,
     );
+    // a chequered band down each side
+    const sq = 0.09;
+    for (const z of [-1, 1])
+      for (let x = -L * 0.72, k = 0; x < L * 0.62; x += sq, k++)
+        for (const row of [0, 1])
+          fixed.box(
+            x,
+            sill + 0.42 + row * sq,
+            z * (hw + 0.003) - 0.003,
+            x + sq,
+            sill + 0.42 + (row + 1) * sq,
+            z * (hw + 0.003) + 0.003,
+            (k + row) % 2 ? 0x18181a : 0xf6f3ec,
+          );
+  }
   if (spec.kind === "cop") {
-    fixed.box(-0.15, look.roof, -0.65, 0.15, look.roof + 0.05, 0.65, TRIM);
+    // the light bar's base and its feet (the lenses are drawn per car, flashing)
+    fixed.add(
+      slab(
+        roundRect(-0.17, look.roof - 0.01, 0.17, look.roof + 0.06, 0.03),
+        1.36,
+        0.02,
+        1,
+      ),
+      0x111113,
+    );
+    // a push bar on the nose, a spotlight by the windscreen
+    for (const z of [-0.42, 0.42])
+      fixed.box(
+        L + 0.1,
+        sill - 0.02,
+        z - 0.035,
+        L + 0.18,
+        look.hood - 0.04,
+        z + 0.035,
+        0x111113,
+      );
+    fixed.box(L + 0.14, sill + 0.3, -0.5, L + 0.2, sill + 0.38, 0.5, 0x111113);
+    fixed.box(
+      L + 0.14,
+      look.hood - 0.16,
+      -0.5,
+      L + 0.2,
+      look.hood - 0.08,
+      0.5,
+      0x111113,
+    );
+    fixed.add(
+      new THREE.CylinderGeometry(0.06, 0.07, 0.1, 10)
+        .rotateZ(Math.PI / 2)
+        .translate(look.c1 - 0.02, base + 0.08, -hw - 0.05),
+      CHROME,
+    );
     // a white door panel: paint stays the car's colour, the panel's fixed
     for (const z of [-1, 1])
       fixed.box(
@@ -528,23 +671,298 @@ export function modelParts(spec: CarSpec): {
   };
 }
 
-/** A wheel: the tyre, a silver rim and a spoke bar (so the spin shows). */
+/**
+ * The Sundae Driver: a cab up front, a tall box behind with a serving hatch
+ * and a striped awning on the kerb side, menu pictures, and a giant cone on
+ * the roof. Painted parts take the truck's colour; the trim is pastel.
+ */
+function iceCreamTruck(
+  spec: CarSpec,
+  paint: Parts,
+  glass: Parts,
+  fixed: Parts,
+  lamps: Parts,
+): void {
+  const L = spec.len / 2;
+  const W = spec.wid;
+  const hw = W / 2;
+  const H = spec.height;
+  const r = wheelRadius(spec);
+  const sill = 0.32;
+  const white = 0xffffff;
+  const PINK = 0xf27fa6;
+  const CREAM = 0xfbf4e4;
+  const boxFront = L * 0.25;
+  // the lower body: arches, a blunt nose
+  paint.add(
+    slab(
+      bodyShape(
+        spec,
+        {
+          c0: boxFront,
+          c1: L * 0.5,
+          hood: 1.08,
+          deck: 1.02,
+          roof: H,
+          front: 0,
+          back: 0,
+        },
+        sill,
+        r,
+      ),
+      W,
+      BODY_BEVEL,
+      3,
+    ),
+    white,
+  );
+  // the box, cream, with a pink band round its foot
+  fixed.add(
+    slab(roundRect(-L - 0.02, 0.98, boxFront, H, 0.16), W, 0.07, 2),
+    CREAM,
+  );
+  for (const z of [-1, 1])
+    fixed.box(
+      -L - 0.01,
+      1.0,
+      z * (hw + 0.004) - 0.004,
+      boxFront - 0.02,
+      1.16,
+      z * (hw + 0.004) + 0.004,
+      PINK,
+    );
+  fixed.box(-L - 0.04, 1.0, -hw + 0.02, -L - 0.02, 1.16, hw - 0.02, PINK);
+  // the cab: windscreen and side glass, its roof
+  const cab = {
+    c0: boxFront,
+    c1: L * 0.74,
+    hood: 1.08,
+    deck: 1.08,
+    roof: 2.22,
+    front: 0.42,
+    back: 0,
+  };
+  glass.add(slab(cabinShape(cab, 1.06), W * 0.9, 0.05, 2), GLASS);
+  paint.add(
+    slab(
+      roundRect(boxFront - 0.02, 2.13, cab.c1 - cab.front + 0.03, 2.22, 0.04),
+      W * 0.92,
+      0.03,
+      1,
+    ),
+    white,
+  );
+  // the serving hatch (kerb side, +z): dark glass, a shelf, a striped awning
+  const h0 = -L * 0.78;
+  const h1 = -L * 0.06;
+  glass.box(h0, 1.38, hw - 0.01, h1, 2.18, hw + 0.012, GLASS);
+  fixed.box(h0 - 0.04, 2.18, hw, h1 + 0.04, 2.24, hw + 0.02, PINK);
+  fixed.box(h0, 1.3, hw, h1, 1.36, hw + 0.24, 0xe8e2d0);
+  const stripes = 7;
+  for (let k = 0; k < stripes; k++) {
+    const x0 = h0 - 0.08 + ((h1 - h0 + 0.16) * k) / stripes;
+    const x1 = h0 - 0.08 + ((h1 - h0 + 0.16) * (k + 1)) / stripes;
+    fixed.add(
+      new THREE.BoxGeometry(x1 - x0, 0.03, 0.6)
+        .rotateX(0.42)
+        .translate((x0 + x1) / 2, 2.34, hw + 0.27),
+      k % 2 ? CREAM : PINK,
+    );
+  }
+  // menu pictures: lollies on both sides
+  const lolly = (x: number, z: number, c: number) => {
+    fixed.add(
+      slab(
+        roundRect(x - 0.13, 1.55, x + 0.13, 1.98, 0.1),
+        0.012,
+        0,
+        1,
+      ).translate(0, 0, z),
+      c,
+    );
+    fixed.box(x - 0.025, 1.36, z - 0.006, x + 0.025, 1.56, z + 0.006, 0xe3c08d);
+  };
+  [0x8fd3f4, 0xf9e07f, 0xb5e48c, 0xf7a8c8].forEach((c, k) =>
+    lolly(-L + 0.55 + k * 0.62, -hw - 0.012, c),
+  );
+  lolly(boxFront - 0.32, hw + 0.012, 0xb5e48c);
+  // the cone on the roof: waffle, two scoops, a cherry
+  const cx = -L * 0.38;
+  fixed.add(
+    new THREE.CylinderGeometry(0.3, 0.03, 0.85, 14).translate(cx, H + 0.42, 0),
+    0xd9a35b,
+  );
+  fixed.add(
+    new THREE.SphereGeometry(0.34, 16, 10).translate(cx, H + 0.86, 0),
+    0xf7a8c8,
+  );
+  fixed.add(
+    new THREE.SphereGeometry(0.27, 14, 9).translate(cx, H + 1.18, 0),
+    CREAM,
+  );
+  fixed.add(
+    new THREE.SphereGeometry(0.08, 10, 7).translate(cx, H + 1.48, 0),
+    0xd61f2f,
+  );
+  // the jingle speaker on the cab roof
+  fixed.add(
+    new THREE.CylinderGeometry(0.16, 0.07, 0.3, 12)
+      .rotateZ(-Math.PI / 2)
+      .translate(cab.c1 - cab.front - 0.25, 2.32, 0),
+    0xd8dadc,
+  );
+  // bumpers, grille, step, mirrors
+  fixed.box(
+    L - 0.06,
+    sill - 0.06,
+    -hw + 0.04,
+    L + 0.1,
+    sill + 0.14,
+    hw - 0.04,
+    CHROME,
+  );
+  fixed.box(
+    -L - 0.12,
+    sill - 0.08,
+    -hw + 0.1,
+    -L + 0.04,
+    sill + 0.08,
+    hw - 0.1,
+    0x2a2a2c,
+  );
+  fixed.box(L + 0.02, 0.62, -hw * 0.5, L + 0.05, 0.92, hw * 0.5, BLACK);
+  for (const z of [-1, 1]) {
+    fixed.box(
+      cab.c1 - 0.1,
+      1.5,
+      z * (hw + 0.02) - 0.02,
+      cab.c1 - 0.06,
+      1.54,
+      z * (hw + 0.26) + 0.02,
+      TRIM,
+    );
+    fixed.box(
+      cab.c1 - 0.12,
+      1.4,
+      z * (hw + 0.24) - 0.04,
+      cab.c1 - 0.04,
+      1.78,
+      z * (hw + 0.24) + 0.04,
+      TRIM,
+    );
+  }
+  fixed.box(
+    -spec.wheelbase / 2 + r + 0.12,
+    sill - 0.02,
+    -hw - 0.01,
+    spec.wheelbase / 2 - r - 0.12,
+    sill + 0.08,
+    hw + 0.01,
+    TRIM,
+  );
+  // number plates
+  for (const e of [1, -1])
+    fixed.box(
+      e * (L + 0.11) - 0.02,
+      sill - 0.02,
+      -0.26,
+      e * (L + 0.11) + 0.02,
+      sill + 0.13,
+      0.26,
+      0xf1eee4,
+    );
+  // lamps: round heads, tall tails, amber corner lights up top
+  for (const z of [-1, 1]) {
+    lamps.add(
+      new THREE.CylinderGeometry(0.11, 0.11, 0.05, 14)
+        .rotateZ(Math.PI / 2)
+        .translate(L + 0.04, 0.8, z * (hw - 0.3)),
+      0xfff6d5,
+    );
+    lamps.box(
+      -L - 0.05,
+      1.25,
+      z * (hw - 0.14) - 0.08,
+      -L - 0.01,
+      1.7,
+      z * (hw - 0.14) + 0.08,
+      0xd61f1f,
+    );
+    for (const x of [-L + 0.02, boxFront - 0.06])
+      lamps.box(
+        x - 0.04,
+        H - 0.1,
+        z * (hw - 0.06) - 0.04,
+        x + 0.04,
+        H - 0.04,
+        z * (hw - 0.06) + 0.04,
+        0xffb23a,
+      );
+  }
+}
+
+/**
+ * A wheel: a tyre with rounded shoulders, a dished silver rim with five
+ * spokes (so the spin shows) and a hub cap.
+ */
 export function wheelGeometry(): THREE.BufferGeometry {
   const w = new Parts();
+  const R = WHEEL_R;
+  const tyre = [
+    new THREE.Vector2(R * 0.64, -0.13),
+    new THREE.Vector2(R * 0.94, -0.13),
+    new THREE.Vector2(R, -0.08),
+    new THREE.Vector2(R, 0.08),
+    new THREE.Vector2(R * 0.94, 0.13),
+    new THREE.Vector2(R * 0.64, 0.13),
+  ];
+  w.add(new THREE.LatheGeometry(tyre, 14).rotateX(Math.PI / 2), 0x1a1a1c);
+  // the rim's barrel and its face, set in a little
   w.add(
-    new THREE.CylinderGeometry(WHEEL_R, WHEEL_R, 0.26, 18).rotateX(Math.PI / 2),
+    new THREE.CylinderGeometry(R * 0.64, R * 0.64, 0.24, 14, 1, true).rotateX(
+      Math.PI / 2,
+    ),
+    0x8d9399,
+  );
+  for (const side of [-1, 1]) {
+    w.add(
+      new THREE.CircleGeometry(R * 0.64, 14)
+        .rotateY(side > 0 ? 0 : Math.PI)
+        .translate(0, 0, side * 0.08),
+      0x3a3d41,
+    );
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2;
+      w.add(
+        new THREE.BoxGeometry(R * 0.5, 0.055, 0.035)
+          .translate(R * 0.31, 0, 0)
+          .rotateZ(a)
+          .translate(0, 0, side * 0.1),
+        0xc3c8cd,
+      );
+    }
+    w.add(
+      new THREE.CylinderGeometry(R * 0.16, R * 0.2, 0.05, 8)
+        .rotateX(Math.PI / 2)
+        .translate(0, 0, side * 0.115),
+      0xd4d8dc,
+    );
+  }
+  return w.build();
+}
+
+/** A far wheel: a plain short cylinder, tyre and rim (for cars past ~70 m). */
+export function farWheelGeometry(): THREE.BufferGeometry {
+  const w = new Parts();
+  w.add(
+    new THREE.CylinderGeometry(WHEEL_R, WHEEL_R, 0.26, 10).rotateX(Math.PI / 2),
     0x1a1a1c,
   );
   w.add(
-    new THREE.CylinderGeometry(
-      WHEEL_R * 0.62,
-      WHEEL_R * 0.62,
-      0.272,
-      12,
-    ).rotateX(Math.PI / 2),
+    new THREE.CylinderGeometry(WHEEL_R * 0.62, WHEEL_R * 0.62, 0.27, 8).rotateX(
+      Math.PI / 2,
+    ),
     0xaeb4ba,
   );
-  w.add(new THREE.BoxGeometry(WHEEL_R * 1.1, 0.06, 0.28), 0x6c7177);
-  w.add(new THREE.BoxGeometry(0.06, WHEEL_R * 1.1, 0.28), 0x6c7177);
   return w.build();
 }

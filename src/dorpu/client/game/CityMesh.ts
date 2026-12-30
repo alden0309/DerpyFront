@@ -19,10 +19,19 @@ import {
   groundMaterial,
   lampMaterial,
   roadMaterial,
+  roofMaterial,
   waterMaterial,
 } from "./Env";
+import {
+  paintMaterial,
+  propMaterial,
+  signalLampMaterial,
+  streetKit,
+  wireMaterial,
+} from "./Props";
 import { SIGN_COLS, SIGN_COUNT, signMaterial } from "./Storefronts";
 import { canvasTexture, speckle } from "./Three";
+import { CROWN_GREENS, OAK, PINE, ROYAL, SABAL, treeShapes } from "./Trees";
 
 export const TILE = 400;
 
@@ -75,6 +84,13 @@ interface Tile {
   lamps: { x: number; y: number; a: number }[];
   group: THREE.Group;
   detail: THREE.Group;
+  /** Its trees' meshes, to swap between the near and far shapes. */
+  treeMeshes: {
+    kind: number;
+    trunk: THREE.InstancedMesh;
+    crown: THREE.InstancedMesh;
+  }[];
+  near: boolean;
 }
 
 const STYLE_COLORS: Record<string, number[]> = {
@@ -105,7 +121,10 @@ export interface City {
   dispose(): void;
 }
 
-export function buildCity(world: World, opts: { shadows: boolean }): City {
+export function buildCity(
+  world: World,
+  opts: { shadows: boolean; propReach?: number },
+): City {
   const data = world.data;
   const root = new THREE.Group();
   root.name = "city";
@@ -127,6 +146,8 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
         lamps: [],
         group: new THREE.Group(),
         detail: new THREE.Group(),
+        treeMeshes: [],
+        near: false,
       };
       t.group.add(t.detail);
       tiles.set(key, t);
@@ -206,7 +227,7 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
             tileOf(p.x, p.y).trees.push({
               x: p.x,
               y: p.y,
-              kind: 1,
+              kind: ROYAL,
               s: 0.95 + r() * 0.35,
             });
           }
@@ -441,11 +462,12 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
       : false;
     const inPark = park ? Math.hypot(x - park.x, y - park.y) < 700 : false;
     const palmOdds = nearDrive || inPark ? 0.7 : 0.3;
+    const palm = r() < palmOdds;
     tileOf(x, y).trees.push({
       x,
       y,
-      kind: r() < palmOdds ? 1 : 0,
-      s: 0.75 + r() * 0.6,
+      kind: palm ? (r() < 0.5 ? ROYAL : SABAL) : OAK,
+      s: palm ? 0.8 + r() * 0.45 : 0.75 + r() * 0.6,
     });
   }
   // a wall of pines just outside the city's edge
@@ -473,7 +495,7 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
           const j = (r() - 0.5) * 6;
           const x = ax + tx * (s + j) + nx * (d + r() * 5);
           const y = ay + ty * (s + j) + ny * (d + r() * 5);
-          tileOf(x, y).trees.push({ x, y, kind: 2, s: 0.9 + r() * 0.7 });
+          tileOf(x, y).trees.push({ x, y, kind: PINE, s: 0.9 + r() * 0.7 });
         }
       }
     }
@@ -494,46 +516,40 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
     side: THREE.DoubleSide,
   });
   const bMat = buildingMaterial();
-  const roofMat = new THREE.MeshStandardMaterial({ roughness: 0.8 });
+  const roofMat = roofMaterial();
   const trunkMat = new THREE.MeshStandardMaterial({
-    color: 0x6b4f37,
-    roughness: 1,
-  });
-  const palmTrunkMat = new THREE.MeshStandardMaterial({
-    color: 0x9c8466,
+    vertexColors: true,
     roughness: 1,
   });
   const leafMat = new THREE.MeshStandardMaterial({
-    roughness: 0.9,
+    vertexColors: true,
+    roughness: 0.85,
     side: THREE.DoubleSide,
   });
+  const trees = treeShapes();
   const poleMat = new THREE.MeshStandardMaterial({
     color: 0x55595e,
     roughness: 0.6,
     metalness: 0.4,
   });
   const lampMat = lampMaterial();
+  // the street furniture and paint (Props.ts)
+  const propMat = propMaterial();
+  const paintMat = paintMaterial();
+  const wireMat = wireMaterial();
+  const signalMat = signalLampMaterial();
+  const kit = streetKit(world, (x, y) => tileOf(x, y).key, {
+    props: propMat,
+    lamps: signalMat,
+  });
+  kit.props.castShadow = opts.shadows;
+  kit.props.receiveShadow = opts.shadows;
+  root.add(kit.props);
+  if (kit.lamps) root.add(kit.lamps);
 
   const boxGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
   const roofGeo = prismGeometry();
-  const oakTrunk = new THREE.CylinderGeometry(0.18, 0.28, 3.2, 6).translate(
-    0,
-    1.6,
-    0,
-  );
-  const oakCrown = oakCrownGeometry();
-  const palmTrunk = new THREE.CylinderGeometry(0.16, 0.26, 8, 6).translate(
-    0,
-    4,
-    0,
-  );
-  const palmLeaves = palmFrondGeometry();
-  const pineTrunk = new THREE.CylinderGeometry(0.15, 0.25, 4, 5).translate(
-    0,
-    2,
-    0,
-  );
-  const pineCrown = new THREE.ConeGeometry(2.4, 9, 7).translate(0, 8, 0);
+  const hipGeo = hipGeometry();
   const poleGeo = new THREE.CylinderGeometry(0.09, 0.12, 7.5, 6).translate(
     0,
     3.75,
@@ -544,12 +560,13 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
   const shared = [
     boxGeo,
     roofGeo,
-    oakTrunk,
-    oakCrown,
-    palmTrunk,
-    palmLeaves,
-    pineTrunk,
-    pineCrown,
+    hipGeo,
+    ...trees.flatMap((k) => [
+      k.near.trunk,
+      k.near.crown,
+      k.far.trunk,
+      k.far.crown,
+    ]),
     poleGeo,
     armGeo,
     headGeo,
@@ -708,6 +725,19 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
   }
 
   for (const t of tiles.values()) {
+    const tk = kit.tiles.get(t.key);
+    if (tk?.kerbs) {
+      const m = new THREE.Mesh(tk.kerbs, propMat);
+      m.receiveShadow = opts.shadows;
+      t.group.add(m);
+    }
+    if (tk?.paint) {
+      const m = new THREE.Mesh(tk.paint, paintMat);
+      m.receiveShadow = opts.shadows;
+      m.renderOrder = 3;
+      t.group.add(m);
+    }
+    if (tk?.wires) t.detail.add(new THREE.LineSegments(tk.wires, wireMat));
     for (const [k, g] of t.roads) {
       const geo = g.build();
       if (!geo) continue;
@@ -734,12 +764,22 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
         let st = L[i + 6];
         const r = rng(hash(i, 0xb1d));
         const h = Math.max(3, L[i + 5]);
-        // some of the big plain blocks are parking garages
-        if (
-          (s === "box" || s === "office") &&
+        // tall plain blocks: mostly parking garages, the rest get windows
+        // (only the low warehouses stay blank); some big offices are garages
+        const roll = rng(hash(i, 0x9a7))();
+        if (s === "box" && h >= 9) {
+          if (roll < 0.6) {
+            s = "garage";
+            st = GARAGE;
+          } else {
+            s = "office";
+            st = LOT_STYLES.indexOf("office");
+          }
+        } else if (
+          s === "office" &&
           h >= 9 &&
           L[i + 2] * L[i + 3] >= 600 &&
-          rng(hash(i, 0x9a7))() < 0.35
+          roll < 0.25
         ) {
           s = "garage";
           st = GARAGE;
@@ -763,9 +803,15 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
         new THREE.InstancedBufferAttribute(style, 1),
       );
       t.group.add(finish(mesh));
-      if (houses.length) {
-        const roofs = new THREE.InstancedMesh(roofGeo, roofMat, houses.length);
-        houses.forEach((i, k) => {
+      // pitched roofs: hipped or gabled, half and half
+      for (const [geo, hip] of [
+        [roofGeo, false],
+        [hipGeo, true],
+      ] as const) {
+        const list = houses.filter((i) => (hash(i, 0x41b) % 2 === 1) === hip);
+        if (!list.length) continue;
+        const roofs = new THREE.InstancedMesh(geo, roofMat, list.length);
+        list.forEach((i, k) => {
           const r = rng(hash(i, 0x5007));
           pos.set(L[i], Math.max(3, L[i + 5]), -L[i + 1]);
           q.setFromAxisAngle(yAxis, L[i + 4] / 1000);
@@ -785,22 +831,22 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
       }
       if (flat.length) addRoofsAndFronts(t, flat);
     }
-    // trees
-    const kinds: [
-      THREE.BufferGeometry,
-      THREE.Material,
-      THREE.BufferGeometry,
-      number[],
-    ][] = [
-      [oakTrunk, trunkMat, oakCrown, [0x4f7a34, 0x5d8a3a, 0x46702f, 0x6a9142]],
-      [palmTrunk, palmTrunkMat, palmLeaves, [0x5f8f3a, 0x6f9f45, 0x4e7f32]],
-      [pineTrunk, trunkMat, pineCrown, [0x2f5a2e, 0x386636, 0x2a4f2a]],
-    ];
-    kinds.forEach(([tg, tm, cg, cols], kind) => {
+    // trees (far shapes to start with; update() swaps in the near ones)
+    trees.forEach((shape, kind) => {
+      const cols = CROWN_GREENS[kind];
       const list = t.trees.filter((x) => x.kind === kind);
       if (!list.length) return;
-      const trunk = new THREE.InstancedMesh(tg, tm, list.length);
-      const crown = new THREE.InstancedMesh(cg, leafMat, list.length);
+      const trunk = new THREE.InstancedMesh(
+        shape.far.trunk,
+        trunkMat,
+        list.length,
+      );
+      const crown = new THREE.InstancedMesh(
+        shape.far.crown,
+        leafMat,
+        list.length,
+      );
+      t.treeMeshes.push({ kind, trunk, crown });
       list.forEach((tr, k) => {
         const r = rng(hash(Math.round(tr.x * 10), Math.round(tr.y * 10)));
         pos.set(tr.x, 0, -tr.y);
@@ -906,11 +952,24 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
         const d = Math.hypot(t.cx - camX, t.cy - camY);
         t.detail.visible = d < 900;
         t.group.visible = d < 1700;
+        // trees: the detailed shapes near, the plain ones further off
+        const near = d < 430;
+        if (near !== t.near) {
+          t.near = near;
+          for (const m of t.treeMeshes) {
+            const sh = near ? trees[m.kind].near : trees[m.kind].far;
+            m.trunk.geometry = sh.trunk;
+            m.crown.geometry = sh.crown;
+          }
+        }
       }
+      kit.update(camX, camY, opts.propReach ?? 380);
     },
     dispose() {
+      kit.dispose();
       root.traverse((o) => {
-        if (o instanceof THREE.Mesh) o.geometry.dispose();
+        if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments)
+          o.geometry.dispose();
       });
       for (const g of shared) g.dispose();
       for (const m of Object.values(roadMats)) m.dispose();
@@ -920,7 +979,6 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
         bMat,
         roofMat,
         trunkMat,
-        palmTrunkMat,
         leafMat,
         poleMat,
         lampMat,
@@ -929,6 +987,10 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
         trimMat,
         awningMat,
         signMat,
+        propMat,
+        paintMat,
+        wireMat,
+        signalMat,
       ])
         m.dispose();
       groundTex.dispose();
@@ -1019,49 +1081,37 @@ function prismGeometry(): THREE.BufferGeometry {
   return g;
 }
 
-function oakCrownGeometry(): THREE.BufferGeometry {
-  const parts = [
-    new THREE.IcosahedronGeometry(2.3, 0).translate(0, 4.4, 0),
-    new THREE.IcosahedronGeometry(1.7, 0).translate(1.3, 4.0, 0.4),
-    new THREE.IcosahedronGeometry(1.6, 0).translate(-1.1, 4.2, -0.6),
-    new THREE.IcosahedronGeometry(1.4, 0).translate(0.2, 5.5, 0.3),
+/** A hipped roof on the unit footprint: four slopes up to a short ridge. */
+function hipGeometry(): THREE.BufferGeometry {
+  const r = 0.28;
+  const A = [-0.5, 0, 0.5];
+  const B = [0.5, 0, 0.5];
+  const C = [0.5, 0, -0.5];
+  const D = [-0.5, 0, -0.5];
+  const P = [-0.5 + r, 1, 0];
+  const Q = [0.5 - r, 1, 0];
+  const v = [
+    ...A,
+    ...B,
+    ...Q,
+    ...A,
+    ...Q,
+    ...P, // front slope
+    ...C,
+    ...D,
+    ...P,
+    ...C,
+    ...P,
+    ...Q, // back slope
+    ...B,
+    ...C,
+    ...Q, // the ends
+    ...D,
+    ...A,
+    ...P,
   ];
-  return mergeSimple(parts.map(indexed));
-}
-
-function indexed(g: THREE.BufferGeometry): THREE.BufferGeometry {
-  if (g.getIndex()) return g;
-  const n = g.getAttribute("position").count;
-  g.setIndex(Array.from({ length: n }, (_, i) => i));
-  return g;
-}
-
-function palmFrondGeometry(): THREE.BufferGeometry {
-  const pos: number[] = [];
-  const idx: number[] = [];
-  const N = 8;
-  for (let k = 0; k < N; k++) {
-    const a = (k / N) * Math.PI * 2;
-    const ca = Math.cos(a);
-    const sa = Math.sin(a);
-    // a drooping leaf: 5 stations out from the top
-    const base = pos.length / 3;
-    for (let s = 0; s <= 4; s++) {
-      const t = s / 4;
-      const r = t * 3.6;
-      const y = 8 + Math.sin(t * Math.PI * 0.8) * 0.9 - t * t * 1.8;
-      const w = Math.sin(t * Math.PI) * 0.55 + 0.05;
-      pos.push(ca * r - sa * w, y, sa * r + ca * w);
-      pos.push(ca * r + sa * w, y, sa * r - ca * w);
-    }
-    for (let s = 0; s < 4; s++) {
-      const i = base + s * 2;
-      idx.push(i, i + 1, i + 3, i, i + 3, i + 2);
-    }
-  }
   const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setIndex(idx);
+  g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
   g.computeVertexNormals();
   return g;
 }

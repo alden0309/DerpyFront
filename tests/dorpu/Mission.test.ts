@@ -26,6 +26,13 @@ const POIS: Record<string, { x: number; y: number }> = {
   eola_fountain: { x: 900, y: 900 },
   opera: { x: 800, y: 700 },
   city_hall: { x: 700, y: 800 },
+  timeshare: { x: -300, y: 0 },
+  wheel: { x: -400, y: 100 },
+  souvenirs: { x: -500, y: -100 },
+  flip_house: { x: -350, y: -200 },
+  spinster_plaza: { x: -420, y: 180 },
+  duane_house: { x: 300, y: -300 },
+  church_street: { x: 600, y: 600 },
 };
 
 function facts(over: Partial<Facts> = {}): Facts {
@@ -285,5 +292,203 @@ describe("Quests", () => {
         "gramma_jo",
       ),
     ).toBeNull();
+  });
+
+  it("Free Breakfast: find the tourists, and they have to come too", () => {
+    const run = new MissionRun(load("dez_1"));
+    run.start(facts());
+    // "Five tourists. Easy."
+    let cs = run.advance(facts(), 1);
+    expect(kinds(cs)).toEqual([
+      "spawnNpcs",
+      "spawnNpcs",
+      "spawnNpcs",
+      "objective",
+    ]);
+    const spawns = cs.filter((c) => c.c === "spawnNpcs") as Extract<
+      Command,
+      { c: "spawnNpcs" }
+    >[];
+    expect(spawns.reduce((n, c) => n + c.def.count, 0)).toBe(5);
+    expect(spawns.every((c) => c.def.kind === "tourist")).toBe(true);
+    // the three spots, one after another
+    for (const [x, y] of [
+      [-400, 140],
+      [-508, -72],
+      [-350, -176],
+    ])
+      cs = run.update(0.1, facts({ players: [{ x, y, car: null, air: 0 }] }));
+    expect((cs[0] as Extract<Command, { c: "objective" }>).text).toMatch(
+      /kiosk/,
+    );
+    const kiosk = { x: -300, y: 9 };
+    const tourists = (n: number) => ({
+      tourists: Array.from({ length: n }, (_, i) => ({
+        x: kiosk.x + i,
+        y: kiosk.y + 2,
+      })),
+    });
+    // there, but four of them got lost on the way
+    expect(
+      run.update(
+        0.1,
+        facts({
+          players: [{ ...kiosk, car: null, air: 0 }],
+          npcs: tourists(4),
+        }),
+      ),
+    ).toEqual([]);
+    // all five
+    cs = run.update(
+      0.1,
+      facts({ players: [{ ...kiosk, car: null, air: 0 }], npcs: tourists(5) }),
+    );
+    expect(kinds(cs)).toEqual(["say"]);
+    expect(kinds(run.advance(facts()))).toEqual(["passed"]);
+  });
+
+  it("Kiosk Wars: the goons go down one by one, the count says so", () => {
+    const run = new MissionRun(load("dez_2"));
+    run.start(facts());
+    let cs = run.advance(facts(), 0);
+    expect(kinds(cs)).toEqual(["spawnNpcs", "objective"]);
+    const goons = cs[0] as Extract<Command, { c: "spawnNpcs" }>;
+    expect(goons.def.armed).toBe(true);
+    cs = run.update(
+      0.1,
+      facts({ players: [{ x: -420, y: 170, car: null, air: 0 }] }),
+    );
+    expect(kinds(cs)).toEqual(["say"]);
+    cs = run.advance(facts({ standing: { rivals: 4 } }));
+    expect(kinds(cs)).toEqual(["objective"]);
+    cs = run.update(0.1, facts({ standing: { rivals: 3 } }));
+    expect((cs[0] as Extract<Command, { c: "objective" }>).text).toMatch(
+      /3 left/,
+    );
+    expect(run.update(0.1, facts({ standing: { rivals: 3 } }))).toEqual([]);
+    cs = run.update(0.1, facts({ standing: { rivals: 0 } }));
+    expect(kinds(cs)).toEqual(["say"]);
+  });
+
+  it("The Deed: the alarm goes up, lose the police, then home", () => {
+    const run = new MissionRun(load("dez_3"));
+    run.start(facts());
+    let cs = run.advance(facts(), 0);
+    expect(kinds(cs)).toEqual(["objective"]);
+    run.update(
+      0.1,
+      facts({ players: [{ x: -400, y: 172, car: null, air: 0 }] }),
+    );
+    cs = run.update(
+      0.1,
+      facts({ players: [{ x: -396, y: 170, car: null, air: 0 }] }),
+    );
+    expect(kinds(cs)).toEqual(["say"]);
+    cs = run.advance(facts());
+    // the button: two stars
+    expect(cs).toContainEqual({ c: "wanted", stars: 2 });
+    // still hot, then lost them
+    expect(run.update(1, facts({ stars: 2 }))).toEqual([]);
+    cs = run.update(1, facts({ stars: 0 }));
+    expect(kinds(cs)).toEqual(["objective"]);
+    cs = run.update(
+      0.1,
+      facts({ players: [{ x: -300, y: 9, car: null, air: 0 }] }),
+    );
+    expect(kinds(cs)).toEqual(["say"]);
+    expect(kinds(run.advance(facts()))).toEqual(["passed"]);
+  });
+
+  it("Cone Rescue: the cones lie about until picked up, then home", () => {
+    const run = new MissionRun(load("duane_1"));
+    run.start(facts());
+    let cs = run.advance(facts(), 2); // "On it."
+    expect(kinds(cs)).toEqual(["spawnNpcs", "objective"]);
+    expect((cs[0] as Extract<Command, { c: "spawnNpcs" }>).def.hostile).toBe(
+      true,
+    );
+    const place = facts().place;
+    expect(run.props(place)).toHaveLength(8);
+    expect(run.props(place).every((p) => p.prop === "cone")).toBe(true);
+    // pick up two
+    const [a, b] = run.props(place);
+    run.update(
+      0.1,
+      facts({ players: [{ x: a.x, y: a.y, car: null, air: 0 }] }),
+    );
+    run.update(
+      0.1,
+      facts({ players: [{ x: b.x, y: b.y, car: null, air: 0 }] }),
+    );
+    expect(run.props(place)).toHaveLength(6);
+    for (const p of run.props(place))
+      cs = run.update(
+        0.1,
+        facts({ players: [{ x: p.x, y: p.y, car: null, air: 0 }] }),
+      );
+    expect(run.props(place)).toHaveLength(0);
+    expect((cs[0] as Extract<Command, { c: "objective" }>).text).toMatch(
+      /yard/,
+    );
+    cs = run.update(
+      0.1,
+      facts({ players: [{ x: 300, y: -306, car: null, air: 0 }] }),
+    );
+    expect(kinds(cs)).toEqual(["say"]);
+    expect(run.advance(facts())).toEqual([
+      {
+        c: "passed",
+        money: 500,
+        headline: expect.stringMatching(/^Florida Man/),
+      },
+    ]);
+  });
+
+  it("Melt Run: the alarm the moment you're in, and the ice cream melts on a clock", () => {
+    const run = new MissionRun(load("duane_2"));
+    run.start(facts());
+    let cs = run.advance(facts(), 1);
+    expect(kinds(cs)).toEqual(["spawnCar", "objective"]);
+    const truck = { truck: { x: 600, y: 616, wrecked: false, stopped: true } };
+    cs = run.update(
+      0.1,
+      facts({
+        cars: truck,
+        players: [{ x: 600, y: 616, car: "truck", air: 0 }],
+      }),
+    );
+    expect(cs[0]).toEqual({ c: "wanted", stars: 2 });
+    expect(run.timer).toBe(150);
+    cs = run.update(
+      151,
+      facts({
+        cars: truck,
+        stars: 2,
+        players: [{ x: 700, y: 700, car: "truck", air: 0 }],
+      }),
+    );
+    expect(cs).toEqual([{ c: "failed", why: expect.stringMatching(/melted/) }]);
+  });
+
+  it("Sovereign Yard: only time in the yard counts", () => {
+    const run = new MissionRun(load("duane_3"));
+    run.start(facts());
+    let cs = run.advance(facts(), 1);
+    expect(kinds(cs)).toEqual(["spawnNpcs", "say"]);
+    cs = run.advance(facts());
+    expect(kinds(cs)).toEqual(["wanted", "objective"]);
+    const inYard = facts({ players: [{ x: 300, y: -300, car: null, air: 0 }] });
+    const outside = facts({
+      players: [{ x: 360, y: -300, car: null, air: 0 }],
+    });
+    for (let i = 0; i < 30; i++) run.update(1, inYard);
+    // chased out for a while: the clock stops
+    for (let i = 0; i < 30; i++)
+      expect(kinds(run.update(1, outside))).toEqual([]);
+    expect(run.held).toBeCloseTo(30);
+    for (let i = 0; i < 14; i++) run.update(1, inYard);
+    cs = run.update(1, inYard);
+    expect(kinds(cs)).toEqual(["say"]);
+    expect(kinds(run.advance(facts()))).toEqual(["passed"]);
   });
 });

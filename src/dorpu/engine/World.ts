@@ -172,6 +172,11 @@ export class World {
           14,
         );
       }
+      // a front yard's house stands at the back of the lot
+      if (p.kind === "yard") {
+        const h = poiPoint(p, 0, p.d / 2 - 6);
+        this.addSolid(h.x, h.y, 7.5, 4.5, p.rot, 5);
+      }
     }
     for (let i = 0; i < data.trees.length; i += 2) {
       this.addSolid(data.trees[i], data.trees[i + 1], 0.35, 0.35, 0, 6);
@@ -624,7 +629,8 @@ export function solidOfPoi(
     case "shop":
       return [w, d, 40];
     case "fountain":
-      return [w * 0.5, d * 0.5, 4];
+      // the island it stands on, out in the lake
+      return [w * 0.75, d * 0.75, 4];
     case "wheel":
       return [w * 0.3, d * 0.3, 8];
     case "spire":

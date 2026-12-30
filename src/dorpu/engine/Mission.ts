@@ -44,8 +44,12 @@ export type StepDef =
       group: string;
       at: Place;
       count: number;
-      kind: "goon" | "worker" | "snowbird";
+      kind: "goon" | "worker" | "snowbird" | "tourist";
       armed?: boolean;
+      /** They come for the players (goons always do). */
+      hostile?: boolean;
+      /** Spread them out this far round the place (m). */
+      spread?: number;
     }
   | { k: "enter"; label?: string; text: string; car: string }
   | {
@@ -57,6 +61,8 @@ export type StepDef =
       car?: string;
       timer?: number;
       failText?: string;
+      /** Bring them along: this many of a group of NPCs must be there too. */
+      with?: { group: string; count: number };
     }
   | {
       k: "chase";
@@ -67,7 +73,26 @@ export type StepDef =
       failText?: string;
     }
   | { k: "defeat"; label?: string; text: string; group: string }
-  | { k: "collect"; label?: string; text: string; at: Place[]; radius?: number }
+  | {
+      k: "collect";
+      label?: string;
+      text: string;
+      at: Place[];
+      radius?: number;
+      /** What lies there to pick up (drawn by the game). */
+      prop?: "cone" | "book" | "box";
+    }
+  /** Stay in a place this long (only the time someone's in it counts). */
+  | {
+      k: "hold";
+      label?: string;
+      text: string;
+      at: Place;
+      radius: number;
+      seconds: number;
+    }
+  /** The alarm goes up: the wanted level to at least this, at once. */
+  | { k: "wanted"; label?: string; stars: number }
   | {
       k: "stunt";
       label?: string;
@@ -77,6 +102,7 @@ export type StepDef =
       ramp?: Place;
       rampHeading?: number;
     }
+  /** Lose the police; with `stars`, the alarm goes up to that many first. */
   | { k: "lose"; label?: string; text: string; stars: number }
   | {
       k: "cutscene";
@@ -122,6 +148,8 @@ export interface Facts {
   >;
   /** Quest NPCs left standing, by group. */
   standing: Record<string, number>;
+  /** Where each group's standing NPCs are. */
+  npcs?: Record<string, { x: number; y: number }[]>;
   stars: number;
   /** Place lookup (POIs and offsets). */
   place(p: Place): { x: number; y: number };
@@ -139,6 +167,8 @@ export type Command =
   | { c: "spawnCar"; def: Extract<StepDef, { k: "spawnCar" }> }
   | { c: "spawnNpcs"; def: Extract<StepDef, { k: "spawnNpcs" }> }
   | { c: "ramp"; at: { x: number; y: number }; heading: number }
+  /** Raise the wanted level to at least this. */
+  | { c: "wanted"; stars: number }
   | { c: "cutscene"; def: Extract<StepDef, { k: "cutscene" }> }
   | { c: "passed"; money: number; headline: string | null }
   | { c: "failed"; why: string };
@@ -155,6 +185,9 @@ export class MissionRun {
   private taken = new Set<number>();
   private entered = false;
   private bestAir = 0;
+  private lastLeft = -1;
+  /** Hold steps: the seconds held so far. */
+  held = 0;
 
   constructor(readonly def: MissionDef) {}
 
@@ -179,6 +212,8 @@ export class MissionRun {
       this.taken = new Set();
       this.entered = false;
       this.bestAir = 0;
+      this.lastLeft = -1;
+      this.held = 0;
       if (!s || s.k === "end") {
         this.state = "passed";
         out.push({
@@ -201,6 +236,10 @@ export class MissionRun {
           out.push({ c: "spawnNpcs", def: s });
           this.step++;
           continue;
+        case "wanted":
+          out.push({ c: "wanted", stars: s.stars });
+          this.step++;
+          continue;
         case "if":
           this.step =
             (this.flags[s.flag] ?? 0) === s.is
@@ -216,6 +255,8 @@ export class MissionRun {
         default: {
           this.state = "running";
           if ("timer" in s && s.timer) this.timer = s.timer;
+          if (s.k === "lose" && s.stars > 0)
+            out.push({ c: "wanted", stars: s.stars });
           if (s.k === "stunt" && s.ramp)
             out.push({
               c: "ramp",
@@ -230,6 +271,18 @@ export class MissionRun {
     throw new Error(`quest ${this.def.id} loops`);
   }
 
+  /** What's lying about to pick up now (a collect step with a prop): where, and what. */
+  props(
+    place: (p: Place) => { x: number; y: number },
+  ): { x: number; y: number; prop: string }[] {
+    const s = this.def.steps[this.step];
+    if (this.state !== "running" || s?.k !== "collect" || !s.prop) return [];
+    return s.at
+      .map((p, i) => ({ p, i }))
+      .filter((x) => !this.taken.has(x.i))
+      .map((x) => ({ ...place(x.p), prop: s.prop! }));
+  }
+
   /** The current objective, with its marker. */
   objective(f: Facts): Command {
     const s = this.def.steps[this.step];
@@ -238,6 +291,9 @@ export class MissionRun {
     switch (s?.k) {
       case "goto":
         marker = { ...f.place(s.at), r: s.radius ?? 12 };
+        text = s.text;
+        break;
+      case "lose":
         text = s.text;
         break;
       case "enter": {
@@ -265,10 +321,17 @@ export class MissionRun {
         marker = s.ramp ? { ...f.place(s.ramp), r: 8 } : null;
         text = s.text;
         break;
-      case "defeat":
-      case "lose":
-        text = s.text;
+      case "hold": {
+        marker = { ...f.place(s.at), r: s.radius };
+        const left = Math.max(0, Math.ceil(s.seconds - this.held));
+        text = `${s.text} (${left}s)`;
         break;
+      }
+      case "defeat": {
+        const left = f.standing[s.group] ?? 0;
+        text = left > 0 ? `${s.text} (${left} left)` : s.text;
+        break;
+      }
     }
     return { c: "objective", text, marker, timer: this.timer };
   }
@@ -305,21 +368,43 @@ export class MissionRun {
           // out of the quest car: point back at it
         }
         done = near(s.at, s.radius ?? 12, s.car);
+        if (done && s.with) {
+          const at = f.place(s.at);
+          const r = (s.radius ?? 12) + 6;
+          const here = (f.npcs?.[s.with.group] ?? []).filter(
+            (n) => Math.hypot(n.x - at.x, n.y - at.y) <= r,
+          ).length;
+          done = here >= s.with.count;
+        }
         break;
       case "chase": {
         const c = f.cars[s.car];
         done = !c || c.wrecked || c.stopped;
         break;
       }
-      case "defeat":
-        done = (f.standing[s.group] ?? 0) === 0;
+      case "defeat": {
+        const left = f.standing[s.group] ?? 0;
+        done = left === 0;
+        if (!done && left !== this.lastLeft) {
+          this.lastLeft = left;
+          return [this.objective(f)];
+        }
         break;
+      }
       case "collect": {
         s.at.forEach((p, i) => {
           if (!this.taken.has(i) && near(p, s.radius ?? 3)) this.taken.add(i);
         });
         done = this.taken.size === s.at.length;
         if (!done) return [this.objective(f)];
+        break;
+      }
+      case "hold": {
+        const before = Math.ceil(s.seconds - this.held);
+        if (near(s.at, s.radius)) this.held += dt;
+        done = this.held >= s.seconds;
+        if (!done && Math.ceil(s.seconds - this.held) !== before)
+          return [this.objective(f)];
         break;
       }
       case "stunt": {

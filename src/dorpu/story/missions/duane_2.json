@@ -1,0 +1,103 @@
+{
+ "id": "duane_2",
+ "giver": "duane",
+ "chain": "duane",
+ "order": 2,
+ "title": "Melt Run",
+ "blurb": "An ice-cream truck on Church Street plays its song wrong. Duane wants it taken to the ducks at Lake Eola.",
+ "reward": {
+  "money": 800,
+  "headline": "Florida Man Steals Ice-Cream Truck to Feed Lake Eola Ducks; Swans 'Furious'"
+ },
+ "steps": [
+  {
+   "k": "talk",
+   "lines": [
+    {
+     "who": "Duane",
+     "say": "There's an ice-cream truck on Church Street that plays the song wrong. Every day. Half a note flat. A man can only take so much."
+    },
+    {
+     "who": "Duane",
+     "say": "We're liberating it. And the ice cream goes to the ducks at Lake Eola, who have done nothing wrong in their lives."
+    }
+   ],
+   "choices": [
+    {
+     "text": "Do ducks even eat ice cream?",
+     "set": {
+      "ducks": 1
+     }
+    },
+    {
+     "text": "Half a note flat? Unforgivable.",
+     "set": {
+      "ducks": 0
+     }
+    }
+   ]
+  },
+  {
+   "k": "if",
+   "flag": "ducks",
+   "is": 0,
+   "then": "go"
+  },
+  {
+   "k": "talk",
+   "lines": [
+    {
+     "who": "Duane",
+     "say": "Not yet they don't. That's the beauty of it."
+    }
+   ]
+  },
+  {
+   "k": "spawnCar",
+   "label": "go",
+   "id": "truck",
+   "model": 9,
+   "color": 16233156,
+   "at": {
+    "poi": "church_street",
+    "dx": 0,
+    "dy": 16
+   },
+   "heading": 0
+  },
+  {
+   "k": "enter",
+   "text": "Take the ice-cream truck on Church Street",
+   "car": "truck"
+  },
+  {
+   "k": "wanted",
+   "stars": 2
+  },
+  {
+   "k": "goto",
+   "text": "Get the truck to Lake Eola before it all melts",
+   "at": {
+    "poi": "eola_fountain",
+    "dx": -95,
+    "dy": 60
+   },
+   "radius": 16,
+   "car": "truck",
+   "timer": 150,
+   "failText": "It all melted. The truck is soup now."
+  },
+  {
+   "k": "talk",
+   "lines": [
+    {
+     "who": "Duane (on the phone)",
+     "say": "Are the ducks happy? Are they eating? What about the swans? ...Furious? Good. The swans know what they did."
+    }
+   ]
+  },
+  {
+   "k": "end"
+  }
+ ]
+}

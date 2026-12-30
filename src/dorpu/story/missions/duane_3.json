@@ -1,0 +1,110 @@
+{
+ "id": "duane_3",
+ "giver": "duane",
+ "chain": "duane",
+ "order": 3,
+ "title": "Sovereign Yard",
+ "blurb": "The HOA says Duane's grass is three inches over. Duane says his yard is now a country. Hold the border.",
+ "reward": {
+  "money": 1100,
+  "headline": "Florida Man Declares Front Yard a Sovereign Nation; Nation Lasts 45 Seconds"
+ },
+ "steps": [
+  {
+   "k": "talk",
+   "lines": [
+    {
+     "who": "Duane",
+     "say": "Brenda from the HOA says my grass is three inches over. Fine. Then it's not her yard. It's not even America."
+    },
+    {
+     "who": "Duane",
+     "say": "As of right now this yard is the Sovereign Nation of Duane. Population: me, the flamingos, you if you want it. They're coming. Hold the border."
+    }
+   ],
+   "choices": [
+    {
+     "text": "Does the nation have a flag?",
+     "set": {
+      "flag": 1
+     }
+    },
+    {
+     "text": "I'll hold the border.",
+     "set": {
+      "flag": 0
+     }
+    }
+   ]
+  },
+  {
+   "k": "if",
+   "flag": "flag",
+   "is": 0,
+   "then": "go"
+  },
+  {
+   "k": "talk",
+   "lines": [
+    {
+     "who": "Duane",
+     "say": "Look up. That's it. I made it out of a beach towel. It's got a gator on it holding another, smaller gator."
+    }
+   ]
+  },
+  {
+   "k": "spawnNpcs",
+   "label": "go",
+   "group": "hoa",
+   "kind": "snowbird",
+   "count": 5,
+   "hostile": true,
+   "at": {
+    "poi": "duane_house",
+    "dx": 0,
+    "dy": 45
+   },
+   "spread": 12
+  },
+  {
+   "k": "talk",
+   "lines": [
+    {
+     "who": "Brenda (HOA)",
+     "say": "Duane! Your lawn is in violation of section four, subsection grass! I have called the authorities AND the newsletter!"
+    }
+   ]
+  },
+  {
+   "k": "wanted",
+   "stars": 1
+  },
+  {
+   "k": "hold",
+   "text": "Hold the Sovereign Nation of Duane (stay in the yard)",
+   "at": {
+    "poi": "duane_house",
+    "dx": 0,
+    "dy": 0
+   },
+   "radius": 15,
+   "seconds": 45
+  },
+  {
+   "k": "talk",
+   "lines": [
+    {
+     "who": "Duane",
+     "say": "Forty-five seconds of sovereignty. That's longer than some countries got. I'm gonna go lie down."
+    },
+    {
+     "who": "Duane",
+     "say": "Here's your share of the national treasury. It was in the kiddie pool, so it's a little damp."
+    }
+   ]
+  },
+  {
+   "k": "end"
+  }
+ ]
+}

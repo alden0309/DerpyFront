@@ -9,6 +9,7 @@ import {
   newWalker,
   stepCar,
   stepWalker,
+  TRAFFIC_MODELS,
 } from "../../src/dorpu/engine/Physics";
 import { planRoute } from "../../src/dorpu/engine/Route";
 import { Pedestrians, Traffic } from "../../src/dorpu/engine/Traffic";
@@ -59,6 +60,44 @@ describe("World", () => {
     expect(w.solidAt(m.x, m.y, 5)).toBe(true);
     const tee = poiPoint(golf, -50, 30);
     expect(w.solidAt(tee.x, tee.y, 1)).toBe(false);
+  });
+
+  it("the lake fountain's island is solid out to its edge, open water past it", () => {
+    const data = testWorld();
+    data.pois.push({
+      id: "eola_fountain",
+      name: "The Fountain",
+      kind: "fountain",
+      x: 150,
+      y: 150,
+      w: 22,
+      d: 22,
+      rot: 0,
+    });
+    const w = new World(data);
+    expect(w.solidAt(150 + 7.5, 150, 1)).toBe(true);
+    expect(w.solidAt(150, 150 - 7.5, 1)).toBe(true);
+    expect(w.solidAt(150 + 11, 150, 1)).toBe(false);
+  });
+
+  it("a front yard: the house at the back is solid, the lawn isn't", () => {
+    const data = testWorld();
+    const yard = {
+      id: "duane_house",
+      name: "Duane's Place",
+      kind: "yard",
+      x: 150,
+      y: 150,
+      w: 30,
+      d: 28,
+      rot: 1.1,
+    };
+    data.pois.push(yard);
+    const w = new World(data);
+    const house = poiPoint(yard, 0, yard.d / 2 - 6);
+    expect(w.solidAt(house.x, house.y, 2)).toBe(true);
+    const lawn = poiPoint(yard, 0, -8);
+    expect(w.solidAt(lawn.x, lawn.y, 1)).toBe(false);
   });
 
   it("names where you are", () => {
@@ -237,5 +276,30 @@ describe("Route", () => {
     expect(r!.length).toBeGreaterThan(590);
     expect(r!.length).toBeLessThan(620);
     expect(r!.pts.slice(0, 2)).toEqual([0, 0]);
+  });
+});
+
+describe("Car models", () => {
+  it("are numbered by their place in the list, with invented names", () => {
+    CARS.forEach((c, i) => expect(c.id).toBe(i));
+    expect(new Set(CARS.map((c) => c.name)).size).toBe(CARS.length);
+  });
+
+  it("puts only everyday cars in traffic (no cruisers, carts or the ice-cream truck)", () => {
+    for (const m of TRAFFIC_MODELS) {
+      expect(CARS[m]).toBeDefined();
+      expect(["cop", "cart", "truck"]).not.toContain(CARS[m].kind);
+    }
+    expect(TRAFFIC_MODELS.some((m) => CARS[m].kind === "suv")).toBe(true);
+  });
+
+  it("drives the ice-cream truck slower than a sedan, and it still goes", () => {
+    const truck = CARS.find((c) => c.kind === "truck")!;
+    expect(truck.maxSpeed).toBeLessThan(CARS[0].maxSpeed);
+    const w = world();
+    const s = newCar(0, 100, 0, 0);
+    for (let i = 0; i < 120; i++)
+      stepCar(w, truck, s, { throttle: 1, steer: 0, handbrake: false }, 1 / 60);
+    expect(carSpeed(s)).toBeGreaterThan(3);
   });
 });

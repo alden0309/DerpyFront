@@ -1,0 +1,149 @@
+{
+ "id": "dez_1",
+ "giver": "dez",
+ "chain": "dez",
+ "order": 1,
+ "title": "Free Breakfast*",
+ "blurb": "Round up five tourists for Dez's 90-minute timeshare presentation. Breakfast is included*.",
+ "reward": {
+  "money": 450,
+  "headline": "I-Drive Timeshare Kiosk Reports Record Turnout; 'Breakfast' Was One Mini Muffin"
+ },
+ "steps": [
+  {
+   "k": "talk",
+   "lines": [
+    {
+     "who": "Dez",
+     "say": "Hey! You! You look like someone who appreciates value. Dez Marigold, Dream Timeshares. Don't run, I'm not selling. Today. To you."
+    },
+    {
+     "who": "Dez",
+     "say": "I need five warm bodies at the ten o'clock presentation. Ninety minutes, free breakfast. Tourists can't say no to a free breakfast. It's biology."
+    }
+   ],
+   "choices": [
+    {
+     "text": "What's the asterisk on 'free'?",
+     "set": {
+      "asterisk": 1
+     }
+    },
+    {
+     "text": "Five tourists. Easy.",
+     "set": {
+      "asterisk": 0
+     }
+    }
+   ]
+  },
+  {
+   "k": "if",
+   "flag": "asterisk",
+   "is": 0,
+   "then": "go"
+  },
+  {
+   "k": "talk",
+   "lines": [
+    {
+     "who": "Dez",
+     "say": "The asterisk? The breakfast is served after the presentation. The presentation is four hours. Ninety minutes is more of a vibe."
+    },
+    {
+     "who": "Dez",
+     "say": "And breakfast is one mini muffin. Blueberry, if we're lucky. We are rarely lucky."
+    }
+   ]
+  },
+  {
+   "k": "spawnNpcs",
+   "label": "go",
+   "group": "tourists",
+   "kind": "tourist",
+   "count": 2,
+   "at": {
+    "poi": "wheel",
+    "dx": 0,
+    "dy": 40
+   },
+   "spread": 5
+  },
+  {
+   "k": "spawnNpcs",
+   "group": "tourists",
+   "kind": "tourist",
+   "count": 2,
+   "at": {
+    "poi": "souvenirs",
+    "dx": -8,
+    "dy": 28
+   },
+   "spread": 5
+  },
+  {
+   "k": "spawnNpcs",
+   "group": "tourists",
+   "kind": "tourist",
+   "count": 1,
+   "at": {
+    "poi": "flip_house",
+    "dx": 0,
+    "dy": 24
+   },
+   "spread": 2
+  },
+  {
+   "k": "collect",
+   "text": "Find the tourists and promise them breakfast (walk right up to them)",
+   "at": [
+    {
+     "poi": "wheel",
+     "dx": 0,
+     "dy": 40
+    },
+    {
+     "poi": "souvenirs",
+     "dx": -8,
+     "dy": 28
+    },
+    {
+     "poi": "flip_house",
+     "dx": 0,
+     "dy": 24
+    }
+   ],
+   "radius": 7
+  },
+  {
+   "k": "goto",
+   "text": "Bring all five tourists to Dez's kiosk",
+   "at": {
+    "poi": "timeshare",
+    "dx": 0,
+    "dy": 9
+   },
+   "radius": 10,
+   "with": {
+    "group": "tourists",
+    "count": 5
+   }
+  },
+  {
+   "k": "talk",
+   "lines": [
+    {
+     "who": "Dez",
+     "say": "Five! Look at them. Sunburned, confused, holding a map upside down. Beautiful. They're going to own one week a year in perpetuity and they don't even know it yet."
+    },
+    {
+     "who": "Dez",
+     "say": "Here's your cut. Come back tomorrow. Actually come back now, I've got a problem across the street."
+    }
+   ]
+  },
+  {
+   "k": "end"
+  }
+ ]
+}

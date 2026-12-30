@@ -27,6 +27,7 @@ import {
   Anim,
   EntKind,
   FLAG,
+  MAX_ENTS,
   Mode as NetMode,
   type DorpuEvent,
   type NetEnt,
@@ -43,16 +44,21 @@ import type { Settings } from "../Settings";
 import { Audio } from "./Audio";
 import { CarRenderer, type CarDraw } from "./Cars";
 import { buildCity, type City } from "./CityMesh";
+import { Crowd } from "./Crowd";
 import { Dialogue } from "./Dialogue";
 import { Effects } from "./Effects";
+import { clearCityEnv, setCityEnv } from "./Env";
 import { GolfGame } from "./GolfGame";
+import { tierConfig, type TierConfig } from "./Graphics";
 import { headline, type HeadlineCause } from "./Headlines";
 import { Hud, type Blip } from "./Hud";
 import { Input, type Controls } from "./Input";
 import { buildLandmarks, type Landmarks } from "./Landmarks";
 import { Net, type RemoteEnt, type RemoteView } from "./Net";
-import { PeopleRenderer, type PersonDraw } from "./People";
+import { type PersonDraw } from "./People";
 import { Police, type Cop } from "./Police";
+import { Post } from "./Post";
+import { QuestNpcs, type Npc, type NpcKind } from "./QuestNpcs";
 import { Quests } from "./Quests";
 import { SaveSync } from "./Save";
 import { clockText, SkyRig } from "./Sky";
@@ -109,6 +115,7 @@ interface Pickup {
 type RayHit = { point: Vec; dist: number } & (
   | { kind: "ped"; id: number }
   | { kind: "cop"; cop: Cop }
+  | { kind: "npc"; npc: Npc }
   | { kind: "player"; pid: number }
   | { kind: "rent"; owner: number; id: number }
   | { kind: "car"; x: number; y: number }
@@ -124,6 +131,9 @@ const BLEED_SECONDS = 45;
 const KO_SECONDS = 8;
 /** A passer-by's health (two or three pistol shots, three punches). */
 const PED_HP = 40;
+
+/** Quest NPCs' kinds, by the index the room sees. */
+const NPC_KINDS: NpcKind[] = ["goon", "worker", "snowbird", "tourist"];
 
 /** The mini golf ball's entity id (one per player). */
 const GOLF_BALL_ID = 4000;
@@ -145,7 +155,7 @@ class Game implements GameHandle {
   private sky!: SkyRig;
   private city!: City;
   private landmarks!: Landmarks;
-  private people!: PeopleRenderer;
+  private people!: Crowd;
   private cars!: CarRenderer;
   private traffic!: Traffic;
   private peds!: Pedestrians;
@@ -162,6 +172,10 @@ class Game implements GameHandle {
   private acc = 0;
   private settings: Settings;
   private readonly shadows: boolean;
+  /** The graphics tier's switches (Settings.quality, or picked by the GPU). */
+  private readonly gfx: TierConfig;
+  /** Occlusion, bloom and the grade (none on Low). */
+  private post: Post | null = null;
 
   /** The room's clock (seconds). */
   clock = 0;
@@ -176,6 +190,10 @@ class Game implements GameHandle {
   private readonly labels = new Map<number, HTMLDivElement>();
   private chatEl: HTMLDivElement | null = null;
   private quests: Quests | null = null;
+  /** A quest's things to pick up: stacks of cones, a book, a box. */
+  private propMeshes: Record<string, THREE.InstancedMesh> | null = null;
+  /** People a quest has put in the city (goons, tourists). */
+  private npcs!: QuestNpcs;
   /** Money and finished quests, kept by the server (and cached here). */
   private save: SaveSync | null = null;
   /** The dev server's test hooks can hold the camera here: x, y, z, then where it looks. */
@@ -263,15 +281,20 @@ class Game implements GameHandle {
     private readonly opts: GameOptions,
   ) {
     this.settings = opts.settings;
-    this.shadows = this.settings.quality === "high";
     this.world = new World(opts.world);
+    // no antialiasing on the canvas: Medium and High multisample the scene
+    // in their own render target, Low does without
     this.renderer = new THREE.WebGLRenderer({
-      antialias: this.shadows,
+      antialias: false,
       powerPreference: "high-performance",
     });
+    this.gfx = tierConfig(this.settings.quality, this.renderer);
+    this.shadows = this.gfx.shadows;
     this.renderer.setPixelRatio(
-      Math.min(window.devicePixelRatio || 1, this.shadows ? 1.5 : 1),
+      Math.min(window.devicePixelRatio || 1, this.gfx.pixelRatio),
     );
+    // counted over the whole frame (all the passes), reset in render()
+    this.renderer.info.autoReset = false;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.95;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -289,16 +312,27 @@ class Game implements GameHandle {
 
   async init(): Promise<void> {
     await this.connect();
-    this.sky = new SkyRig(this.scene, this.shadows);
-    this.city = buildCity(this.world, { shadows: this.shadows });
+    this.sky = new SkyRig(
+      this.scene,
+      this.shadows
+        ? { size: this.gfx.shadowSize, reach: this.gfx.shadowReach }
+        : null,
+    );
+    if (this.gfx.tier !== "low")
+      this.post = new Post(this.renderer, this.scene, this.camera, this.gfx);
+    this.city = buildCity(this.world, {
+      shadows: this.shadows,
+      propReach: this.gfx.propReach,
+    });
     this.scene.add(this.city.root);
     this.landmarks = buildLandmarks(this.world, this.shadows);
     this.scene.add(this.landmarks.root);
-    this.people = new PeopleRenderer(this.scene, 440, this.shadows);
+    this.people = new Crowd(this.scene, 440, this.shadows);
     this.cars = new CarRenderer(this.scene, 70, this.shadows);
     this.effects = new Effects(this.scene);
     this.effects.blood = this.settings.blood;
     this.police = new Police(this.world);
+    this.npcs = new QuestNpcs(this.world);
     this.traffic = new Traffic(this.world, this.seed, TRAFFIC_COUNT);
     this.peds = new Pedestrians(this.world, this.seed, PED_COUNT);
     this.hud = new Hud(this.host, this.world);
@@ -457,6 +491,7 @@ class Game implements GameHandle {
     const w = this.host.clientWidth || window.innerWidth;
     const h = this.host.clientHeight || window.innerHeight;
     this.renderer.setSize(w, h);
+    this.post?.setSize(w, h, this.renderer.getPixelRatio());
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
   };
@@ -582,6 +617,21 @@ class Game implements GameHandle {
     // the police
     const cam = new THREE.Vector3();
     this.camera.getWorldDirection(cam);
+    const meT = {
+      x: me.x,
+      y: me.y,
+      z: me.z,
+      driving: this.mode === "drive",
+      speed: this.speed(),
+      helpless: this.life !== "ok",
+    };
+    for (const sh of this.npcs.update(
+      live ? dt : 0,
+      this.clock,
+      meT,
+      this.remotes.map((r) => ({ pid: r.pid, x: r.s.x, y: r.s.y })),
+    ))
+      this.copShot(sh.from, sh.to, sh.hit, sh.weapon, sh.damage);
     const frame = this.police.update(
       live ? dt : 0,
       this.clock,
@@ -771,6 +821,19 @@ class Game implements GameHandle {
           this.audio.punch();
           this.crime(hard ? "downed" : "runOver", false);
         }
+      }
+      for (const n of this.npcs.list) {
+        if (n.state === "down" || n.state === "ko") continue;
+        if (
+          circles.some((c) => Math.hypot(c.x - n.w.x, c.y - n.w.y) < c.r + 0.35)
+        )
+          this.hurtNpc(
+            n,
+            Math.abs(sp) > 10 ? 200 : 100,
+            Math.abs(sp) > 10,
+            Math.cos(s.heading),
+            Math.sin(s.heading),
+          );
       }
       for (const cop of this.police.cops) {
         if (cop.state !== "foot") continue;
@@ -993,6 +1056,60 @@ class Game implements GameHandle {
     this.camYaw = this.car.heading;
   }
 
+  /** Draws what the quest step has lying about, bobbing a little. */
+  private drawProps(): void {
+    const list = this.quests?.props() ?? [];
+    if (!this.propMeshes) {
+      if (!list.length) return;
+      const coneStack = new THREE.ConeGeometry(0.3, 0.75, 12).translate(
+        0,
+        0.375,
+        0,
+      );
+      const book = new THREE.BoxGeometry(0.45, 0.12, 0.6).translate(0, 0.9, 0);
+      const crate = new THREE.BoxGeometry(0.7, 0.6, 0.7).translate(0, 0.3, 0);
+      const mk = (g: THREE.BufferGeometry, color: number) => {
+        const m = new THREE.InstancedMesh(
+          g,
+          new THREE.MeshStandardMaterial({ color, roughness: 0.6 }),
+          32,
+        );
+        m.count = 0;
+        m.frustumCulled = false;
+        m.castShadow = this.shadows;
+        this.scene.add(m);
+        return m;
+      };
+      this.propMeshes = {
+        cone: mk(coneStack, 0xff6a1a),
+        book: mk(book, 0x7a2b2b),
+        box: mk(crate, 0xb08a5a),
+      };
+    }
+    const n: Record<string, number> = { cone: 0, book: 0, box: 0 };
+    const m4 = new THREE.Matrix4();
+    for (const p of list) {
+      const mesh = this.propMeshes[p.prop];
+      if (!mesh) continue;
+      const h = this.world.surface(p.x, p.y, 50).h;
+      // a stack: five cones, one on another
+      const parts = p.prop === "cone" ? 5 : 1;
+      for (let k = 0; k < parts && n[p.prop] < 32; k++) {
+        const bob = p.prop === "book" ? Math.sin(this.clock * 3) * 0.08 : 0;
+        m4.makeRotationY(p.prop === "book" ? this.clock : 0).setPosition(
+          p.x,
+          h + k * 0.14 + bob,
+          -p.y,
+        );
+        mesh.setMatrixAt(n[p.prop]++, m4);
+      }
+    }
+    for (const [k, mesh] of Object.entries(this.propMeshes)) {
+      mesh.count = n[k];
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
   /** E at the mini golf: play, join a friend's round, feed the gators. */
   private golfInteract(): boolean {
     const g = this.golf;
@@ -1171,6 +1288,12 @@ class Game implements GameHandle {
       this.hurtCop(cop, w.damage, false, fx, fy);
       return;
     }
+    for (const n of this.npcs.list) {
+      if (n.state === "down" || n.state === "ko" || !inFront(n.w.x, n.w.y))
+        continue;
+      this.hurtNpc(n, w.damage, false, fx, fy);
+      return;
+    }
   }
 
   /** A gunshot from the player, through the crosshair. */
@@ -1269,6 +1392,14 @@ class Game implements GameHandle {
         dist: cop.dist,
         point: at(cop.dist + 0.15),
       };
+    const npc = this.npcs.raycast(o, d, limit());
+    if (npc && npc.dist > skip)
+      best = {
+        kind: "npc",
+        npc: npc.npc,
+        dist: npc.dist,
+        point: at(npc.dist + 0.15),
+      };
     // the others in the room, and the police they run
     for (const r of this.remotes) {
       if (r.s.mode === NetMode.Drive || r.s.mode === NetMode.Ride) continue;
@@ -1284,7 +1415,8 @@ class Game implements GameHandle {
         best = { kind: "player", pid: r.pid, dist: t, point: at(t + 0.15) };
     }
     for (const e of this.remoteEnts) {
-      if (e.kind !== EntKind.CopFoot || e.hp <= 0) continue;
+      if ((e.kind !== EntKind.CopFoot && e.kind !== EntKind.Goon) || e.hp <= 0)
+        continue;
       const [a, b, rad] = personCapsule(e.x, e.y, e.z, false, e.h);
       const t = rayCapsule(o, d, a, b, rad);
       if (t !== null && t > skip && t < limit())
@@ -1365,9 +1497,26 @@ class Game implements GameHandle {
         this.downPed(hit.id, "down", dir.x, dir.y);
         this.crime("downed", false);
       }
+    } else if (hit.kind === "npc") {
+      this.hurtNpc(hit.npc, damage, true, dir.x, dir.y);
     } else {
       this.hurtCop(hit.cop, damage, true, dir.x, dir.y);
     }
+  }
+
+  private hurtNpc(
+    n: Npc,
+    damage: number,
+    gun: boolean,
+    dx: number,
+    dy: number,
+  ): void {
+    const out = this.npcs.hurt(n, damage, gun, dx, dy, this.clock);
+    if (out === "down")
+      setTimeout(() => this.effects.pool(n.w.x, n.w.y, n.w.z), 600);
+    // shooting at a crowd of goons is still a crime in Orlando-ish
+    if (out) this.crime(out === "down" ? "downed" : "knockout", false);
+    else this.crime("assault", false);
   }
 
   /** Someone in the city goes down: knocked out (gets up) or for good. */
@@ -1811,6 +1960,8 @@ class Game implements GameHandle {
     }
     const cop = this.police.cops.find((p) => p.id === ent);
     if (cop) this.hurtCop(cop, d, !spec.melee, 0, 0);
+    const npc = this.npcs.list.find((n) => n.id === ent);
+    if (npc) this.hurtNpc(npc, d, !spec.melee, 0, 0);
   }
 
   private sendEvent(e: DorpuEvent): void {
@@ -1915,6 +2066,30 @@ class Game implements GameHandle {
         p.model,
         p.color,
       ]);
+    for (const n of this.npcs.list) {
+      const down = n.state === "down" || n.state === "ko";
+      const sp2 = Math.hypot(n.w.vx, n.w.vy);
+      e.push([
+        n.id,
+        EntKind.Goon,
+        n.w.x,
+        n.w.y,
+        n.w.z,
+        n.w.heading,
+        down
+          ? 99
+          : n.aiming
+            ? Anim.Aim
+            : sp2 > 4
+              ? Anim.Run
+              : sp2 > 0.3
+                ? Anim.Walk
+                : Anim.Idle,
+        down ? 0 : Math.max(1, n.hp),
+        NPC_KINDS.indexOf(n.kind),
+        n.look,
+      ]);
+    }
     const ball = this.golf?.myBall();
     if (ball) {
       const at = this.golf!.toWorld(ball.x, ball.y);
@@ -1930,6 +2105,15 @@ class Game implements GameHandle {
         0,
         0,
       ]);
+    }
+    // the room takes so many: the nearest first
+    if (e.length > MAX_ENTS) {
+      e.sort(
+        (a, b) =>
+          Math.hypot(a[2] - me.x, a[3] - me.y) -
+          Math.hypot(b[2] - me.x, b[3] - me.y),
+      );
+      e.length = MAX_ENTS;
     }
     return { s, e };
   }
@@ -2055,6 +2239,27 @@ class Game implements GameHandle {
         // what's parked goes; the one you're in becomes yours
         this.parked = this.parked.filter((p) => !p.questId);
         this.carQuestId = null;
+        this.npcs.clear();
+      },
+      spawnNpcs: (
+        def: {
+          group: string;
+          kind: NpcKind;
+          count: number;
+          armed?: boolean;
+          hostile?: boolean;
+          spread?: number;
+        },
+        x: number,
+        y: number,
+      ) => this.npcs.spawn(def, x, y),
+      npcStanding: () => this.npcs.standing(),
+      npcPositions: () => this.npcs.positions(),
+      raiseWanted: (stars: number) => {
+        if (this.wanted.stars < stars) {
+          this.wanted.stars = stars;
+          this.wanted.searchLeft = 30;
+        }
       },
       pay: (money: number) => {
         this.money += money;
@@ -2237,7 +2442,10 @@ class Game implements GameHandle {
     const focus = toV3(me.x, me.y, me.z);
     this.updateCamera(dt);
     this.sky.update(this.clock + this.dayShift, focus, dt);
-    if (this.sky.updateEnv(this.renderer)) this.cars.setEnv(this.sky.envMap);
+    if (this.sky.updateEnv(this.renderer)) {
+      this.cars.setEnv(this.sky.envMap);
+      setCityEnv(this.sky.envMap);
+    }
     this.city.update(me.x, me.y);
     this.landmarks.update(this.clock, dt);
 
@@ -2269,6 +2477,11 @@ class Game implements GameHandle {
         pitch: this.camPitch + 0.18,
         look: this.look,
         punch: this.punchT > 0 ? 1 - this.punchT : undefined,
+        // downed and moving: dragging yourself along
+        crawl:
+          this.life === "downed" && sp > 0.15
+            ? this.walkPhase * 0.6
+            : undefined,
       });
     } else if (this.mode === "drive" && this.car) {
       this.people.add(this.driverAt(this.car, this.carModel, this.look));
@@ -2277,7 +2490,8 @@ class Game implements GameHandle {
       if (r && r.s.car >= 0)
         this.people.add(this.seatAt(r.s, r.s.car, this.look, 1));
     }
-    const range = 170;
+    // fewer, nearer people on the lower tiers
+    const range = 170 * this.gfx.crowd;
     for (const p of this.peds.movers) {
       if (!p.visible) continue;
       const dx = p.x - me.x;
@@ -2326,13 +2540,33 @@ class Game implements GameHandle {
         punch: cop.punch > 0 ? 1 - cop.punch : undefined,
       });
     }
+    for (const n of this.npcs.list) {
+      const sp = Math.hypot(n.w.vx, n.w.vy);
+      const down = n.state === "down" || n.state === "ko";
+      this.people.add({
+        x: n.w.x,
+        y: n.w.y,
+        z: n.w.z,
+        heading: n.w.heading,
+        phase: this.clock * sp * 2.3 + n.id,
+        swing: Math.min(1, sp / 5),
+        pose: down ? "down" : n.aiming ? "aim" : "stand",
+        fall: down ? Math.min(1, (this.clock - n.downAt) / 0.55) : 1,
+        fallDir: n.fallDir,
+        look: n.look,
+        uniform: n.kind === "snowbird" ? undefined : n.kind,
+        punch: n.punch > 0 ? 1 - n.punch : undefined,
+      });
+    }
     if (this.quests)
       for (const g of this.quests.giverDraws(this.clock)) this.people.add(g);
+    this.drawProps();
     this.drawBeacon();
     // cars
-    this.cars.begin(dt);
+    this.cars.begin(dt, me.x, me.y);
+    this.cars.setNight(this.sky.night);
     this.drawRemotes();
-    const crange = 420;
+    const crange = 420 * this.gfx.crowd;
     for (const t of this.traffic.movers) {
       if (!t.visible) continue;
       const dx = t.x - me.x;
@@ -2401,7 +2635,11 @@ class Game implements GameHandle {
     this.people.end();
     this.drawPickups();
 
-    this.renderer.render(this.scene, this.camera);
+    this.renderer.info.reset();
+    if (this.post) {
+      this.post.setMood(this.sky.night, this.sky.golden, this.sky.storm);
+      this.post.render(dt);
+    } else this.renderer.render(this.scene, this.camera);
     this.drawHud(dt);
   }
 
@@ -2484,6 +2722,21 @@ class Game implements GameHandle {
           fallDir: 1,
           look: e.color,
           uniform: "cop",
+        });
+      } else if (e.kind === EntKind.Goon) {
+        const kind = NPC_KINDS[e.model] ?? "goon";
+        this.people.add({
+          x: e.x,
+          y: e.y,
+          z: e.z,
+          heading: e.h,
+          phase: this.clock * 6 + e.id,
+          swing: e.anim === Anim.Run ? 1 : e.anim === Anim.Walk ? 0.4 : 0,
+          pose: e.anim === 99 ? "down" : e.anim === Anim.Aim ? "aim" : "stand",
+          fall: 1,
+          fallDir: 1,
+          look: e.color,
+          uniform: kind === "snowbird" ? undefined : kind,
         });
       } else if (carEnt(e.kind)) {
         this.cars.add({
@@ -2722,6 +2975,9 @@ class Game implements GameHandle {
         blips.push({ x: e.x, y: e.y, kind: "cop" });
     for (const p of this.police.cops)
       if (p.state === "foot") blips.push({ x: p.w.x, y: p.w.y, kind: "cop" });
+    for (const n of this.npcs.list)
+      if (n.hostile && n.state !== "down" && n.state !== "ko")
+        blips.push({ x: n.w.x, y: n.w.y, kind: "cop" });
     let prompt = "";
     const friendCar =
       this.mode === "foot"
@@ -2897,6 +3153,7 @@ class Game implements GameHandle {
       poi: (id: string) => this.world.data.pois.find((p) => p.id === id),
       golf: () => this.golf,
       look: (at: number[] | null) => (this.debugCam = at),
+      carModels: () => CARS.length,
       state: () => ({
         ...this.position(),
         mode: this.mode,
@@ -2907,6 +3164,7 @@ class Game implements GameHandle {
         fps: Math.round(this.fps),
         calls: this.renderer.info.render.calls,
         tris: this.renderer.info.render.triangles,
+        tier: this.gfx.tier,
       }),
       world: this.world,
       hud: this.hud,
@@ -2932,11 +3190,18 @@ class Game implements GameHandle {
     this.cars.dispose();
     this.city.dispose();
     this.landmarks.dispose();
+    this.post?.dispose();
+    clearCityEnv();
     this.effects.dispose();
     this.audio.dispose();
     this.net?.close();
     this.quests?.dispose();
     this.golf?.dispose();
+    for (const m of Object.values(this.propMeshes ?? {})) {
+      m.removeFromParent();
+      m.geometry.dispose();
+      (m.material as THREE.Material).dispose();
+    }
     this.dialogue.dispose();
     this.cut?.el.remove();
     for (const el of this.labels.values()) el.remove();

@@ -1,0 +1,172 @@
+{
+ "id": "duane_1",
+ "giver": "duane",
+ "chain": "duane",
+ "order": 1,
+ "title": "Cone Rescue",
+ "blurb": "Duane needs forty traffic cones from the I-4 works. He says they're being held against their will.",
+ "reward": {
+  "money": 500,
+  "headline": "Florida Man 'Liberates' 40 Traffic Cones From I-4 Works, Calls It 'A Rescue'"
+ },
+ "steps": [
+  {
+   "k": "talk",
+   "lines": [
+    {
+     "who": "Duane",
+     "say": "Hey. Hey! You ever look at a traffic cone and think, that cone's not free? Duane Pickett. This is my yard. You're in it. That's fine."
+    },
+    {
+     "who": "Duane",
+     "say": "The I-4 works by the unfinished ramp have got forty cones that haven't seen their families in years. I need 'em. All forty."
+    }
+   ],
+   "choices": [
+    {
+     "text": "Why forty?",
+     "set": {
+      "why": 1
+     }
+    },
+    {
+     "text": "Families?",
+     "set": {
+      "why": 2
+     }
+    },
+    {
+     "text": "On it.",
+     "set": {
+      "why": 0
+     }
+    }
+   ]
+  },
+  {
+   "k": "if",
+   "flag": "why",
+   "is": 0,
+   "then": "go"
+  },
+  {
+   "k": "if",
+   "flag": "why",
+   "is": 2,
+   "then": "family"
+  },
+  {
+   "k": "talk",
+   "lines": [
+    {
+     "who": "Duane",
+     "say": "Thirty-nine's a pile. Forty's a pyramid. I'm not an animal."
+    }
+   ]
+  },
+  {
+   "k": "if",
+   "flag": "why",
+   "is": 1,
+   "then": "go"
+  },
+  {
+   "k": "talk",
+   "label": "family",
+   "lines": [
+    {
+     "who": "Duane",
+     "say": "Everybody's got a family. Cones got a family. It's other cones. Go."
+    }
+   ]
+  },
+  {
+   "k": "spawnNpcs",
+   "label": "go",
+   "group": "crew",
+   "kind": "worker",
+   "count": 4,
+   "hostile": true,
+   "at": {
+    "poi": "comeback_ramp",
+    "dx": -30,
+    "dy": 10
+   },
+   "spread": 14
+  },
+  {
+   "k": "collect",
+   "text": "Grab the stacks of cones (five a stack) before the crew catches you",
+   "at": [
+    {
+     "poi": "comeback_ramp",
+     "dx": -40,
+     "dy": 6
+    },
+    {
+     "poi": "comeback_ramp",
+     "dx": -28,
+     "dy": -6
+    },
+    {
+     "poi": "comeback_ramp",
+     "dx": -14,
+     "dy": 8
+    },
+    {
+     "poi": "comeback_ramp",
+     "dx": 4,
+     "dy": -7
+    },
+    {
+     "poi": "comeback_ramp",
+     "dx": 20,
+     "dy": 7
+    },
+    {
+     "poi": "comeback_ramp",
+     "dx": 34,
+     "dy": -6
+    },
+    {
+     "poi": "comeback_ramp",
+     "dx": 48,
+     "dy": 6
+    },
+    {
+     "poi": "comeback_ramp",
+     "dx": 60,
+     "dy": -5
+    }
+   ],
+   "radius": 3,
+   "prop": "cone"
+  },
+  {
+   "k": "goto",
+   "text": "Bring the cones home to Duane's yard",
+   "at": {
+    "poi": "duane_house",
+    "dx": 0,
+    "dy": -6
+   },
+   "radius": 12
+  },
+  {
+   "k": "talk",
+   "lines": [
+    {
+     "who": "Duane",
+     "say": "Look at 'em. Orange as the day they were born. They're gonna be so happy here."
+    },
+    {
+     "who": "Duane",
+     "say": "Here. That's from the cone fund. There's a newspaper guy coming by later; don't talk to him. Actually, talk to him. Tell him I'm handsome."
+    }
+   ]
+  },
+  {
+   "k": "end"
+  }
+ ]
+}
