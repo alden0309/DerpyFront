@@ -44,6 +44,7 @@ import type { Settings } from "../Settings";
 import { Audio } from "./Audio";
 import { CarRenderer, type CarDraw } from "./Cars";
 import { buildCity, type City } from "./CityMesh";
+import { Crowd } from "./Crowd";
 import { Dialogue } from "./Dialogue";
 import { Effects } from "./Effects";
 import { GolfGame } from "./GolfGame";
@@ -52,7 +53,7 @@ import { Hud, type Blip } from "./Hud";
 import { Input, type Controls } from "./Input";
 import { buildLandmarks, type Landmarks } from "./Landmarks";
 import { Net, type RemoteEnt, type RemoteView } from "./Net";
-import { PeopleRenderer, type PersonDraw } from "./People";
+import { type PersonDraw } from "./People";
 import { Police, type Cop } from "./Police";
 import { QuestNpcs, type Npc, type NpcKind } from "./QuestNpcs";
 import { Quests } from "./Quests";
@@ -151,7 +152,7 @@ class Game implements GameHandle {
   private sky!: SkyRig;
   private city!: City;
   private landmarks!: Landmarks;
-  private people!: PeopleRenderer;
+  private people!: Crowd;
   private cars!: CarRenderer;
   private traffic!: Traffic;
   private peds!: Pedestrians;
@@ -304,7 +305,7 @@ class Game implements GameHandle {
     this.scene.add(this.city.root);
     this.landmarks = buildLandmarks(this.world, this.shadows);
     this.scene.add(this.landmarks.root);
-    this.people = new PeopleRenderer(this.scene, 440, this.shadows);
+    this.people = new Crowd(this.scene, 440, this.shadows);
     this.cars = new CarRenderer(this.scene, 70, this.shadows);
     this.effects = new Effects(this.scene);
     this.effects.blood = this.settings.blood;
@@ -2450,6 +2451,11 @@ class Game implements GameHandle {
         pitch: this.camPitch + 0.18,
         look: this.look,
         punch: this.punchT > 0 ? 1 - this.punchT : undefined,
+        // downed and moving: dragging yourself along
+        crawl:
+          this.life === "downed" && sp > 0.15
+            ? this.walkPhase * 0.6
+            : undefined,
       });
     } else if (this.mode === "drive" && this.car) {
       this.people.add(this.driverAt(this.car, this.carModel, this.look));

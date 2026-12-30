@@ -30,6 +30,8 @@ export interface PersonDraw {
   uniform?: "cop" | "goon" | "worker" | "tourist";
   /** Swinging a fist or bat: 0..1 through the swing. */
   punch?: number;
+  /** Down and dragging themselves along: the crawl's phase (radians). */
+  crawl?: number;
   /** Their own colours (quest givers), instead of the seed's. */
   colors?: Partial<Look>;
 }
