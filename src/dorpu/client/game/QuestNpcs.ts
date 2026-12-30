@@ -42,6 +42,8 @@ export interface Npc {
 /** How far a goon can see, and shoot. */
 const GOON_SIGHT = 55;
 const GOON_RANGE = 34;
+/** Unarmed ones a quest sets on you come from this far, seen or not. */
+const HUNT = 130;
 /** Tourists start following anyone this close. */
 const RECRUIT = 4.5;
 
@@ -162,7 +164,9 @@ export class QuestNpcs {
         const tgt = { x: me.x, y: me.y, z: me.z + 1.2 };
         const sees =
           d < GOON_SIGHT && !me.helpless && lineOfSight(this.world, eye, tgt);
-        if (sees) n.state = "fight";
+        // seen, or (for those who come with fists) near enough to know
+        // where you are: they come for you
+        if (sees || (!n.armed && d < HUNT && !me.helpless)) n.state = "fight";
         if (n.state === "fight" && !me.helpless) {
           if (n.armed && sees && d < GOON_RANGE && d > 2.5) {
             n.aiming = true;
