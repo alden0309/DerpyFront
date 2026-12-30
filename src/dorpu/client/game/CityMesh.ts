@@ -730,7 +730,7 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
       const houses: number[] = [];
       const flat: { i: number; s: string; c: THREE.Color }[] = [];
       t.lots.forEach((i, k) => {
-        let s = LOT_STYLES[L[i + 6]];
+        let s: string = LOT_STYLES[L[i + 6]];
         let st = L[i + 6];
         const r = rng(hash(i, 0xb1d));
         const h = Math.max(3, L[i + 5]);
