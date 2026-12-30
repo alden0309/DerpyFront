@@ -397,6 +397,9 @@ const VAR = {
 };
 
 class BodyBuilder {
+  /** The far version: fewer segments, no small bits. */
+  constructor(readonly low = false) {}
+
   pos: number[] = [];
   nor: number[] = [];
   idx: number[] = [];
@@ -443,6 +446,13 @@ class BodyBuilder {
     variant = 0,
     grow = 0,
   ): void {
+    if (this.low) {
+      g.computeBoundingSphere();
+      if (g.boundingSphere!.radius < 0.035) {
+        g.dispose();
+        return;
+      }
+    }
     this.push(
       g,
       () => [bone, bone, 1],
@@ -493,7 +503,7 @@ class BodyBuilder {
     for (const h of [...hs].sort((x, y) => x - y))
       pts.push(new THREE.Vector2(radiusAt(h), h));
     pts.push(new THREE.Vector2(0.0001, len + radii[0] * 0.6));
-    const g = new THREE.LatheGeometry(pts, 10);
+    const g = new THREE.LatheGeometry(pts, this.low ? 6 : 10);
     // stand it from b up to a
     const dir = new THREE.Vector3().subVectors(a, b).normalize();
     g.applyQuaternion(
@@ -538,7 +548,7 @@ class BodyBuilder {
     ];
     const pts = prof.map(([y, r]) => new THREE.Vector2(r, y));
     pts.unshift(new THREE.Vector2(0.0001, 0.86));
-    const g = new THREE.LatheGeometry(pts, 14);
+    const g = new THREE.LatheGeometry(pts, this.low ? 8 : 14);
     // oval: thinner front to back (x)
     g.scale(0.62, 1, 1);
     g.computeVertexNormals();
@@ -602,9 +612,15 @@ class BodyBuilder {
   }
 }
 
-/** The procedural person: about 2,000 triangles. */
-function proceduralBody(): THREE.BufferGeometry {
-  const b = new BodyBuilder();
+/**
+ * The procedural person. `low` is the far version: about half the segments
+ * everywhere and none of the small bits (eyes, brows, nose, ears, lips,
+ * thumbs, sunglasses), for people more than a few dozen metres off.
+ */
+function proceduralBody(low = false): THREE.BufferGeometry {
+  const b = new BodyBuilder(low);
+  // segments: halved for the far version
+  const S = (n: number) => (low ? Math.max(4, Math.round(n * 0.5)) : n);
   const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   b.torso();
   // neck (flaring into the shoulders), the slope of the shoulders, a collar
@@ -617,14 +633,14 @@ function proceduralBody(): THREE.BufferGeometry {
         new THREE.Vector2(0.055, 1.6),
         new THREE.Vector2(0.05, 1.62),
       ],
-      12,
+      S(12),
     ).scale(1, 1, 1.05),
     B.neck,
     PART.skin,
   );
   for (const side of [-1, 1])
     b.rigid(
-      new THREE.SphereGeometry(0.1, 10, 6)
+      new THREE.SphereGeometry(0.1, S(10), S(6))
         .scale(0.55, 0.32, 1.0)
         .rotateX(side * 0.35)
         .translate(-0.01, 1.455, side * 0.1),
@@ -634,7 +650,7 @@ function proceduralBody(): THREE.BufferGeometry {
       0.4,
     );
   b.rigid(
-    new THREE.TorusGeometry(0.068, 0.014, 5, 16)
+    new THREE.TorusGeometry(0.068, 0.014, S(5), S(16))
       .rotateX(Math.PI / 2)
       .scale(1, 1, 1.08)
       .translate(0.004, 1.47, 0),
@@ -643,7 +659,11 @@ function proceduralBody(): THREE.BufferGeometry {
   );
   // the head, one smooth shape: the lower half narrows into a jaw and the
   // chin comes forward (no separate jaw piece to seam against it)
-  const head = new THREE.SphereGeometry(0.118, 20, 16).scale(1, 1.13, 0.93);
+  const head = new THREE.SphereGeometry(0.118, S(20), S(16)).scale(
+    1,
+    1.13,
+    0.93,
+  );
   {
     const hp = head.getAttribute("position");
     for (let i = 0; i < hp.count; i++) {
@@ -665,7 +685,7 @@ function proceduralBody(): THREE.BufferGeometry {
   b.rigid(head, B.head, PART.skin);
   // nose, ears, eyes, brows
   b.rigid(
-    new THREE.ConeGeometry(0.02, 0.05, 6)
+    new THREE.ConeGeometry(0.02, 0.05, S(6))
       .rotateZ(-Math.PI / 2)
       .translate(0.125, 1.645, 0),
     B.head,
@@ -673,21 +693,25 @@ function proceduralBody(): THREE.BufferGeometry {
   );
   for (const z of [-1, 1]) {
     b.rigid(
-      new THREE.SphereGeometry(0.026, 8, 6)
+      new THREE.SphereGeometry(0.026, S(8), S(6))
         .scale(0.5, 1, 0.8)
         .translate(0, 1.655, z * 0.112),
       B.head,
       PART.skin,
     );
     b.rigid(
-      new THREE.SphereGeometry(0.017, 8, 6)
+      new THREE.SphereGeometry(0.017, S(8), S(6))
         .scale(0.6, 1, 1)
         .translate(0.106, 1.68, z * 0.042),
       B.head,
       PART.white,
     );
     b.rigid(
-      new THREE.SphereGeometry(0.009, 6, 4).translate(0.116, 1.68, z * 0.042),
+      new THREE.SphereGeometry(0.009, S(6), S(4)).translate(
+        0.116,
+        1.68,
+        z * 0.042,
+      ),
       B.head,
       PART.dark,
     );
@@ -703,7 +727,7 @@ function proceduralBody(): THREE.BufferGeometry {
   }
   // the lips
   b.rigid(
-    new THREE.CapsuleGeometry(0.0085, 0.034, 3, 6)
+    new THREE.CapsuleGeometry(0.0085, 0.034, S(3), S(6))
       .rotateX(Math.PI / 2)
       .scale(0.7, 1, 1)
       .translate(0.127, 1.603, 0),
@@ -741,7 +765,7 @@ function proceduralBody(): THREE.BufferGeometry {
     );
     // the shoulder: a round cap over the joint
     b.rigid(
-      new THREE.SphereGeometry(0.075, 10, 8)
+      new THREE.SphereGeometry(0.075, S(10), S(8))
         .scale(0.9, 0.85, 0.85)
         .translate(0, 1.42, side * 0.19),
       arm,
@@ -749,12 +773,12 @@ function proceduralBody(): THREE.BufferGeometry {
       0,
       0.8,
     );
-    const h = new THREE.SphereGeometry(0.045, 10, 8)
+    const h = new THREE.SphereGeometry(0.045, S(10), S(8))
       .scale(0.75, 1.25, 0.55)
       .translate(0.005, 0.86, side * 0.222);
     b.rigid(h, hand, PART.skin);
     b.rigid(
-      new THREE.CapsuleGeometry(0.014, 0.035, 2, 5)
+      new THREE.CapsuleGeometry(0.014, 0.035, S(2), S(5))
         .rotateX(side * -0.6)
         .translate(0.035, 0.88, side * 0.205),
       hand,
@@ -785,7 +809,7 @@ function proceduralBody(): THREE.BufferGeometry {
       () => PART.shin,
       0.3,
     );
-    const shoe = new THREE.CapsuleGeometry(0.048, 0.15, 3, 8)
+    const shoe = new THREE.CapsuleGeometry(0.048, 0.15, S(3), S(8))
       .rotateZ(Math.PI / 2)
       .scale(1, 0.75, 1.05)
       .translate(0.06, 0.045, side * 0.1);
@@ -793,14 +817,14 @@ function proceduralBody(): THREE.BufferGeometry {
   }
   // hair styles (only one is drawn)
   const cap = (r: number, theta: number) =>
-    new THREE.SphereGeometry(r, 16, 10, 0, Math.PI * 2, 0, theta)
+    new THREE.SphereGeometry(r, S(16), S(10), 0, Math.PI * 2, 0, theta)
       .scale(1, 1.13, 0.95)
       .rotateZ(0.38)
       .translate(-0.004, 1.672, 0);
   b.rigid(cap(0.127, Math.PI * 0.5), B.head, PART.hair, VAR.short);
   // short: some volume on top and at the back
   b.rigid(
-    new THREE.SphereGeometry(0.1, 12, 8)
+    new THREE.SphereGeometry(0.1, S(12), S(8))
       .scale(1.15, 0.55, 1.12)
       .translate(0.0, 1.755, 0),
     B.head,
@@ -808,7 +832,7 @@ function proceduralBody(): THREE.BufferGeometry {
     VAR.short,
   );
   b.rigid(
-    new THREE.SphereGeometry(0.1, 10, 8)
+    new THREE.SphereGeometry(0.1, S(10), S(8))
       .scale(0.7, 0.95, 1.1)
       .translate(-0.05, 1.67, 0),
     B.head,
@@ -817,7 +841,7 @@ function proceduralBody(): THREE.BufferGeometry {
   );
   b.rigid(cap(0.132, Math.PI * 0.56), B.head, PART.hair, VAR.long);
   b.rigid(
-    new THREE.CapsuleGeometry(0.1, 0.2, 4, 10)
+    new THREE.CapsuleGeometry(0.1, 0.2, S(4), S(10))
       .scale(0.6, 1, 1.2)
       .translate(-0.075, 1.55, 0),
     B.head,
@@ -827,7 +851,7 @@ function proceduralBody(): THREE.BufferGeometry {
   // long: locks falling either side of the face, a fringe
   for (const z of [-1, 1])
     b.rigid(
-      new THREE.CapsuleGeometry(0.035, 0.16, 3, 6)
+      new THREE.CapsuleGeometry(0.035, 0.16, S(3), S(6))
         .rotateX(z * 0.12)
         .translate(0.0, 1.58, z * 0.115),
       B.head,
@@ -835,7 +859,15 @@ function proceduralBody(): THREE.BufferGeometry {
       VAR.long,
     );
   b.rigid(
-    new THREE.SphereGeometry(0.1, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.45)
+    new THREE.SphereGeometry(
+      0.1,
+      S(12),
+      S(6),
+      0,
+      Math.PI * 2,
+      0,
+      Math.PI * 0.45,
+    )
       .scale(0.55, 0.5, 1.1)
       .rotateZ(-0.9)
       .translate(0.06, 1.73, 0),
@@ -845,13 +877,13 @@ function proceduralBody(): THREE.BufferGeometry {
   );
   b.rigid(cap(0.125, Math.PI * 0.52), B.head, PART.hair, VAR.bun);
   b.rigid(
-    new THREE.SphereGeometry(0.058, 10, 8).translate(-0.1, 1.76, 0),
+    new THREE.SphereGeometry(0.058, S(10), S(8)).translate(-0.1, 1.76, 0),
     B.head,
     PART.hair,
     VAR.bun,
   );
   b.rigid(
-    new THREE.SphereGeometry(0.15, 12, 10)
+    new THREE.SphereGeometry(0.15, S(12), S(10))
       .scale(1, 0.95, 1.05)
       .translate(-0.02, 1.71, 0),
     B.head,
@@ -874,7 +906,15 @@ function proceduralBody(): THREE.BufferGeometry {
   }
   // extras: a cap, sunglasses, a visor, a hard hat, a tote bag
   b.rigid(
-    new THREE.SphereGeometry(0.13, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5)
+    new THREE.SphereGeometry(
+      0.13,
+      S(14),
+      S(8),
+      0,
+      Math.PI * 2,
+      0,
+      Math.PI * 0.5,
+    )
       .scale(1, 0.8, 0.98)
       .translate(0, 1.72, 0),
     B.head,
@@ -886,7 +926,7 @@ function proceduralBody(): THREE.BufferGeometry {
       0.11,
       0.11,
       0.012,
-      14,
+      S(14),
       1,
       false,
       -Math.PI / 2,
@@ -900,7 +940,7 @@ function proceduralBody(): THREE.BufferGeometry {
   );
   for (const z of [-1, 1])
     b.rigid(
-      new THREE.CylinderGeometry(0.024, 0.024, 0.008, 12)
+      new THREE.CylinderGeometry(0.024, 0.024, 0.008, S(12))
         .rotateZ(Math.PI / 2)
         .scale(1, 0.8, 1)
         .translate(0.124, 1.68, z * 0.042),
@@ -915,7 +955,7 @@ function proceduralBody(): THREE.BufferGeometry {
     VAR.shades,
   );
   b.rigid(
-    new THREE.TorusGeometry(0.118, 0.012, 6, 20)
+    new THREE.TorusGeometry(0.118, 0.012, S(6), S(20))
       .rotateX(Math.PI / 2)
       .scale(1, 1, 0.95)
       .translate(0, 1.73, 0),
@@ -928,7 +968,7 @@ function proceduralBody(): THREE.BufferGeometry {
       0.11,
       0.11,
       0.012,
-      14,
+      S(14),
       1,
       false,
       -Math.PI / 2,
@@ -941,7 +981,15 @@ function proceduralBody(): THREE.BufferGeometry {
     VAR.visor,
   );
   b.rigid(
-    new THREE.SphereGeometry(0.135, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5)
+    new THREE.SphereGeometry(
+      0.135,
+      S(14),
+      S(8),
+      0,
+      Math.PI * 2,
+      0,
+      Math.PI * 0.5,
+    )
       .scale(1, 0.85, 1)
       .translate(0, 1.71, 0),
     B.head,
@@ -949,7 +997,7 @@ function proceduralBody(): THREE.BufferGeometry {
     VAR.hardhat,
   );
   b.rigid(
-    new THREE.CylinderGeometry(0.16, 0.16, 0.012, 16).translate(0, 1.715, 0),
+    new THREE.CylinderGeometry(0.16, 0.16, 0.012, S(16)).translate(0, 1.715, 0),
     B.head,
     PART.hardhat,
     VAR.hardhat,
@@ -976,6 +1024,8 @@ function proceduralBody(): THREE.BufferGeometry {
 export interface CharacterModel {
   source: string;
   geometry: THREE.BufferGeometry;
+  /** A lighter version for people further off (the same bones and attributes); optional. */
+  far?: THREE.BufferGeometry;
   baked: Baked;
 }
 
@@ -991,6 +1041,7 @@ function characterModel(): CharacterModel {
     registered ?? {
       source: "procedural",
       geometry: proceduralBody(),
+      far: proceduralBody(true),
       baked: bake(),
     }
   );
@@ -1161,37 +1212,27 @@ function dress(
 const pack = (c: number) =>
   ((c >> 16) & 255) * 65536 + ((c >> 8) & 255) * 256 + (c & 255);
 
-export class Crowd {
-  private readonly mesh: THREE.InstancedMesh;
-  private readonly baked: Baked;
-  private readonly geo: THREE.BufferGeometry;
-  private readonly mat: THREE.MeshStandardMaterial;
-  private readonly depth: THREE.MeshDepthMaterial;
-  private readonly animA: Float32Array;
-  private readonly animB: Float32Array;
-  private readonly look0: Float32Array;
-  private readonly look1: Float32Array;
-  private readonly look2: Float32Array;
+/** One instanced mesh of people and its per-person attributes. */
+class Batch {
+  readonly mesh: THREE.InstancedMesh;
+  readonly geo: THREE.BufferGeometry;
+  readonly animA: Float32Array;
+  readonly animB: Float32Array;
+  readonly look0: Float32Array;
+  readonly look1: Float32Array;
+  readonly look2: Float32Array;
   private readonly attrs: THREE.InstancedBufferAttribute[] = [];
-  private n = 0;
-  private readonly cache = new Map<
-    number,
-    { l: Look; d: ReturnType<typeof dress> }
-  >();
-  private readonly m = new THREE.Matrix4();
-  private readonly q = new THREE.Quaternion();
-  private readonly up = new THREE.Vector3(0, 1, 0);
-  private readonly p = new THREE.Vector3();
-  private readonly s = new THREE.Vector3(1, 1, 1);
+  n = 0;
 
   constructor(
     scene: THREE.Scene,
+    body: THREE.BufferGeometry,
     readonly max: number,
+    mat: THREE.Material,
+    depth: THREE.Material,
     shadows: boolean,
   ) {
-    const model = characterModel();
-    this.baked = model.baked;
-    this.geo = model.geometry.clone();
+    this.geo = body.clone();
     const inst = (k: number) => {
       const a = new THREE.InstancedBufferAttribute(
         new Float32Array(max * k),
@@ -1216,6 +1257,62 @@ export class Crowd {
     this.look0 = l0.array as Float32Array;
     this.look1 = l1.array as Float32Array;
     this.look2 = l2.array as Float32Array;
+    this.mesh = new THREE.InstancedMesh(this.geo, mat, max);
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mesh.customDepthMaterial = depth;
+    this.mesh.castShadow = shadows;
+    this.mesh.receiveShadow = false;
+    this.mesh.frustumCulled = false;
+    this.mesh.count = 0;
+    scene.add(this.mesh);
+  }
+
+  end(): void {
+    this.mesh.count = this.n;
+    this.mesh.instanceMatrix.needsUpdate = true;
+    for (const a of this.attrs) {
+      a.clearUpdateRanges();
+      a.addUpdateRange(0, this.n * a.itemSize);
+      a.needsUpdate = true;
+    }
+  }
+
+  dispose(): void {
+    this.mesh.removeFromParent();
+    this.geo.dispose();
+  }
+}
+
+export class Crowd {
+  private readonly near: Batch;
+  /** The far people (the near batch again if the model has no light version). */
+  private readonly far: Batch;
+  private readonly baked: Baked;
+  private readonly mat: THREE.MeshStandardMaterial;
+  private readonly depth: THREE.MeshDepthMaterial;
+  private eyeX = 0;
+  private eyeY = 0;
+  /** People nearer than this (m) get the detailed body; further off, the light one. */
+  private readonly nearReach: number;
+  private readonly cache = new Map<
+    number,
+    { l: Look; d: ReturnType<typeof dress> }
+  >();
+  private readonly m = new THREE.Matrix4();
+  private readonly q = new THREE.Quaternion();
+  private readonly up = new THREE.Vector3(0, 1, 0);
+  private readonly p = new THREE.Vector3();
+  private readonly s = new THREE.Vector3(1, 1, 1);
+
+  constructor(
+    scene: THREE.Scene,
+    readonly max: number,
+    shadows: boolean,
+    nearReach = 32,
+  ) {
+    const model = characterModel();
+    this.nearReach = nearReach;
+    this.baked = model.baked;
     const tex = this.baked.texture;
     this.mat = new THREE.MeshStandardMaterial({
       roughness: 0.72,
@@ -1238,19 +1335,27 @@ export class Crowd {
         .replace("#include <begin_vertex>", `${VERTEX_SKIN}\n${VERTEX_POS}`);
     };
     this.depth.customProgramCacheKey = () => "dp-crowd-depth";
-    this.mesh = new THREE.InstancedMesh(this.geo, this.mat, max);
-    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.mesh.customDepthMaterial = this.depth;
-    this.mesh.castShadow = shadows;
-    this.mesh.receiveShadow = false;
-    this.mesh.frustumCulled = false;
-    this.mesh.count = 0;
-    scene.add(this.mesh);
+    // the near batch holds the few close by; everyone else is far
+    const nearMax = model.far ? Math.min(max, 64) : max;
+    this.near = new Batch(
+      scene,
+      model.geometry,
+      nearMax,
+      this.mat,
+      this.depth,
+      shadows,
+    );
+    this.far = model.far
+      ? new Batch(scene, model.far, max, this.mat, this.depth, shadows)
+      : this.near;
   }
 
-  /** Triangles in one person (for the stats). */
-  get triangles(): number {
-    return (this.geo.getIndex()?.count ?? 0) / 3;
+  /** Triangles in one person, near and far (for the stats). */
+  get triangles(): { near: number; far: number } {
+    return {
+      near: (this.near.geo.getIndex()?.count ?? 0) / 3,
+      far: (this.far.geo.getIndex()?.count ?? 0) / 3,
+    };
   }
 
   private lookFor(p: PersonDraw): { l: Look; d: ReturnType<typeof dress> } {
@@ -1279,18 +1384,29 @@ export class Crowd {
     return v;
   }
 
-  begin(): void {
-    this.n = 0;
+  /** Starts a frame; people near (eyeX, eyeY) get the detailed body. */
+  begin(eyeX = 0, eyeY = 0): void {
+    this.near.n = 0;
+    this.far.n = 0;
+    this.eyeX = eyeX;
+    this.eyeY = eyeY;
   }
 
   add(p: PersonDraw): void {
-    if (this.n >= this.max) return;
-    const i = this.n++;
+    const dx = p.x - this.eyeX;
+    const dy = p.y - this.eyeY;
+    let B =
+      dx * dx + dy * dy < this.nearReach * this.nearReach
+        ? this.near
+        : this.far;
+    if (B.n >= B.max) B = B === this.near ? this.far : this.near;
+    if (B.n >= B.max) return;
+    const i = B.n++;
     const { l, d } = this.lookFor(p);
     this.q.setFromAxisAngle(this.up, p.heading);
     this.p.set(p.x, p.z, -p.y);
     this.m.compose(this.p, this.q, this.s);
-    this.mesh.setMatrixAt(i, this.m);
+    B.mesh.setMatrixAt(i, this.m);
     // which animation(s), where in them
     const R = this.baked.rows;
     // a walking stride is about 1.4 m, a running one about 3.5 m
@@ -1338,36 +1454,35 @@ export class Crowd {
       }
     }
     const o = i * 4;
-    this.animA[o] = a.start;
-    this.animA[o + 1] = a.frames;
-    this.animA[o + 2] = ta;
-    this.animA[o + 3] = w;
-    this.animB[o] = b.start;
-    this.animB[o + 1] = b.frames;
-    this.animB[o + 2] = tb;
-    this.look0[o] = pack(l.skin);
-    this.look0[o + 1] = pack(l.shirt);
-    this.look0[o + 2] = pack(l.pants);
-    this.look0[o + 3] = pack(l.shoes ?? 0x2b2b2b);
-    this.look1[o] = pack(l.hair);
-    this.look1[o + 1] = d.flags;
-    this.look1[o + 2] = l.height;
-    this.look1[o + 3] = l.build;
-    this.look2[o] = d.style;
-    this.look2[o + 1] = d.fem;
-    this.look2[o + 2] = a.loop ? 1 : 0;
-    this.look2[o + 3] = b.loop ? 1 : 0;
+    B.animA[o] = a.start;
+    B.animA[o + 1] = a.frames;
+    B.animA[o + 2] = ta;
+    B.animA[o + 3] = w;
+    B.animB[o] = b.start;
+    B.animB[o + 1] = b.frames;
+    B.animB[o + 2] = tb;
+    B.look0[o] = pack(l.skin);
+    B.look0[o + 1] = pack(l.shirt);
+    B.look0[o + 2] = pack(l.pants);
+    B.look0[o + 3] = pack(l.shoes ?? 0x2b2b2b);
+    B.look1[o] = pack(l.hair);
+    B.look1[o + 1] = d.flags;
+    B.look1[o + 2] = l.height;
+    B.look1[o + 3] = l.build;
+    B.look2[o] = d.style;
+    B.look2[o + 1] = d.fem;
+    B.look2[o + 2] = a.loop ? 1 : 0;
+    B.look2[o + 3] = b.loop ? 1 : 0;
   }
 
   end(): void {
-    this.mesh.count = this.n;
-    this.mesh.instanceMatrix.needsUpdate = true;
-    for (const a of this.attrs) a.needsUpdate = true;
+    this.near.end();
+    if (this.far !== this.near) this.far.end();
   }
 
   dispose(): void {
-    this.mesh.removeFromParent();
-    this.geo.dispose();
+    this.near.dispose();
+    if (this.far !== this.near) this.far.dispose();
     this.mat.dispose();
     this.depth.dispose();
     this.baked.texture.dispose();

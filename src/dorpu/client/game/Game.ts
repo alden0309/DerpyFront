@@ -34,6 +34,7 @@ import {
   type NetState,
 } from "../../engine/Protocol";
 import { planRoute, type RoutePlan } from "../../engine/Route";
+import { SIGNAL_CYCLE } from "../../engine/Signals";
 import { Pedestrians, Traffic } from "../../engine/Traffic";
 import { Wanted, type Crime } from "../../engine/Wanted";
 import { BODY_SECONDS, MAX_HP, WEAPONS } from "../../engine/Weapons";
@@ -47,7 +48,7 @@ import { buildCity, type City } from "./CityMesh";
 import { Crowd } from "./Crowd";
 import { Dialogue } from "./Dialogue";
 import { Effects } from "./Effects";
-import { clearCityEnv, setCityEnv } from "./Env";
+import { clearCityEnv, env, setCityEnv } from "./Env";
 import { GolfGame } from "./GolfGame";
 import { tierConfig, type TierConfig } from "./Graphics";
 import { headline, type HeadlineCause } from "./Headlines";
@@ -327,7 +328,7 @@ class Game implements GameHandle {
     this.scene.add(this.city.root);
     this.landmarks = buildLandmarks(this.world, this.shadows);
     this.scene.add(this.landmarks.root);
-    this.people = new Crowd(this.scene, 440, this.shadows);
+    this.people = new Crowd(this.scene, 440, this.shadows, this.gfx.peopleNear);
     this.cars = new CarRenderer(this.scene, 70, this.shadows);
     this.effects = new Effects(this.scene);
     this.effects.blood = this.settings.blood;
@@ -889,9 +890,10 @@ class Game implements GameHandle {
       });
     for (const e of this.remoteEnts)
       if (carEnt(e.kind)) out.push({ x: e.x, y: e.y, r: 2.2 });
-    // wrecked traffic stays where it stopped: others wait behind it
+    // traffic that's stopped (wrecked, at a red light, in a queue): the
+    // cars behind wait behind it, so queues form at the lights
     for (const t of this.traffic.movers)
-      if (t.visible && this.traffic.isDown(t.id))
+      if (t.visible && (t.speed < 0.5 || this.traffic.isDown(t.id)))
         out.push({ x: t.x, y: t.y, r: 2.2 });
     // a gunfight: everyone near freezes (a ring of blockers)
     if (scared) {
@@ -2442,6 +2444,9 @@ class Game implements GameHandle {
     const focus = toV3(me.x, me.y, me.z);
     this.updateCamera(dt);
     this.sky.update(this.clock + this.dayShift, focus, dt);
+    // the shaders' clock: the room's (the signal lamps run on it, like the
+    // traffic does); wrapped at a whole number of signal cycles
+    env.uTime.value = this.clock % (SIGNAL_CYCLE * 100);
     if (this.sky.updateEnv(this.renderer)) {
       this.cars.setEnv(this.sky.envMap);
       setCityEnv(this.sky.envMap);
@@ -2450,7 +2455,7 @@ class Game implements GameHandle {
     this.landmarks.update(this.clock, dt);
 
     // people
-    this.people.begin();
+    this.people.begin(this.camera.position.x, -this.camera.position.z);
     if (this.mode === "foot") {
       const w = this.walker;
       const sp = Math.hypot(w.vx, w.vy);

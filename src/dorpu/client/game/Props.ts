@@ -11,6 +11,7 @@
 
 import * as THREE from "three";
 import { hash, rng } from "../../engine/Rng";
+import { approachPhase } from "../../engine/Signals";
 import { inPoly, type Edge, type World } from "../../engine/World";
 import { SIDEWALK } from "../../engine/WorldData";
 import { Parts } from "./CarParts";
@@ -577,7 +578,7 @@ export function streetKit(
         const reach = e.half + 0.6;
         put("arm", at(corner.x, corner.y, 0, facing, 1, 1, reach));
         // the cross roads' lights run half a cycle apart
-        const phase = Math.abs(Math.cos(corner.heading)) > 0.707 ? 0 : 0.5;
+        const phase = approachPhase(world, e, n);
         const heads =
           e.kind === "art" ? [reach - 2.2, reach - 6.0] : [reach - 2.8];
         for (const off of heads) {
