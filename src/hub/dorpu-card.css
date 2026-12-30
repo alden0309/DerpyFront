@@ -1,0 +1,105 @@
+/* DTD: Derp Theft Dorpu's card on the Derp Land home: a Florida sunset,
+   the name slanted like a motel sign. */
+
+.dl-dorpu {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-height: 260px;
+  margin: -24px 0 48px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  background: #1b1030;
+  color: #fff4e6;
+  text-decoration: none;
+  transition:
+    border-color 0.2s ease,
+    transform 0.2s ease;
+}
+.dl-dorpu:hover {
+  border-color: rgba(255, 141, 106, 0.5);
+  transform: translateY(-2px);
+}
+.dl-dorpu:focus-visible {
+  outline: 2px solid #3fe0d0;
+  outline-offset: 4px;
+}
+.dl-dorpu-art {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.dl-dorpu-art .dp-art,
+.dl-dorpu-art svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.dl-dorpu-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(27, 16, 48, 0.92) 0%,
+    rgba(27, 16, 48, 0.55) 45%,
+    rgba(27, 16, 48, 0) 70%
+  );
+}
+.dl-dorpu-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  padding: 28px 30px;
+}
+.dl-dorpu-stamp {
+  align-self: flex-start;
+  padding: 5px 11px 4px;
+  border: 2px solid #ffd27a;
+  border-radius: 4px;
+  color: #ffd27a;
+  font-weight: 800;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transform: rotate(-2deg);
+}
+.dl-dorpu.open .dl-dorpu-stamp {
+  border-color: #3fe0d0;
+  color: #3fe0d0;
+}
+.dl-dorpu-title {
+  font-variation-settings: "wdth" 125;
+  font-weight: 900;
+  font-style: italic;
+  font-size: clamp(30px, 4.4vw, 52px);
+  line-height: 0.95;
+  text-shadow:
+    0 3px 0 #e2547a,
+    0 5px 0 #3a1840;
+  transform: skew(-6deg);
+}
+.dl-dorpu-line {
+  max-width: 34ch;
+  color: rgba(255, 244, 230, 0.78);
+  font-size: 15px;
+}
+.dl-dorpu-cta {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 9px 16px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, #e2547a, #ff8d6a);
+  color: #1b1030;
+  font-weight: 800;
+}
+@media (max-width: 700px) {
+  .dl-dorpu {
+    grid-template-columns: 1fr;
+    min-height: 220px;
+  }
+}

@@ -48,6 +48,7 @@ import {
   DerpyDbUnavailable,
   inTransaction,
 } from "./DerpyDb";
+import { dorpuRouter } from "./DerpyDorpu"; // DTD
 import {
   leaderboard,
   profile,
@@ -535,6 +536,9 @@ export function derpyApiRouter(): express.Router {
   // BASED (r19): Mr. Based. Only the accounts allowed to play get its story,
   // pictures and sound; everyone else gets Coming Soon.
   router.use("/based", basedRouter({ handle }));
+  // DTD: Derp Theft Dorpu, the same way: its map and story only go to the
+  // accounts that may play.
+  router.use("/dorpu", dorpuRouter({ handle }));
 
   // PROFILE (r26): badges, and profile pictures (uploads served from here).
   router.use("/badges", badgesRouter({ requireAccount }));

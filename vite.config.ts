@@ -444,6 +444,8 @@ export default defineConfig(({ mode }) => {
           conquest: path.resolve(__dirname, "conquest.html"),
           // BASED (r19): Mr. Based (no story inside; that comes from the API).
           based: path.resolve(__dirname, "based.html"),
+          // DTD: Derp Theft Dorpu (no map or story inside: the API has them).
+          dorpu: path.resolve(__dirname, "dorpu.html"),
         },
         output: {
           codeSplitting: {
@@ -480,6 +482,17 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
         },
         "/conquest/ws": {
+          target: "ws://localhost:3000",
+          ws: true,
+          changeOrigin: true,
+        },
+        // DTD: Derp Land's API and Derp Theft Dorpu's rooms, for working on
+        // dorpu.html under the dev server.
+        "/derpy/api": {
+          target: "http://localhost:3000",
+          changeOrigin: true,
+        },
+        "/dorpu/ws": {
           target: "ws://localhost:3000",
           ws: true,
           changeOrigin: true,

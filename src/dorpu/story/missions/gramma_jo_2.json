@@ -1,0 +1,38 @@
+{
+  "id": "gramma_jo_2",
+  "giver": "gramma_jo",
+  "chain": "gramma_jo",
+  "order": 2,
+  "title": "Repo Gramma",
+  "blurb": "Three snowbirds bought carts on Gramma Jo's \"pay whenever\" plan. Whenever came and went.",
+  "reward": { "money": 600, "headline": "Three Golf Carts Vanish From Downtown Driveways; Owners Vow to 'Write a Very Long Email'" },
+  "steps": [
+    { "k": "talk", "lines": [
+      { "who": "Gramma Jo", "say": "Snowbirds. Come down in November, buy a cart on my pay-whenever plan, fly home in April. Whenever never comes." },
+      { "who": "Gramma Jo", "say": "Three of 'em are still in town, parked downtown like they own the place. They don't. I do. Bring my carts home." }
+    ], "choices": [
+      { "text": "On it.", "set": { "nice": 0 } },
+      { "text": "What if they're nice people?", "set": { "nice": 1 } }
+    ] },
+    { "k": "if", "flag": "nice", "is": 0, "then": "go" },
+    { "k": "talk", "lines": [
+      { "who": "Gramma Jo", "say": "One of 'em called me 'sweetie' and asked if I was the cart lady's grandmother. Bring. My. Carts." }
+    ] },
+    { "k": "spawnCar", "label": "go", "id": "repo1", "model": 7, "color": 3829720, "at": { "poi": "eola_fountain", "dx": -95, "dy": 60 }, "heading": 1.57 },
+    { "k": "spawnCar", "id": "repo2", "model": 7, "color": 8114096, "at": { "poi": "opera", "dx": 40, "dy": 30 }, "heading": 0 },
+    { "k": "spawnCar", "id": "repo3", "model": 7, "color": 16765562, "at": { "poi": "city_hall", "dx": -60, "dy": -90 }, "heading": 3.14 },
+    { "k": "enter", "text": "Take back the blue cart near Lake Eola", "car": "repo1" },
+    { "k": "talk", "lines": [{ "who": "A snowbird", "say": "HEY! That's my cart! I'm calling my son-in-law. He's a notary!" }] },
+    { "k": "goto", "text": "Bring the blue cart back to Two-Wheels Golf Carts", "at": { "poi": "gramma_jo", "dx": 0, "dy": 22 }, "radius": 14, "car": "repo1" },
+    { "k": "enter", "text": "Take back the purple cart by the opera house", "car": "repo2" },
+    { "k": "talk", "lines": [{ "who": "Another snowbird", "say": "Excuse me! In Ohio we'd call the police! ...Also in Florida, I suppose." }] },
+    { "k": "goto", "text": "Bring the purple cart back to the lot", "at": { "poi": "gramma_jo", "dx": 0, "dy": 22 }, "radius": 14, "car": "repo2" },
+    { "k": "enter", "text": "Take back the yellow cart north of City Hall", "car": "repo3" },
+    { "k": "talk", "lines": [{ "who": "The last snowbird", "say": "Fine! Take it! I'm going back to Michigan where the carts respect you!" }] },
+    { "k": "goto", "text": "Bring the yellow cart back to the lot", "at": { "poi": "gramma_jo", "dx": 0, "dy": 22 }, "radius": 14, "car": "repo3" },
+    { "k": "talk", "lines": [
+      { "who": "Gramma Jo", "say": "All three! Not a scratch. Well. One scratch. I'll call it 'patina'." }
+    ] },
+    { "k": "end" }
+  ]
+}

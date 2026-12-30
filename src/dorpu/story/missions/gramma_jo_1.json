@@ -1,0 +1,44 @@
+{
+  "id": "gramma_jo_1",
+  "giver": "gramma_jo",
+  "chain": "gramma_jo",
+  "order": 1,
+  "title": "Test Drive",
+  "blurb": "Get a souped-up golf cart to the Sunset Shuffle Retirement Village before its battery dies.",
+  "reward": { "money": 350, "headline": "Golf Cart Reaches Retirement Village at 38 MPH; Residents 'Have Never Seen Anything So Fast'" },
+  "steps": [
+    { "k": "talk", "lines": [
+      { "who": "Gramma Jo", "say": "Well, look what the 3 o'clock storm blew in. You need work? I need a driver who isn't eighty." },
+      { "who": "Gramma Jo", "say": "Forty years a stunt driver. Two hips, both titanium. Now I sell golf carts on Orange Blossom Trail. Life comes at you fast. Not as fast as me." }
+    ], "choices": [
+      { "text": "I can drive anything.", "set": { "brag": 1 } },
+      { "text": "Is this legal?", "set": { "careful": 1 } },
+      { "text": "Do you have air conditioning in there?", "set": { "ac": 1 } }
+    ] },
+    { "k": "if", "flag": "careful", "is": 1, "then": "legal" },
+    { "k": "if", "flag": "ac", "is": 1, "then": "ac" },
+    { "k": "talk", "lines": [
+      { "who": "Gramma Jo", "say": "Anything? Ha. Last fella said that drove a cart into Lake Mann. The gator kept the cart." }
+    ] },
+    { "k": "if", "flag": "brag", "is": 1, "then": "job" },
+    { "k": "talk", "label": "legal", "lines": [
+      { "who": "Gramma Jo", "say": "Legal-ish. Golf carts are street legal on roads under thirty-five. This one does thirty-eight. Don't tell anybody." }
+    ] },
+    { "k": "if", "flag": "careful", "is": 1, "then": "job" },
+    { "k": "talk", "label": "ac", "lines": [
+      { "who": "Gramma Jo", "say": "In the office? No. In the cart? Also no. This is Florida, baby. You sweat, you live." }
+    ] },
+    { "k": "spawnCar", "label": "job", "id": "cart", "model": 7, "color": 15890088, "at": { "poi": "gramma_jo", "dx": 0, "dy": 24 }, "heading": 0 },
+    { "k": "talk", "lines": [
+      { "who": "Gramma Jo", "say": "That's the Turbo Shuffle 3000. Top speed: alarming. Battery: optimistic." },
+      { "who": "Gramma Jo", "say": "The Sunset Shuffle retirement village bought it for their shuffleboard captain. Get it there before the battery quits. Go!" }
+    ] },
+    { "k": "enter", "text": "Get in the Turbo Shuffle 3000", "car": "cart" },
+    { "k": "goto", "text": "Deliver the cart to the Sunset Shuffle Retirement Village before the battery dies", "at": { "poi": "sunset_shuffle", "dy": 22 }, "radius": 14, "car": "cart", "timer": 90, "failText": "The battery died. Gramma Jo will hear about this." },
+    { "k": "talk", "lines": [
+      { "who": "Shuffleboard Captain Earl", "say": "Is that it? Is that my cart? DORIS! DORIS, THE CART IS HERE!" },
+      { "who": "Gramma Jo (on the phone)", "say": "The battery held? Ha! Come back to the lot. I've got more work, and none of it's legal-ish." }
+    ] },
+    { "k": "end" }
+  ]
+}

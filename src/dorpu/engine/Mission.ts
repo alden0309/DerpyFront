@@ -1,0 +1,389 @@
+// DTD: side quests. A quest is a script of steps (talk, get in, go there,
+// chase, take down, collect, jump, lose the police...), written as data
+// on the server (src/dorpu/story/missions, gated like the map) and run
+// here: a small state machine that reads what's happening in the world
+// (the "facts" the game gathers each frame) and says what should happen
+// next (show this line, spawn that car, put a marker there, pay out).
+// Nothing in it knows three.js or the network, so the tests drive it
+// directly. In co-op the player who started the quest runs it; the others
+// see its objectives, and any of them can complete a step.
+
+export type Place =
+  | { poi: string; dx?: number; dy?: number }
+  | { x: number; y: number };
+
+export interface Line {
+  who: string;
+  say: string;
+}
+
+export interface Choice {
+  text: string;
+  /** Flags to set when it's chosen. */
+  set?: Record<string, number>;
+  /** A step label to jump to. */
+  goto?: string;
+}
+
+export type StepDef =
+  | { k: "talk"; label?: string; lines: Line[]; choices?: Choice[] }
+  | {
+      k: "spawnCar";
+      label?: string;
+      id: string;
+      model: number;
+      color?: number;
+      at: Place;
+      heading?: number;
+      driver?: "goon" | "snowbird" | "npc";
+      flee?: boolean;
+    }
+  | {
+      k: "spawnNpcs";
+      label?: string;
+      group: string;
+      at: Place;
+      count: number;
+      kind: "goon" | "worker" | "snowbird";
+      armed?: boolean;
+    }
+  | { k: "enter"; label?: string; text: string; car: string }
+  | {
+      k: "goto";
+      label?: string;
+      text: string;
+      at: Place;
+      radius?: number;
+      car?: string;
+      timer?: number;
+      failText?: string;
+    }
+  | {
+      k: "chase";
+      label?: string;
+      text: string;
+      car: string;
+      timer?: number;
+      failText?: string;
+    }
+  | { k: "defeat"; label?: string; text: string; group: string }
+  | { k: "collect"; label?: string; text: string; at: Place[]; radius?: number }
+  | {
+      k: "stunt";
+      label?: string;
+      text: string;
+      car?: string;
+      air: number;
+      ramp?: Place;
+      rampHeading?: number;
+    }
+  | { k: "lose"; label?: string; text: string; stars: number }
+  | {
+      k: "cutscene";
+      label?: string;
+      shots: {
+        at: Place;
+        look: Place;
+        height?: number;
+        seconds: number;
+        caption?: string;
+      }[];
+    }
+  | {
+      k: "if";
+      label?: string;
+      flag: string;
+      is: number;
+      then: string;
+      else?: string;
+    }
+  | { k: "end"; label?: string };
+
+export interface MissionDef {
+  id: string;
+  giver: string;
+  /** Quests in a chain unlock one after another. */
+  chain: string;
+  order: number;
+  title: string;
+  blurb: string;
+  reward: { money: number; headline?: string };
+  steps: StepDef[];
+}
+
+/** What's going on in the world this frame, as the quest needs to know it. */
+export interface Facts {
+  /** Every player in the quest (this one and friends): where they are, and the quest car they're in. */
+  players: { x: number; y: number; car: string | null; air: number }[];
+  /** Quest cars: where they are and whether they're wrecked or stopped. */
+  cars: Record<
+    string,
+    { x: number; y: number; wrecked: boolean; stopped: boolean }
+  >;
+  /** Quest NPCs left standing, by group. */
+  standing: Record<string, number>;
+  stars: number;
+  /** Place lookup (POIs and offsets). */
+  place(p: Place): { x: number; y: number };
+}
+
+/** What the game should do now. */
+export type Command =
+  | { c: "say"; lines: Line[]; choices: Choice[] }
+  | {
+      c: "objective";
+      text: string;
+      marker: { x: number; y: number; r: number } | null;
+      timer: number | null;
+    }
+  | { c: "spawnCar"; def: Extract<StepDef, { k: "spawnCar" }> }
+  | { c: "spawnNpcs"; def: Extract<StepDef, { k: "spawnNpcs" }> }
+  | { c: "ramp"; at: { x: number; y: number }; heading: number }
+  | { c: "cutscene"; def: Extract<StepDef, { k: "cutscene" }> }
+  | { c: "passed"; money: number; headline: string | null }
+  | { c: "failed"; why: string };
+
+export type RunState = "running" | "talking" | "cutscene" | "passed" | "failed";
+
+export class MissionRun {
+  step = 0;
+  state: RunState = "running";
+  readonly flags: Record<string, number> = {};
+  /** Seconds left on the current step's timer, if it has one. */
+  timer: number | null = null;
+  /** Collect steps: which items are taken. */
+  private taken = new Set<number>();
+  private entered = false;
+  private bestAir = 0;
+
+  constructor(readonly def: MissionDef) {}
+
+  private labelIndex(label: string): number {
+    const i = this.def.steps.findIndex((s) => s.label === label);
+    if (i < 0) throw new Error(`no step labelled ${label} in ${this.def.id}`);
+    return i;
+  }
+
+  /** Starts the quest: the commands for its first step(s). */
+  start(f: Facts): Command[] {
+    this.step = 0;
+    return this.enter(f);
+  }
+
+  /** Into the current step: what it shows or spawns. Instant steps run on. */
+  private enter(f: Facts): Command[] {
+    const out: Command[] = [];
+    for (let guard = 0; guard < 100; guard++) {
+      const s = this.def.steps[this.step];
+      this.timer = null;
+      this.taken = new Set();
+      this.entered = false;
+      this.bestAir = 0;
+      if (!s || s.k === "end") {
+        this.state = "passed";
+        out.push({
+          c: "passed",
+          money: this.def.reward.money,
+          headline: this.def.reward.headline ?? null,
+        });
+        return out;
+      }
+      switch (s.k) {
+        case "talk":
+          this.state = "talking";
+          out.push({ c: "say", lines: s.lines, choices: s.choices ?? [] });
+          return out;
+        case "spawnCar":
+          out.push({ c: "spawnCar", def: s });
+          this.step++;
+          continue;
+        case "spawnNpcs":
+          out.push({ c: "spawnNpcs", def: s });
+          this.step++;
+          continue;
+        case "if":
+          this.step =
+            (this.flags[s.flag] ?? 0) === s.is
+              ? this.labelIndex(s.then)
+              : s.else
+                ? this.labelIndex(s.else)
+                : this.step + 1;
+          continue;
+        case "cutscene":
+          this.state = "cutscene";
+          out.push({ c: "cutscene", def: s });
+          return out;
+        default: {
+          this.state = "running";
+          if ("timer" in s && s.timer) this.timer = s.timer;
+          if (s.k === "stunt" && s.ramp)
+            out.push({
+              c: "ramp",
+              at: f.place(s.ramp),
+              heading: s.rampHeading ?? 0,
+            });
+          out.push(this.objective(f));
+          return out;
+        }
+      }
+    }
+    throw new Error(`quest ${this.def.id} loops`);
+  }
+
+  /** The current objective, with its marker. */
+  objective(f: Facts): Command {
+    const s = this.def.steps[this.step];
+    let marker: { x: number; y: number; r: number } | null = null;
+    let text = "";
+    switch (s?.k) {
+      case "goto":
+        marker = { ...f.place(s.at), r: s.radius ?? 12 };
+        text = s.text;
+        break;
+      case "enter": {
+        const c = f.cars[s.car];
+        marker = c ? { x: c.x, y: c.y, r: 4 } : null;
+        text = s.text;
+        break;
+      }
+      case "chase": {
+        const c = f.cars[s.car];
+        marker = c ? { x: c.x, y: c.y, r: 6 } : null;
+        text = s.text;
+        break;
+      }
+      case "collect": {
+        const left = s.at
+          .map((p, i) => ({ p, i }))
+          .filter((x) => !this.taken.has(x.i));
+        const first = left[0];
+        marker = first ? { ...f.place(first.p), r: s.radius ?? 3 } : null;
+        text = `${s.text} (${s.at.length - left.length}/${s.at.length})`;
+        break;
+      }
+      case "stunt":
+        marker = s.ramp ? { ...f.place(s.ramp), r: 8 } : null;
+        text = s.text;
+        break;
+      case "defeat":
+      case "lose":
+        text = s.text;
+        break;
+    }
+    return { c: "objective", text, marker, timer: this.timer };
+  }
+
+  /** Each frame: checks the current step; returns any commands. */
+  update(dt: number, f: Facts): Command[] {
+    if (this.state !== "running") return [];
+    const s = this.def.steps[this.step];
+    if (!s) return [];
+    if (this.timer !== null) {
+      this.timer -= dt;
+      if (this.timer <= 0)
+        return this.fail(
+          "failText" in s && s.failText ? s.failText : "Out of time.",
+        );
+    }
+    const near = (p: Place, r: number, car?: string) => {
+      const at = f.place(p);
+      return f.players.some(
+        (pl) =>
+          Math.hypot(pl.x - at.x, pl.y - at.y) <= r && (!car || pl.car === car),
+      );
+    };
+    let done = false;
+    switch (s.k) {
+      case "enter":
+        if (f.cars[s.car]?.wrecked) return this.fail("The car's wrecked.");
+        done = f.players.some((p) => p.car === s.car);
+        break;
+      case "goto":
+        if (s.car && f.cars[s.car]?.wrecked)
+          return this.fail("The car's wrecked.");
+        if (s.car && !f.players.some((p) => p.car === s.car) && this.entered) {
+          // out of the quest car: point back at it
+        }
+        done = near(s.at, s.radius ?? 12, s.car);
+        break;
+      case "chase": {
+        const c = f.cars[s.car];
+        done = !c || c.wrecked || c.stopped;
+        break;
+      }
+      case "defeat":
+        done = (f.standing[s.group] ?? 0) === 0;
+        break;
+      case "collect": {
+        s.at.forEach((p, i) => {
+          if (!this.taken.has(i) && near(p, s.radius ?? 3)) this.taken.add(i);
+        });
+        done = this.taken.size === s.at.length;
+        if (!done) return [this.objective(f)];
+        break;
+      }
+      case "stunt": {
+        for (const p of f.players)
+          if (!s.car || p.car === s.car)
+            this.bestAir = Math.max(this.bestAir, p.air);
+        done = this.bestAir >= s.air;
+        break;
+      }
+      case "lose":
+        if (f.stars > 0) this.entered = true;
+        done = this.entered && f.stars === 0;
+        if (!this.entered && s.stars === 0) done = true;
+        break;
+    }
+    if (!done) return [];
+    this.step++;
+    return this.enter(f);
+  }
+
+  /** The talk (or cutscene) finished, with the choice made (index), if any. */
+  advance(f: Facts, choice = -1): Command[] {
+    if (this.state !== "talking" && this.state !== "cutscene") return [];
+    const s = this.def.steps[this.step];
+    if (s.k === "talk" && s.choices && s.choices.length) {
+      const c = s.choices[Math.max(0, Math.min(s.choices.length - 1, choice))];
+      if (c.set) Object.assign(this.flags, c.set);
+      this.step = c.goto ? this.labelIndex(c.goto) : this.step + 1;
+    } else this.step++;
+    this.state = "running";
+    return this.enter(f);
+  }
+
+  /** Something went wrong outside the steps (the player went down, say). */
+  fail(why: string): Command[] {
+    this.state = "failed";
+    return [{ c: "failed", why }];
+  }
+}
+
+/** A choice from everyone's votes: the most votes; a tie goes to the host. */
+export function tally(
+  votes: Map<number, number>,
+  host: number,
+  options: number,
+): number {
+  const count = new Array<number>(options).fill(0);
+  for (const v of votes.values()) if (v >= 0 && v < options) count[v]++;
+  const best = Math.max(...count);
+  const tied = count.map((n, i) => (n === best ? i : -1)).filter((i) => i >= 0);
+  if (tied.length === 1) return tied[0];
+  const hostVote = votes.get(host);
+  if (hostVote !== undefined && tied.includes(hostVote)) return hostVote;
+  return tied[0];
+}
+
+/** Which quests a giver offers now: the next in each chain not yet done. */
+export function available(
+  all: MissionDef[],
+  done: Set<string>,
+  giver: string,
+): MissionDef | null {
+  const chain = all
+    .filter((m) => m.giver === giver)
+    .sort((a, b) => a.order - b.order);
+  return chain.find((m) => !done.has(m.id)) ?? null;
+}
