@@ -261,9 +261,9 @@ export function settingsForm(
     <label class="dp-row">
       <span
         >Graphics<small
-          >Auto picks one for your graphics card. Low drops shadows and
-          effects for speed; High adds contact shadows and sharper sun
-          shadows. Applies the next time you enter the city.</small
+          >Auto picks one for your graphics card. Low drops shadows and effects
+          for speed; High adds contact shadows and sharper sun shadows. Applies
+          the next time you enter the city.</small
         ></span
       >
       <select

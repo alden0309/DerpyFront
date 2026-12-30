@@ -39,10 +39,10 @@ function geometryOf(pr: Proto): THREE.BufferGeometry {
   g.setAttribute("position", new THREE.Float32BufferAttribute(pr.pos, 3));
   g.setAttribute("normal", new THREE.Float32BufferAttribute(pr.nor, 3));
   g.setAttribute("color", new THREE.Float32BufferAttribute(pr.col, 3));
-  if (pr.tag) g.setAttribute("aLamp", new THREE.Float32BufferAttribute(pr.tag, 1));
+  if (pr.tag)
+    g.setAttribute("aLamp", new THREE.Float32BufferAttribute(pr.tag, 1));
   return g;
 }
-
 
 const UP3 = new THREE.Vector3(0, 1, 0);
 
@@ -95,7 +95,6 @@ class Merge {
   }
 }
 
-
 const M = new THREE.Matrix4();
 const Q = new THREE.Quaternion();
 const P = new THREE.Vector3();
@@ -126,17 +125,29 @@ function prototypes() {
     p.add(cyl(0.16, 0.16, 0.06, 10), 0xc9a227);
     p.add(cyl(0.12, 0.13, 0.5, 10).translate(0, 0.06, 0), 0xf2c230);
     p.add(
-      new THREE.SphereGeometry(0.13, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.56, 0),
+      new THREE.SphereGeometry(
+        0.13,
+        10,
+        6,
+        0,
+        Math.PI * 2,
+        0,
+        Math.PI / 2,
+      ).translate(0, 0.56, 0),
       0x2f7a3a,
     );
     p.add(cyl(0.03, 0.03, 0.06, 6).translate(0, 0.68, 0), 0x2f7a3a);
     for (const s of [-1, 1])
       p.add(
-        cyl(0.05, 0.05, 0.12, 8).rotateZ((s * Math.PI) / 2).translate(s * 0.12, 0.38, 0),
+        cyl(0.05, 0.05, 0.12, 8)
+          .rotateZ((s * Math.PI) / 2)
+          .translate(s * 0.12, 0.38, 0),
         0x2f7a3a,
       );
     p.add(
-      cyl(0.065, 0.065, 0.1, 8).rotateX(Math.PI / 2).translate(0, 0.36, 0.13),
+      cyl(0.065, 0.065, 0.1, 8)
+        .rotateX(Math.PI / 2)
+        .translate(0, 0.36, 0.13),
       0x2f7a3a,
     );
   });
@@ -145,7 +156,8 @@ function prototypes() {
     const iron = 0x2a2a2c;
     p.box(-0.9, 0.42, -0.26, 0.9, 0.48, 0.12, wood);
     p.box(-0.9, 0.58, 0.18, 0.9, 0.9, 0.24, wood);
-    for (const x of [-0.75, 0.75]) p.box(x - 0.03, 0, -0.22, x + 0.03, 0.9, 0.2, iron);
+    for (const x of [-0.75, 0.75])
+      p.box(x - 0.03, 0, -0.22, x + 0.03, 0.9, 0.2, iron);
   });
   const bin = proto((p) => {
     p.add(cyl(0.28, 0.25, 0.92, 10), 0x2f4a3a);
@@ -153,7 +165,9 @@ function prototypes() {
   });
   const mailbox = proto((p) => {
     const blue = 0x2b4f9e;
-    for (const x of [-0.2, 0.2]) for (const z of [-0.2, 0.2]) p.box(x - 0.03, 0, z - 0.03, x + 0.03, 0.22, z + 0.03, 0x1f2a44);
+    for (const x of [-0.2, 0.2])
+      for (const z of [-0.2, 0.2])
+        p.box(x - 0.03, 0, z - 0.03, x + 0.03, 0.22, z + 0.03, 0x1f2a44);
     p.box(-0.26, 0.22, -0.26, 0.26, 0.95, 0.26, blue);
     p.add(
       new THREE.CylinderGeometry(0.26, 0.26, 0.52, 12, 1, false, 0, Math.PI)
@@ -174,7 +188,9 @@ function prototypes() {
   });
   const shelter = proto((p) => {
     const frame = 0x3b4248;
-    for (const x of [-1.8, 1.8]) for (const z of [-0.7, 0.7]) p.box(x - 0.05, 0, z - 0.05, x + 0.05, 2.5, z + 0.05, frame);
+    for (const x of [-1.8, 1.8])
+      for (const z of [-0.7, 0.7])
+        p.box(x - 0.05, 0, z - 0.05, x + 0.05, 2.5, z + 0.05, frame);
     p.box(-1.95, 2.5, -0.85, 1.95, 2.62, 0.85, 0xdfe3e6);
     // the back glass, and an ad panel at one end (a bright blank card)
     p.box(-1.8, 0.25, 0.66, 1.8, 2.3, 0.7, 0x9fb7c6);
@@ -182,7 +198,8 @@ function prototypes() {
     p.box(1.745, 0.35, -0.5, 1.75, 2.05, 0.5, 0x7ec8c0);
     // a bench inside
     p.box(-1.2, 0.44, 0.3, 1.2, 0.5, 0.62, 0x6d7378);
-    for (const x of [-1.0, 1.0]) p.box(x - 0.04, 0, 0.42, x + 0.04, 0.44, 0.5, frame);
+    for (const x of [-1.0, 1.0])
+      p.box(x - 0.04, 0, 0.42, x + 0.04, 0.44, 0.5, frame);
     // the stop's sign, out by the kerb
     p.box(-2.6, 0, -0.55, -2.54, 2.9, -0.49, 0x8a9096);
     p.box(-2.58, 2.3, -0.84, -2.56, 2.9, -0.2, 0x2b5fb0);
@@ -198,7 +215,9 @@ function prototypes() {
   // the mast arm: 1 m long along +z, scaled to the road
   const arm = proto((p) => {
     p.add(
-      new THREE.CylinderGeometry(0.08, 0.1, 1, 8).rotateX(Math.PI / 2).translate(0, 6.0, 0.5),
+      new THREE.CylinderGeometry(0.08, 0.1, 1, 8)
+        .rotateX(Math.PI / 2)
+        .translate(0, 6.0, 0.5),
       0x6a6f75,
     );
   });
@@ -218,7 +237,9 @@ function prototypes() {
     for (let k = 0; k < 3; k++) {
       const before = p.pos.length;
       p.add(
-        new THREE.CircleGeometry(0.11, 12).rotateY(Math.PI / 2).translate(0.145, -0.17 - k * 0.3, 0),
+        new THREE.CircleGeometry(0.11, 12)
+          .rotateY(Math.PI / 2)
+          .translate(0.145, -0.17 - k * 0.3, 0),
         [0xff2a1a, 0xffa51a, 0x2aff7a][k],
       );
       for (let i = before; i < p.pos.length; i += 3) tags.push(k);
@@ -233,15 +254,21 @@ function prototypes() {
   const stop = proto((p) => {
     p.box(-0.03, 0, -0.03, 0.03, 2.6, 0.03, 0x8a9096);
     p.add(
-      new THREE.CircleGeometry(0.38, 8, Math.PI / 8).rotateY(Math.PI / 2).translate(0.04, 2.3, 0),
+      new THREE.CircleGeometry(0.38, 8, Math.PI / 8)
+        .rotateY(Math.PI / 2)
+        .translate(0.04, 2.3, 0),
       0xc8202a,
     );
     p.add(
-      new THREE.CircleGeometry(0.33, 8, Math.PI / 8).rotateY(Math.PI / 2).translate(0.045, 2.3, 0),
+      new THREE.CircleGeometry(0.33, 8, Math.PI / 8)
+        .rotateY(Math.PI / 2)
+        .translate(0.045, 2.3, 0),
       0xd82a32,
     );
     p.add(
-      new THREE.CircleGeometry(0.38, 8, Math.PI / 8).rotateY(-Math.PI / 2).translate(0.035, 2.3, 0),
+      new THREE.CircleGeometry(0.38, 8, Math.PI / 8)
+        .rotateY(-Math.PI / 2)
+        .translate(0.035, 2.3, 0),
       0xa0a4a8,
     );
   });
@@ -266,13 +293,33 @@ function prototypes() {
     p.add(cyl(0.3, 0.3, 0.06, 10).translate(0.36, 8.5, 0), 0x6f757a);
   });
   const shrub = proto((p) => {
-    p.add(new THREE.IcosahedronGeometry(0.62, 0).scale(1, 0.7, 1).translate(0, 0.38, 0), 0xffffff);
-    p.add(new THREE.IcosahedronGeometry(0.42, 0).scale(1, 0.75, 1).translate(0.4, 0.3, 0.2), 0xe6e6e6);
+    p.add(
+      new THREE.IcosahedronGeometry(0.62, 0)
+        .scale(1, 0.7, 1)
+        .translate(0, 0.38, 0),
+      0xffffff,
+    );
+    p.add(
+      new THREE.IcosahedronGeometry(0.42, 0)
+        .scale(1, 0.75, 1)
+        .translate(0.4, 0.3, 0.2),
+      0xe6e6e6,
+    );
   });
   // 1.6 m of clipped hedge: rounded lumps, a little uneven
   const hedge = proto((p) => {
-    p.add(new THREE.IcosahedronGeometry(0.62, 1).scale(1.05, 0.95, 0.72).translate(-0.35, 0.62, 0), 0xffffff);
-    p.add(new THREE.IcosahedronGeometry(0.6, 1).scale(1.05, 1.0, 0.7).translate(0.4, 0.6, 0.02), 0xeeeeee);
+    p.add(
+      new THREE.IcosahedronGeometry(0.62, 1)
+        .scale(1.05, 0.95, 0.72)
+        .translate(-0.35, 0.62, 0),
+      0xffffff,
+    );
+    p.add(
+      new THREE.IcosahedronGeometry(0.6, 1)
+        .scale(1.05, 1.0, 0.7)
+        .translate(0.4, 0.6, 0.02),
+      0xeeeeee,
+    );
     p.box(-0.8, 0.0, -0.36, 0.8, 0.5, 0.36, 0xd8d8d8);
   });
   // one 2.4 m fence panel (along x) and its post
@@ -369,11 +416,15 @@ export function streetKit(
   const lampAt: { m: THREE.Matrix4; phase: number }[] = [];
   const put = (kind: Kind, m: THREE.Matrix4, tint?: THREE.Color) =>
     placed.push({ kind, m: m.clone(), tint: tint?.getHex() });
-  const tiles = new Map<string, { kerbs: Merge; paint: Merge; wires: number[] }>();
+  const tiles = new Map<
+    string,
+    { kerbs: Merge; paint: Merge; wires: number[] }
+  >();
   const T = (x: number, y: number) => {
     const k = keyOf(x, y);
     let t = tiles.get(k);
-    if (!t) tiles.set(k, (t = { kerbs: new Merge(), paint: new Merge(), wires: [] }));
+    if (!t)
+      tiles.set(k, (t = { kerbs: new Merge(), paint: new Merge(), wires: [] }));
     return t;
   };
   const data = world.data;
@@ -405,16 +456,22 @@ export function streetKit(
     if (s1 - s0 < 2) continue;
     // sample at the polyline's points (and the cut ends)
     const ss = [s0];
-    for (let i = 0; i < e.cum.length; i++) if (e.cum[i] > s0 && e.cum[i] < s1) ss.push(e.cum[i]);
+    for (let i = 0; i < e.cum.length; i++)
+      if (e.cum[i] > s0 && e.cum[i] < s1) ss.push(e.cum[i]);
     ss.push(s1);
     for (const side of [-1, 1]) {
       const mid = world.pointOn(e, (s0 + s1) / 2, 0);
       const tk = T(mid.x, mid.y);
-      let prev: { a: [number, number]; b: [number, number]; h: number } | null = null;
+      let prev: { a: [number, number]; b: [number, number]; h: number } | null =
+        null;
       for (const s of ss) {
         const a = world.pointOn(e, s, side * (e.half - 0.02));
         const b = world.pointOn(e, s, side * (e.half + 0.22));
-        const cur = { a: [a.x, a.y] as [number, number], b: [b.x, b.y] as [number, number], h: a.heading };
+        const cur = {
+          a: [a.x, a.y] as [number, number],
+          b: [b.x, b.y] as [number, number],
+          h: a.heading,
+        };
         if (prev) {
           // its top
           tk.kerbs.quad4(
@@ -471,7 +528,11 @@ export function streetKit(
         const b = world.pointOn(e, sAt(r0 + cw), lat);
         const a2 = world.pointOn(e, sAt(r0), lat + 0.55);
         const b2 = world.pointOn(e, sAt(r0 + cw), lat + 0.55);
-        t.paint.quad([a.x, a.y, b.x, b.y, b2.x, b2.y, a2.x, a2.y], 0.115, WHITE);
+        t.paint.quad(
+          [a.x, a.y, b.x, b.y, b2.x, b2.y, a2.x, a2.y],
+          0.115,
+          WHITE,
+        );
       }
       // the stop line, across the arriving lanes
       {
@@ -482,7 +543,11 @@ export function streetKit(
         const b = world.pointOn(e, sAt(s), l1);
         const a2 = world.pointOn(e, sAt(s + 0.45), l0);
         const b2 = world.pointOn(e, sAt(s + 0.45), l1);
-        t.paint.quad([a.x, a.y, b.x, b.y, b2.x, b2.y, a2.x, a2.y], 0.115, WHITE);
+        t.paint.quad(
+          [a.x, a.y, b.x, b.y, b2.x, b2.y, a2.x, a2.y],
+          0.115,
+          WHITE,
+        );
       }
       // arrows in the arriving lanes
       const lanes = e.kind === "art" ? [2.0, 6.0] : [2.75];
@@ -513,7 +578,8 @@ export function streetKit(
         put("arm", at(corner.x, corner.y, 0, facing, 1, 1, reach));
         // the cross roads' lights run half a cycle apart
         const phase = Math.abs(Math.cos(corner.heading)) > 0.707 ? 0 : 0.5;
-        const heads = e.kind === "art" ? [reach - 2.2, reach - 6.0] : [reach - 2.8];
+        const heads =
+          e.kind === "art" ? [reach - 2.2, reach - 6.0] : [reach - 2.8];
         for (const off of heads) {
           const hx = corner.x + Math.sin(facing) * off;
           const hy = corner.y - Math.cos(facing) * off;
@@ -541,7 +607,13 @@ export function streetKit(
     if (s1 <= s0) continue;
     const dt = inDowntown(e.pts[0], e.pts[1]);
     // +x toward the road (turned by `turn`)
-    const along = (kind: Kind, s: number, side: number, lat: number, turn = 0) => {
+    const along = (
+      kind: Kind,
+      s: number,
+      side: number,
+      lat: number,
+      turn = 0,
+    ) => {
       const p = world.pointOn(e, s, side * (e.half + lat));
       if (!clear(p.x, p.y)) return;
       const head = p.heading + (side > 0 ? Math.PI / 2 : -Math.PI / 2) + turn;
@@ -585,7 +657,10 @@ export function streetKit(
       // the crossarm across the line's run
       put("pole", at(p.x, p.y, 0, p.heading));
       if (r() < 0.25)
-        put("transformer", at(p.x, p.y, 0, p.heading + (side > 0 ? -Math.PI / 2 : Math.PI / 2)));
+        put(
+          "transformer",
+          at(p.x, p.y, 0, p.heading + (side > 0 ? -Math.PI / 2 : Math.PI / 2)),
+        );
       const ends = [-1.0, 0, 1.0].map((z) => {
         const lx = p.x + Math.sin(p.heading) * z;
         const ly = p.y - Math.cos(p.heading) * z;
@@ -602,8 +677,12 @@ export function streetKit(
             const u0 = k / segs;
             const u1 = (k + 1) / segs;
             t.wires.push(
-              a.x + (b.x - a.x) * u0, a.y + (b.y - a.y) * u0 - sag(u0), a.z + (b.z - a.z) * u0,
-              a.x + (b.x - a.x) * u1, a.y + (b.y - a.y) * u1 - sag(u1), a.z + (b.z - a.z) * u1,
+              a.x + (b.x - a.x) * u0,
+              a.y + (b.y - a.y) * u0 - sag(u0),
+              a.z + (b.z - a.z) * u0,
+              a.x + (b.x - a.x) * u1,
+              a.y + (b.y - a.y) * u1 - sag(u1),
+              a.z + (b.z - a.z) * u1,
             );
           }
         }
@@ -735,7 +814,10 @@ export function streetKit(
     let wires: THREE.BufferGeometry | null = null;
     if (t.wires.length) {
       wires = new THREE.BufferGeometry();
-      wires.setAttribute("position", new THREE.Float32BufferAttribute(t.wires, 3));
+      wires.setAttribute(
+        "position",
+        new THREE.Float32BufferAttribute(t.wires, 3),
+      );
       wires.computeBoundingSphere();
     }
     out.set(k, { kerbs: t.kerbs.build(), paint: t.paint.build(), wires });

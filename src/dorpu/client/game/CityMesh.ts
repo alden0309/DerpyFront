@@ -30,8 +30,8 @@ import {
   wireMaterial,
 } from "./Props";
 import { SIGN_COLS, SIGN_COUNT, signMaterial } from "./Storefronts";
-import { CROWN_GREENS, OAK, PINE, ROYAL, SABAL, treeShapes } from "./Trees";
 import { canvasTexture, speckle } from "./Three";
+import { CROWN_GREENS, OAK, PINE, ROYAL, SABAL, treeShapes } from "./Trees";
 
 export const TILE = 400;
 
@@ -85,7 +85,11 @@ interface Tile {
   group: THREE.Group;
   detail: THREE.Group;
   /** Its trees' meshes, to swap between the near and far shapes. */
-  treeMeshes: { kind: number; trunk: THREE.InstancedMesh; crown: THREE.InstancedMesh }[];
+  treeMeshes: {
+    kind: number;
+    trunk: THREE.InstancedMesh;
+    crown: THREE.InstancedMesh;
+  }[];
   near: boolean;
 }
 
@@ -534,11 +538,10 @@ export function buildCity(
   const paintMat = paintMaterial();
   const wireMat = wireMaterial();
   const signalMat = signalLampMaterial();
-  const kit = streetKit(
-    world,
-    (x, y) => tileOf(x, y).key,
-    { props: propMat, lamps: signalMat },
-  );
+  const kit = streetKit(world, (x, y) => tileOf(x, y).key, {
+    props: propMat,
+    lamps: signalMat,
+  });
   kit.props.castShadow = opts.shadows;
   kit.props.receiveShadow = opts.shadows;
   root.add(kit.props);
@@ -558,7 +561,12 @@ export function buildCity(
     boxGeo,
     roofGeo,
     hipGeo,
-    ...trees.flatMap((k) => [k.near.trunk, k.near.crown, k.far.trunk, k.far.crown]),
+    ...trees.flatMap((k) => [
+      k.near.trunk,
+      k.near.crown,
+      k.far.trunk,
+      k.far.crown,
+    ]),
     poleGeo,
     armGeo,
     headGeo,
@@ -828,8 +836,16 @@ export function buildCity(
       const cols = CROWN_GREENS[kind];
       const list = t.trees.filter((x) => x.kind === kind);
       if (!list.length) return;
-      const trunk = new THREE.InstancedMesh(shape.far.trunk, trunkMat, list.length);
-      const crown = new THREE.InstancedMesh(shape.far.crown, leafMat, list.length);
+      const trunk = new THREE.InstancedMesh(
+        shape.far.trunk,
+        trunkMat,
+        list.length,
+      );
+      const crown = new THREE.InstancedMesh(
+        shape.far.crown,
+        leafMat,
+        list.length,
+      );
       t.treeMeshes.push({ kind, trunk, crown });
       list.forEach((tr, k) => {
         const r = rng(hash(Math.round(tr.x * 10), Math.round(tr.y * 10)));
@@ -1075,10 +1091,24 @@ function hipGeometry(): THREE.BufferGeometry {
   const P = [-0.5 + r, 1, 0];
   const Q = [0.5 - r, 1, 0];
   const v = [
-    ...A, ...B, ...Q, ...A, ...Q, ...P, // front slope
-    ...C, ...D, ...P, ...C, ...P, ...Q, // back slope
-    ...B, ...C, ...Q, // the ends
-    ...D, ...A, ...P,
+    ...A,
+    ...B,
+    ...Q,
+    ...A,
+    ...Q,
+    ...P, // front slope
+    ...C,
+    ...D,
+    ...P,
+    ...C,
+    ...P,
+    ...Q, // back slope
+    ...B,
+    ...C,
+    ...Q, // the ends
+    ...D,
+    ...A,
+    ...P,
   ];
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));

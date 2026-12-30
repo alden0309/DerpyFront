@@ -94,27 +94,58 @@ function oak(near: boolean): TreeShape {
   const crown = new Build();
   const bark = 0x5e4a36;
   const seg = near ? 7 : 5;
-  trunk.add(limb(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 2.4, 0), 0.42, 0.32, seg), bark);
+  trunk.add(
+    limb(
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0, 2.4, 0),
+      0.42,
+      0.32,
+      seg,
+    ),
+    bark,
+  );
   // three big limbs, out and up
   const ends: THREE.Vector3[] = [];
   for (let k = 0; k < 3; k++) {
     const a = (k / 3) * Math.PI * 2 + r() * 0.6;
-    const end = new THREE.Vector3(Math.cos(a) * 2.6, 4.6 + r() * 0.8, Math.sin(a) * 2.6);
+    const end = new THREE.Vector3(
+      Math.cos(a) * 2.6,
+      4.6 + r() * 0.8,
+      Math.sin(a) * 2.6,
+    );
     ends.push(end);
-    trunk.add(limb(new THREE.Vector3(0, 2.2, 0), end, 0.26, 0.14, near ? 6 : 4), bark);
+    trunk.add(
+      limb(new THREE.Vector3(0, 2.2, 0), end, 0.26, 0.14, near ? 6 : 4),
+      bark,
+    );
   }
   // the crown: lumps spread wide and low
   const lumps: [number, number, number, number][] = [
     [0, 5.6, 0, 2.6],
-    ...ends.map((e) => [e.x * 1.15, e.y + 0.6, e.z * 1.15, 2.1 + r() * 0.5] as [number, number, number, number]),
+    ...ends.map(
+      (e) =>
+        [e.x * 1.15, e.y + 0.6, e.z * 1.15, 2.1 + r() * 0.5] as [
+          number,
+          number,
+          number,
+          number,
+        ],
+    ),
     ...ends.map((e, k) => {
       const f = ends[(k + 1) % 3];
-      return [(e.x + f.x) * 0.55, 5.2 + r() * 0.6, (e.z + f.z) * 0.55, 1.8] as [number, number, number, number];
+      return [(e.x + f.x) * 0.55, 5.2 + r() * 0.6, (e.z + f.z) * 0.55, 1.8] as [
+        number,
+        number,
+        number,
+        number,
+      ];
     }),
   ];
   for (const [x, y, z, s] of near ? lumps : lumps.slice(0, 4)) {
     crown.add(
-      new THREE.IcosahedronGeometry(s, near ? 1 : 0).scale(1, 0.62, 1).translate(x, y, z),
+      new THREE.IcosahedronGeometry(s, near ? 1 : 0)
+        .scale(1, 0.62, 1)
+        .translate(x, y, z),
       0xffffff,
     );
   }
@@ -129,7 +160,11 @@ function oak(near: boolean): TreeShape {
       crown.add(
         new THREE.ConeGeometry(0.14 + r() * 0.08, len, 4)
           .rotateX(Math.PI)
-          .translate(L[0] + Math.cos(a) * d, top - len / 2, L[2] + Math.sin(a) * d),
+          .translate(
+            L[0] + Math.cos(a) * d,
+            top - len / 2,
+            L[2] + Math.sin(a) * d,
+          ),
         0xc9d1c0,
       );
     }
@@ -194,12 +229,22 @@ function royal(near: boolean): TreeShape {
   const n = near ? 9 : 5;
   for (let k = 0; k <= n; k++) {
     const t = k / n;
-    const rad = 0.2 + 0.08 * Math.sin(Math.PI * Math.min(1, t * 1.6)) + (t < 0.05 ? 0.06 : 0);
+    const rad =
+      0.2 +
+      0.08 * Math.sin(Math.PI * Math.min(1, t * 1.6)) +
+      (t < 0.05 ? 0.06 : 0);
     prof.push(new THREE.Vector2(rad, t * (H - 1.6)));
   }
   trunk.add(new THREE.LatheGeometry(prof, near ? 9 : 6), 0xbdb6a6);
   trunk.add(
-    new THREE.CylinderGeometry(0.21, 0.24, 1.6, near ? 9 : 6, 1, true).translate(0, H - 0.8, 0),
+    new THREE.CylinderGeometry(
+      0.21,
+      0.24,
+      1.6,
+      near ? 9 : 6,
+      1,
+      true,
+    ).translate(0, H - 0.8, 0),
     0x6f8f3e,
   );
   const N = near ? 12 : 7;
@@ -210,7 +255,17 @@ function royal(near: boolean): TreeShape {
       .makeTranslation(0, H, 0)
       .multiply(new THREE.Matrix4().makeRotationY(a))
       .multiply(new THREE.Matrix4().makeRotationZ(k % 3 === 0 ? 0.6 : 0.1));
-    frond(crown, 3.6 + r() * 0.6, 0.55, near ? 12 : 5, up, 1.1 + r() * 0.4, near, 0xffffff, m);
+    frond(
+      crown,
+      3.6 + r() * 0.6,
+      0.55,
+      near ? 12 : 5,
+      up,
+      1.1 + r() * 0.4,
+      near,
+      0xffffff,
+      m,
+    );
   }
   return { trunk: trunk.build(), crown: crown.build() };
 }
@@ -233,7 +288,8 @@ function sabal(near: boolean): TreeShape {
   const g = new THREE.LatheGeometry(prof, near ? 8 : 6);
   // lean it a touch
   const p = g.getAttribute("position");
-  for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + (p.getY(i) / H) ** 2 * 0.35);
+  for (let i = 0; i < p.count; i++)
+    p.setX(i, p.getX(i) + (p.getY(i) / H) ** 2 * 0.35);
   trunk.add(g, 0x8a7a62);
   // a ball of fans on stalks, all round
   const top = new THREE.Vector3(0.35, H, 0);
@@ -241,14 +297,22 @@ function sabal(near: boolean): TreeShape {
   for (let k = 0; k < N; k++) {
     const a = r() * Math.PI * 2;
     const el = -0.5 + r() * 1.6; // from a little down to straight up
-    const dir = new THREE.Vector3(Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el));
+    const dir = new THREE.Vector3(
+      Math.cos(a) * Math.cos(el),
+      Math.sin(el),
+      Math.sin(a) * Math.cos(el),
+    );
     const stalkEnd = top.clone().addScaledVector(dir, 0.9);
     if (near) crown.add(limb(top, stalkEnd, 0.03, 0.025, 3), 0x7f8f4a);
     // a fan: folded wedges out from the stalk's end, facing up its direction
     const fan: number[] = [];
     const ribs = near ? 9 : 4;
     const R = 1.15;
-    const basis = new THREE.Matrix4().lookAt(new THREE.Vector3(), dir, new THREE.Vector3(0, 1, 0.001));
+    const basis = new THREE.Matrix4().lookAt(
+      new THREE.Vector3(),
+      dir,
+      new THREE.Vector3(0, 1, 0.001),
+    );
     for (let i = 0; i < ribs; i++) {
       const a0 = -1.3 + (2.6 * i) / ribs;
       const a1 = -1.3 + (2.6 * (i + 1)) / ribs;
@@ -271,12 +335,18 @@ function sabal(near: boolean): TreeShape {
 function pine(near: boolean): TreeShape {
   const trunk = new Build();
   const crown = new Build();
-  trunk.add(new THREE.CylinderGeometry(0.15, 0.25, 6, 5).translate(0, 3, 0), 0x6b4f37);
+  trunk.add(
+    new THREE.CylinderGeometry(0.15, 0.25, 6, 5).translate(0, 3, 0),
+    0x6b4f37,
+  );
   const tiers = near ? 3 : 2;
   for (let k = 0; k < tiers; k++) {
     const y = 5 + k * 2.6;
     const s = 2.6 - k * 0.7;
-    crown.add(new THREE.ConeGeometry(s, 4.4, near ? 8 : 6).translate(0, y + 2.2, 0), 0xffffff);
+    crown.add(
+      new THREE.ConeGeometry(s, 4.4, near ? 8 : 6).translate(0, y + 2.2, 0),
+      0xffffff,
+    );
   }
   return { trunk: trunk.build(), crown: crown.build() };
 }

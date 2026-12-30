@@ -26,7 +26,10 @@ export function loadSettings(): Settings {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
-      const s = { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<Settings>) };
+      const s = {
+        ...DEFAULT_SETTINGS,
+        ...(JSON.parse(raw) as Partial<Settings>),
+      };
       if (!["auto", "low", "medium", "high"].includes(s.quality))
         s.quality = "auto";
       return s;

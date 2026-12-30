@@ -287,17 +287,34 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
         dish.position.y = 9.0;
         for (let k = 0; k < 16; k++) {
           const a = (k / 16) * Math.PI * 2;
-          const rib = box(g, M.concrete, 3.4, 0.25, 0.25, Math.cos(a) * 2.6, 9.9, Math.sin(a) * 2.6);
+          const rib = box(
+            g,
+            M.concrete,
+            3.4,
+            0.25,
+            0.25,
+            Math.cos(a) * 2.6,
+            9.9,
+            Math.sin(a) * 2.6,
+          );
           rib.rotation.y = -a;
           rib.rotation.z = 0.5;
         }
         const spire = cyl(g, M.white, 0.05, 0.6, 5.5, 0, 10.0, 0, 12);
         spire.castShadow = shadows;
         // water: the plume, the arcing jets, a skirt of falling spray
-        const plume = mesh(new THREE.CylinderGeometry(0.5, 1.4, 16, 14, 1, true), M.spray, g);
+        const plume = mesh(
+          new THREE.CylinderGeometry(0.5, 1.4, 16, 14, 1, true),
+          M.spray,
+          g,
+        );
         plume.position.y = 15.5;
         plume.castShadow = false;
-        const skirt = mesh(new THREE.ConeGeometry(4.8, 6, 24, 1, true), M.spray, g);
+        const skirt = mesh(
+          new THREE.ConeGeometry(4.8, 6, 24, 1, true),
+          M.spray,
+          g,
+        );
         skirt.position.set(0, 7.6, 0);
         skirt.rotation.x = Math.PI;
         skirt.castShadow = false;
@@ -311,31 +328,55 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
             new THREE.Vector3(c * 8.5, 12.5, sn * 8.5),
             new THREE.Vector3(c * 12.5, 0.2, sn * 12.5),
           );
-          const j = mesh(new THREE.TubeGeometry(curve, 16, 0.22, 5), M.spray, g);
+          const j = mesh(
+            new THREE.TubeGeometry(curve, 16, 0.22, 5),
+            M.spray,
+            g,
+          );
           j.castShadow = false;
           jets.push(j);
         }
         // the lights: a band round the dish's rim and the pool's edge
         const lights = new THREE.MeshBasicMaterial({ color: 0xff5fa2 });
         mats.push(lights);
-        const ring = mesh(new THREE.TorusGeometry(4.65, 0.12, 6, 48), lights, g);
+        const ring = mesh(
+          new THREE.TorusGeometry(4.65, 0.12, 6, 48),
+          lights,
+          g,
+        );
         ring.rotation.x = Math.PI / 2;
         ring.position.y = 11.45;
         ring.castShadow = false;
-        const ring2 = mesh(new THREE.TorusGeometry(7.5, 0.14, 6, 56), lights, g);
+        const ring2 = mesh(
+          new THREE.TorusGeometry(7.5, 0.14, 6, 56),
+          lights,
+          g,
+        );
         ring2.rotation.x = Math.PI / 2;
         ring2.position.y = 1.82;
         ring2.castShadow = false;
         animated.push((c) => {
-          plume.scale.set(1 + Math.sin(c * 3.1) * 0.06, 1 + Math.sin(c * 1.7) * 0.07, 1 + Math.sin(c * 2.6) * 0.06);
+          plume.scale.set(
+            1 + Math.sin(c * 3.1) * 0.06,
+            1 + Math.sin(c * 1.7) * 0.07,
+            1 + Math.sin(c * 2.6) * 0.06,
+          );
           plume.position.y = 15.5 + Math.sin(c * 1.7) * 0.6;
-          skirt.scale.set(1 + Math.sin(c * 2.2) * 0.04, 1, 1 + Math.sin(c * 2.2) * 0.04);
+          skirt.scale.set(
+            1 + Math.sin(c * 2.2) * 0.04,
+            1,
+            1 + Math.sin(c * 2.2) * 0.04,
+          );
           jets.forEach((j, k) => {
             const s = 1 + Math.sin(c * 2.4 + k) * 0.05;
             j.scale.set(s, 1 + Math.sin(c * 2.0 + k * 0.7) * 0.06, s);
           });
           // slow colour wash, bright enough to bloom after dark
-          lights.color.setHSL((c * 0.03) % 1, 0.85, 0.35 + env.uNight.value * 0.3);
+          lights.color.setHSL(
+            (c * 0.03) % 1,
+            0.85,
+            0.35 + env.uNight.value * 0.3,
+          );
           lights.color.multiplyScalar(1 + env.uNight.value * 2.5);
         });
         break;
@@ -350,7 +391,11 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
         g.add(frame);
         for (const z of [-3.6, 3.6]) {
           for (const sx of [-1, 1]) {
-            const leg = mesh(new THREE.CylinderGeometry(0.45, 0.75, Math.hypot(hub, 10), 10), M.steel, frame);
+            const leg = mesh(
+              new THREE.CylinderGeometry(0.45, 0.75, Math.hypot(hub, 10), 10),
+              M.steel,
+              frame,
+            );
             leg.position.set(sx * 5, hub / 2, z);
             leg.rotation.z = sx * Math.atan2(10, hub);
           }
@@ -361,19 +406,33 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
             br.castShadow = shadows;
           }
           // the base plinths
-          for (const sx of [-1, 1]) box(frame, M.concrete, 3, 1, 3, sx * 10, 0, z);
+          for (const sx of [-1, 1])
+            box(frame, M.concrete, 3, 1, 3, sx * 10, 0, z);
         }
-        cyl(frame, M.steel, 1.0, 1.0, 8.6, 0, hub - 4.3, 0, 14).rotation.x = Math.PI / 2;
+        cyl(frame, M.steel, 1.0, 1.0, 8.6, 0, hub - 4.3, 0, 14).rotation.x =
+          Math.PI / 2;
         const wheel = new THREE.Group();
         wheel.position.set(0, hub, 0);
         g.add(wheel);
         const spin = new THREE.Group();
         wheel.add(spin);
-        const rimA = mesh(new THREE.TorusGeometry(R, 0.42, 8, 96), M.steel, spin);
-        const rimB = mesh(new THREE.TorusGeometry(R, 0.42, 8, 96), M.steel, spin);
+        const rimA = mesh(
+          new THREE.TorusGeometry(R, 0.42, 8, 96),
+          M.steel,
+          spin,
+        );
+        const rimB = mesh(
+          new THREE.TorusGeometry(R, 0.42, 8, 96),
+          M.steel,
+          spin,
+        );
         rimA.position.z = -1.7;
         rimB.position.z = 1.7;
-        const inner = mesh(new THREE.TorusGeometry(R - 2.2, 0.28, 6, 80), M.steel, spin);
+        const inner = mesh(
+          new THREE.TorusGeometry(R - 2.2, 0.28, 6, 80),
+          M.steel,
+          spin,
+        );
         inner.castShadow = false;
         // the truss between the rims: a zigzag of struts all the way round
         const strut = new THREE.CylinderGeometry(0.12, 0.12, 1, 5);
@@ -390,16 +449,32 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
           const d = vb.subVectors(q, p);
           const len = d.length();
           qq.setFromUnitVectors(up, d.normalize());
-          m4.compose(va.addVectors(p, q).multiplyScalar(0.5), qq, new THREE.Vector3(1, len, 1));
+          m4.compose(
+            va.addVectors(p, q).multiplyScalar(0.5),
+            qq,
+            new THREE.Vector3(1, len, 1),
+          );
           truss.setMatrixAt(ti++, m4);
         };
         for (let k = 0; k < nTruss; k++) {
           const a0 = (k / nTruss) * Math.PI * 2;
           const a1 = ((k + 1) / nTruss) * Math.PI * 2;
-          const P = new THREE.Vector3(Math.cos(a0) * R, Math.sin(a0) * R, k % 2 ? 1.7 : -1.7);
-          const Q = new THREE.Vector3(Math.cos(a1) * R, Math.sin(a1) * R, k % 2 ? -1.7 : 1.7);
+          const P = new THREE.Vector3(
+            Math.cos(a0) * R,
+            Math.sin(a0) * R,
+            k % 2 ? 1.7 : -1.7,
+          );
+          const Q = new THREE.Vector3(
+            Math.cos(a1) * R,
+            Math.sin(a1) * R,
+            k % 2 ? -1.7 : 1.7,
+          );
           strutBetween(P, Q);
-          const I = new THREE.Vector3(Math.cos(a0) * (R - 2.2), Math.sin(a0) * (R - 2.2), 0);
+          const I = new THREE.Vector3(
+            Math.cos(a0) * (R - 2.2),
+            Math.sin(a0) * (R - 2.2),
+            0,
+          );
           strutBetween(P, I);
         }
         truss.castShadow = shadows;
@@ -409,10 +484,18 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
         for (let i = 0; i < nSpokes; i++) {
           const a = (i / nSpokes) * Math.PI * 2;
           for (const z of [-1.7, 1.7]) {
-            const end = new THREE.Vector3(Math.cos(a) * (R - 0.3), Math.sin(a) * (R - 0.3), z);
+            const end = new THREE.Vector3(
+              Math.cos(a) * (R - 0.3),
+              Math.sin(a) * (R - 0.3),
+              z,
+            );
             const start = new THREE.Vector3(0, 0, z * 0.6);
             const d = new THREE.Vector3().subVectors(end, start);
-            const sp = mesh(new THREE.CylinderGeometry(0.06, 0.06, d.length(), 4), M.steel, spin);
+            const sp = mesh(
+              new THREE.CylinderGeometry(0.06, 0.06, d.length(), 4),
+              M.steel,
+              spin,
+            );
             sp.position.copy(start).addScaledVector(d, 0.5);
             sp.quaternion.setFromUnitVectors(up, d.normalize());
             sp.castShadow = false;
@@ -425,7 +508,11 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
         const led = new THREE.MeshBasicMaterial({ color: 0xff5fa2 });
         mats.push(led);
         for (const z of [-1.75, 1.75]) {
-          const glow = mesh(new THREE.TorusGeometry(R + 0.5, 0.22, 6, 128), led, spin);
+          const glow = mesh(
+            new THREE.TorusGeometry(R + 0.5, 0.22, 6, 128),
+            led,
+            spin,
+          );
           glow.position.z = z;
           glow.castShadow = false;
         }
@@ -437,7 +524,11 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
         const pods: THREE.Group[] = [];
         for (let i = 0; i < 24; i++) {
           const pod = new THREE.Group();
-          const shell = mesh(new THREE.CapsuleGeometry(1.25, 1.6, 4, 10), M.glass, pod);
+          const shell = mesh(
+            new THREE.CapsuleGeometry(1.25, 1.6, 4, 10),
+            M.glass,
+            pod,
+          );
           shell.rotation.z = Math.PI / 2;
           box(pod, M.white, 3.6, 0.3, 2.3, 0, -1.4, 0);
           const cap = mesh(new THREE.SphereGeometry(0.5, 8, 6), M.white, pod);
@@ -450,7 +541,11 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
           spin.rotation.z = turn;
           pods.forEach((pod, i) => {
             const a = turn + (i / pods.length) * Math.PI * 2;
-            pod.position.set(Math.cos(a) * (R + 1.5), Math.sin(a) * (R + 1.5) - 1.2, 0);
+            pod.position.set(
+              Math.cos(a) * (R + 1.5),
+              Math.sin(a) * (R + 1.5) - 1.2,
+              0,
+            );
           });
           led.color.setHSL((c * 0.05) % 1, 0.9, 0.3 + env.uNight.value * 0.35);
           led.color.multiplyScalar(1 + env.uNight.value * 2.2);
@@ -466,7 +561,8 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
         canopy.rotation.z = Math.PI / 2;
         canopy.scale.set(1, 1, 0.35);
         canopy.position.set(0, 4.2 - 10 * Math.cos(0.5) * 0.35 + 2.6, 0);
-        for (let k = 0; k < 4; k++) box(g, M.concrete, 4, 0.4, 1.2 - k * 0.0, 0, k * 0.4, 4.6 + k * 0.6);
+        for (let k = 0; k < 4; k++)
+          box(g, M.concrete, 4, 0.4, 1.2 - k * 0.0, 0, k * 0.4, 4.6 + k * 0.6);
         signBoard(g, "THE BIG SPINNY", 16, 2.4, 0, 6.4, 17.1, 0, {
           bg: "#1b1030",
           fg: "#ff8d6a",
@@ -524,7 +620,11 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
         ];
         const shell = mesh(new THREE.LatheGeometry(bowl, 48), M.steel, g);
         shell.scale.set(rx, 1, rz);
-        const glassBase = mesh(new THREE.CylinderGeometry(0.88, 0.88, 6, 48, 1, true), M.glass, g);
+        const glassBase = mesh(
+          new THREE.CylinderGeometry(0.88, 0.88, 6, 48, 1, true),
+          M.glass,
+          g,
+        );
         glassBase.scale.set(rx, 1, rz);
         glassBase.position.y = 3;
         // vertical fins all round the bowl
@@ -542,32 +642,53 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
           const nx = Math.cos(a) / rx;
           const nz = Math.sin(a) / rz;
           fq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.atan2(nz, nx));
-          fm.compose(new THREE.Vector3(x, 15.5, z), fq, new THREE.Vector3(1, 1, 1));
+          fm.compose(
+            new THREE.Vector3(x, 15.5, z),
+            fq,
+            new THREE.Vector3(1, 1, 1),
+          );
           fins.setMatrixAt(k, fm);
         }
         fins.castShadow = shadows;
         g.add(fins);
         // the video band and the roof ring with its lip
-        const band = mesh(new THREE.CylinderGeometry(1.045, 1.045, 3.2, 48, 1, true), M.led, g);
+        const band = mesh(
+          new THREE.CylinderGeometry(1.045, 1.045, 3.2, 48, 1, true),
+          M.led,
+          g,
+        );
         band.scale.set(rx, 1, rz);
         band.position.y = 20.5;
         band.castShadow = false;
-        const lip = mesh(new THREE.CylinderGeometry(1.12, 1.05, 1.4, 48), M.white, g);
+        const lip = mesh(
+          new THREE.CylinderGeometry(1.12, 1.05, 1.4, 48),
+          M.white,
+          g,
+        );
         lip.scale.set(rx, 1, rz);
         lip.position.y = 24.4;
-        const roofM = mesh(new THREE.SphereGeometry(1, 40, 10, 0, Math.PI * 2, 0, Math.PI / 2), M.concrete, g);
+        const roofM = mesh(
+          new THREE.SphereGeometry(1, 40, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+          M.concrete,
+          g,
+        );
         roofM.scale.set(rx * 1.04, 5, rz * 1.04);
         roofM.position.y = 25;
         // the entrance: a cantilevered canopy on columns, doors under it
         box(g, M.white, 22, 0.6, 9, 0, 7.4, rz + 3.5);
-        for (const x of [-9, -3, 3, 9]) cyl(g, M.steel, 0.3, 0.3, 7.4, x, 0, rz + 7.5, 10);
+        for (const x of [-9, -3, 3, 9])
+          cyl(g, M.steel, 0.3, 0.3, 7.4, x, 0, rz + 7.5, 10);
         signBoard(g, "SWAMP WIZARDS ARENA", 36, 3.5, 0, 16, rz + 1.6, 0, {
           bg: "#1b1030",
           fg: "#3fe0d0",
         });
         animated.push((c) => {
           const led = M.led as THREE.MeshBasicMaterial;
-          led.color.setHSL(0.55 + Math.sin(c * 0.4) * 0.15, 0.85, 0.3 + env.uNight.value * 0.3);
+          led.color.setHSL(
+            0.55 + Math.sin(c * 0.4) * 0.15,
+            0.85,
+            0.3 + env.uNight.value * 0.3,
+          );
           led.color.multiplyScalar(1 + env.uNight.value * 1.8);
         });
         break;
@@ -640,7 +761,11 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
           pool.position.set(fx, 0.62, fz);
           cyl(g, M.white, 0.35, 0.5, 1.2, fx, 0.6, fz, 10);
           cyl(g, M.white, 0.9, 0.3, 0.25, fx, 1.8, fz, 16);
-          const jet = mesh(new THREE.ConeGeometry(0.9, 1.8, 12, 1, true), M.spray, g);
+          const jet = mesh(
+            new THREE.ConeGeometry(0.9, 1.8, 12, 1, true),
+            M.spray,
+            g,
+          );
           jet.position.set(fx, 1.9, fz);
           jet.rotation.x = Math.PI;
           jet.castShadow = false;
@@ -1173,9 +1298,22 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
         for (const sx of [-1, 1]) {
           const x = sx * T;
           cyl(g, M.white, 2.6, 3.0, 14, x, 0, 0, 20);
-          for (let k = 0; k < 4; k++) cyl(g, M.pink, 2.65, 2.65, 0.8, x, 2.5 + k * 3, 0, 20);
+          for (let k = 0; k < 4; k++)
+            cyl(g, M.pink, 2.65, 2.65, 0.8, x, 2.5 + k * 3, 0, 20);
           cyl(g, M.teal, 3.1, 2.7, 1.2, x, 14, 0, 20);
-          const dome = mesh(new THREE.SphereGeometry(2.9, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), M.pink, g);
+          const dome = mesh(
+            new THREE.SphereGeometry(
+              2.9,
+              20,
+              12,
+              0,
+              Math.PI * 2,
+              0,
+              Math.PI / 2,
+            ),
+            M.pink,
+            g,
+          );
           dome.position.set(x, 15.2, 0);
           dome.scale.set(1, 1.5, 1);
           const tip = cyl(g, M.yellow, 0.05, 0.4, 2.6, x, 19.4, 0, 8);
@@ -1192,9 +1330,17 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
           new THREE.Vector3(0, 19, 0),
           new THREE.Vector3(T - 2, 11.5, 0),
         );
-        const arch = mesh(new THREE.TubeGeometry(archCurve, 32, 0.9, 10), M.pink, g);
+        const arch = mesh(
+          new THREE.TubeGeometry(archCurve, 32, 0.9, 10),
+          M.pink,
+          g,
+        );
         arch.castShadow = shadows;
-        const arch2 = mesh(new THREE.TubeGeometry(archCurve, 32, 0.35, 8), M.yellow, g);
+        const arch2 = mesh(
+          new THREE.TubeGeometry(archCurve, 32, 0.35, 8),
+          M.yellow,
+          g,
+        );
         arch2.position.y = -1.3;
         signBoard(g, "WONDERWHELM", W - 14, 3.0, 0, 13.2, 0.95, 0, {
           bg: "#f27aa8",
@@ -1210,7 +1356,16 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
           box(g, M.white, 4, 3, 3, x, 0, 4);
           box(g, M.glass, 3.2, 1.2, 0.1, x, 1.2, 5.55);
           for (let k = 0; k < 5; k++) {
-            const aw = box(g, k % 2 ? M.white : M.coral, 0.9, 0.08, 1.6, x - 1.8 + k * 0.9, 3.0, 6.0);
+            const aw = box(
+              g,
+              k % 2 ? M.white : M.coral,
+              0.9,
+              0.08,
+              1.6,
+              x - 1.8 + k * 0.9,
+              3.0,
+              6.0,
+            );
             aw.rotation.x = 0.35;
           }
         }

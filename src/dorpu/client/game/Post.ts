@@ -8,7 +8,10 @@ import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
-import { Pass, FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
+import {
+  FullScreenQuad,
+  Pass,
+} from "three/examples/jsm/postprocessing/Pass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import type { TierConfig } from "./Graphics";
@@ -33,8 +36,10 @@ class ScenePass extends Pass {
     });
     this.copyMat = new THREE.ShaderMaterial({
       uniforms: { tDiffuse: { value: this.target.texture } },
-      vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
-      fragmentShader: "uniform sampler2D tDiffuse; varying vec2 vUv; void main() { gl_FragColor = texture2D(tDiffuse, vUv); }",
+      vertexShader:
+        "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+      fragmentShader:
+        "uniform sampler2D tDiffuse; varying vec2 vUv; void main() { gl_FragColor = texture2D(tDiffuse, vUv); }",
       depthTest: false,
       depthWrite: false,
     });
@@ -45,7 +50,11 @@ class ScenePass extends Pass {
     this.target.setSize(w, h);
   }
 
-  render(renderer: THREE.WebGLRenderer, _write: THREE.WebGLRenderTarget, read: THREE.WebGLRenderTarget): void {
+  render(
+    renderer: THREE.WebGLRenderer,
+    _write: THREE.WebGLRenderTarget,
+    read: THREE.WebGLRenderTarget,
+  ): void {
     renderer.setRenderTarget(this.target);
     renderer.clear();
     renderer.render(this.scene, this.camera);
@@ -68,7 +77,8 @@ const GRADE = {
     uStorm: { value: 0 },
     uVignette: { value: 0.32 },
   },
-  vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+  vertexShader:
+    "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
   fragmentShader: `
     uniform sampler2D tDiffuse;
     uniform float uSat;
@@ -135,13 +145,31 @@ export class Post {
       // target exists but is never drawn into, so it takes no memory.
       this.ao = new GTAOPass(scene, camera, 1, 1);
       this.ao.setGBuffer(this.scenePass.target.depthTexture!);
-      this.ao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.4, thickness: 1.2, scale: 1.1, samples: 12 });
-      this.ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
+      this.ao.updateGtaoMaterial({
+        radius: 0.6,
+        distanceExponent: 1.4,
+        thickness: 1.2,
+        scale: 1.1,
+        samples: 12,
+      });
+      this.ao.updatePdMaterial({
+        lumaPhi: 10,
+        depthPhi: 2,
+        normalPhi: 3,
+        radius: 6,
+        rings: 2,
+        samples: 12,
+      });
       this.ao.blendIntensity = 0.85;
       this.composer.addPass(this.ao);
     }
     if (cfg.bloom) {
-      this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.35, 0.45, 1.05);
+      this.bloom = new UnrealBloomPass(
+        new THREE.Vector2(256, 256),
+        0.35,
+        0.45,
+        1.05,
+      );
       // only the city glows, not the sky (it's brighter than the brightest
       // sign, and blurred it would fog the whole picture): what's past the
       // fog is left out, by the scene's depth, and the rest is capped
@@ -164,7 +192,10 @@ export class Post {
   setSize(w: number, h: number, pixelRatio: number): void {
     this.composer.setPixelRatio(pixelRatio);
     this.composer.setSize(w, h);
-    this.scenePass.setSize(Math.floor(w * pixelRatio), Math.floor(h * pixelRatio));
+    this.scenePass.setSize(
+      Math.floor(w * pixelRatio),
+      Math.floor(h * pixelRatio),
+    );
   }
 
   /** The light of the moment: night (bloom up), the golden hour, the storm. */

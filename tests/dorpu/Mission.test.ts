@@ -375,7 +375,7 @@ describe("Quests", () => {
     run.start(facts());
     let cs = run.advance(facts(), 0);
     expect(kinds(cs)).toEqual(["objective"]);
-    cs = run.update(
+    run.update(
       0.1,
       facts({ players: [{ x: -400, y: 172, car: null, air: 0 }] }),
     );
