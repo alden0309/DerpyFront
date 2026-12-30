@@ -46,6 +46,8 @@ export type StepDef =
       count: number;
       kind: "goon" | "worker" | "snowbird" | "tourist";
       armed?: boolean;
+      /** They come for the players (goons always do). */
+      hostile?: boolean;
       /** Spread them out this far round the place (m). */
       spread?: number;
     }
@@ -71,7 +73,26 @@ export type StepDef =
       failText?: string;
     }
   | { k: "defeat"; label?: string; text: string; group: string }
-  | { k: "collect"; label?: string; text: string; at: Place[]; radius?: number }
+  | {
+      k: "collect";
+      label?: string;
+      text: string;
+      at: Place[];
+      radius?: number;
+      /** What lies there to pick up (drawn by the game). */
+      prop?: "cone" | "book" | "box";
+    }
+  /** Stay in a place this long (only the time someone's in it counts). */
+  | {
+      k: "hold";
+      label?: string;
+      text: string;
+      at: Place;
+      radius: number;
+      seconds: number;
+    }
+  /** The alarm goes up: the wanted level to at least this, at once. */
+  | { k: "wanted"; label?: string; stars: number }
   | {
       k: "stunt";
       label?: string;
@@ -165,6 +186,8 @@ export class MissionRun {
   private entered = false;
   private bestAir = 0;
   private lastLeft = -1;
+  /** Hold steps: the seconds held so far. */
+  held = 0;
 
   constructor(readonly def: MissionDef) {}
 
@@ -190,6 +213,7 @@ export class MissionRun {
       this.entered = false;
       this.bestAir = 0;
       this.lastLeft = -1;
+      this.held = 0;
       if (!s || s.k === "end") {
         this.state = "passed";
         out.push({
@@ -210,6 +234,10 @@ export class MissionRun {
           continue;
         case "spawnNpcs":
           out.push({ c: "spawnNpcs", def: s });
+          this.step++;
+          continue;
+        case "wanted":
+          out.push({ c: "wanted", stars: s.stars });
           this.step++;
           continue;
         case "if":
@@ -241,6 +269,18 @@ export class MissionRun {
       }
     }
     throw new Error(`quest ${this.def.id} loops`);
+  }
+
+  /** What's lying about to pick up now (a collect step with a prop): where, and what. */
+  props(
+    place: (p: Place) => { x: number; y: number },
+  ): { x: number; y: number; prop: string }[] {
+    const s = this.def.steps[this.step];
+    if (this.state !== "running" || s?.k !== "collect" || !s.prop) return [];
+    return s.at
+      .map((p, i) => ({ p, i }))
+      .filter((x) => !this.taken.has(x.i))
+      .map((x) => ({ ...place(x.p), prop: s.prop! }));
   }
 
   /** The current objective, with its marker. */
@@ -281,6 +321,12 @@ export class MissionRun {
         marker = s.ramp ? { ...f.place(s.ramp), r: 8 } : null;
         text = s.text;
         break;
+      case "hold": {
+        marker = { ...f.place(s.at), r: s.radius };
+        const left = Math.max(0, Math.ceil(s.seconds - this.held));
+        text = `${s.text} (${left}s)`;
+        break;
+      }
       case "defeat": {
         const left = f.standing[s.group] ?? 0;
         text = left > 0 ? `${s.text} (${left} left)` : s.text;
@@ -351,6 +397,14 @@ export class MissionRun {
         });
         done = this.taken.size === s.at.length;
         if (!done) return [this.objective(f)];
+        break;
+      }
+      case "hold": {
+        const before = Math.ceil(s.seconds - this.held);
+        if (near(s.at, s.radius)) this.held += dt;
+        done = this.held >= s.seconds;
+        if (!done && Math.ceil(s.seconds - this.held) !== before)
+          return [this.objective(f)];
         break;
       }
       case "stunt": {

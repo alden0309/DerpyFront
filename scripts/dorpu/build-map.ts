@@ -1192,6 +1192,8 @@ pois.push(
     40,
     30,
   ),
+  // Duane Pickett's place: a bungalow with a big front yard, north of downtown
+  besideRoad("duane_house", "Duane's Place", "yard", -81.3905, 28.556, 30, 28),
 );
 
 for (const r of roads) {

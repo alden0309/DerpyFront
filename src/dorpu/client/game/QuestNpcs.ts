@@ -21,6 +21,8 @@ export interface Npc {
   group: string;
   kind: NpcKind;
   armed: boolean;
+  /** Comes for the players (goons always; a quest can set others on you). */
+  hostile: boolean;
   w: WalkerState;
   hp: number;
   state: "idle" | "follow" | "fight" | "ko" | "down";
@@ -60,6 +62,7 @@ export class QuestNpcs {
       kind: NpcKind;
       count: number;
       armed?: boolean;
+      hostile?: boolean;
       spread?: number;
     },
     x: number,
@@ -87,6 +90,7 @@ export class QuestNpcs {
         group: def.group,
         kind: def.kind,
         armed: !!def.armed,
+        hostile: def.hostile ?? def.kind === "goon",
         w: newWalker(px, py, h, r() * Math.PI * 2),
         hp: def.kind === "goon" ? 70 : 40,
         state: "idle",
@@ -138,7 +142,7 @@ export class QuestNpcs {
     for (const n of this.list) {
       if (n.state === "ko") {
         if (n.koUntil <= clock) {
-          n.state = n.kind === "goon" ? "fight" : "idle";
+          n.state = n.hostile ? "fight" : "idle";
           n.hp = 30;
         }
         continue;
@@ -150,7 +154,7 @@ export class QuestNpcs {
       let mx = 0;
       let my = 0;
       let run = false;
-      if (n.kind === "goon") {
+      if (n.hostile) {
         const dx = me.x - n.w.x;
         const dy = me.y - n.w.y;
         const d = Math.hypot(dx, dy);
@@ -286,7 +290,7 @@ export class QuestNpcs {
   ): "ko" | "down" | null {
     if (n.state === "down" || n.state === "ko") return null;
     n.hp -= damage;
-    if (n.kind === "goon") n.state = "fight";
+    if (n.hostile) n.state = "fight";
     if (n.hp > 0) return null;
     n.fallDir =
       Math.cos(n.w.heading) * dx + Math.sin(n.w.heading) * dy > 0 ? -1 : 1;

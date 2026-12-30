@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import type { World } from "../../engine/World";
 import type { PoiDef } from "../../engine/WorldData";
-import { env } from "./Env";
+import { buildingMaterial, env } from "./Env";
 import { canvasTexture } from "./Three";
 
 export interface Landmarks {
@@ -71,6 +71,9 @@ function sign(
   m.customProgramCacheKey = () => "dp-sign";
   return m;
 }
+
+const STYLE_TOWER = 0;
+const STYLE_OFFICE = 1;
 
 export function buildLandmarks(world: World, shadows: boolean): Landmarks {
   const root = new THREE.Group();
@@ -168,6 +171,33 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
   ) => {
     const o = mesh(new THREE.CylinderGeometry(r0, r1, h, seg), m, p);
     o.position.set(x, y + h / 2, z);
+    return o;
+  };
+  // a block with windows (the city's window shader): a style index, a colour
+  const windowed = (
+    p: THREE.Object3D,
+    w: number,
+    h: number,
+    d: number,
+    x: number,
+    y: number,
+    z: number,
+    style: number,
+    color: number,
+  ) => {
+    const geo = new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0);
+    geo.setAttribute(
+      "aStyle",
+      new THREE.Float32BufferAttribute(
+        new Float32Array(geo.getAttribute("position").count).fill(style),
+        1,
+      ),
+    );
+    const m = buildingMaterial();
+    m.color.set(color);
+    mats.push(m);
+    const o = mesh(geo, m, p);
+    o.position.set(x, y, z);
     return o;
   };
   const signBoard = (
@@ -391,12 +421,168 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
         break;
       }
       case "civic": {
-        box(g, M.concrete, W, 30, D);
-        box(g, M.glass, W * 0.7, 10, D * 0.7, 0, 30);
-        signBoard(g, "CITY HALL", 14, 2, 0, 5, D / 2 + 0.05, 0, {
+        // City Hall: a stone podium with a colonnade and steps, a glass
+        // tower on it, a clock up top and the flag; a fountain out front
+        windowed(g, W, 8, D, 0, 0, 0, STYLE_OFFICE, 0xd9d2c2);
+        windowed(
+          g,
+          W * 0.56,
+          34,
+          D * 0.56,
+          0,
+          8,
+          -D * 0.12,
+          STYLE_TOWER,
+          0x9fb6c8,
+        );
+        box(g, M.concrete, W * 0.6, 3, D * 0.6, 0, 42, -D * 0.12);
+        for (let k = 0; k < 8; k++) {
+          const x = -W * 0.4 + (k * W * 0.8) / 7;
+          cyl(g, M.white, 0.5, 0.55, 7, x, 0, D / 2 + 2, 10);
+        }
+        box(g, M.white, W * 0.88, 1.2, 4, 0, 7, D / 2 + 1.6);
+        for (let k = 0; k < 3; k++)
+          box(
+            g,
+            M.concrete,
+            W * 0.7 - k * 1.5,
+            0.3,
+            2.4 - k * 0.6,
+            0,
+            k * 0.3,
+            D / 2 + 4.6 - k * 0.6,
+          );
+        signBoard(g, "CITY HALL", 14, 1.0, 0, 7.6, D / 2 + 3.65, 0, {
           bg: "#f6f3ec",
           fg: "#3a3c40",
         });
+        // the clock on the tower's crown (both faces), the flag over it
+        for (const z of [1, -1]) {
+          const face = mesh(new THREE.CircleGeometry(2.6, 24), M.white, g);
+          face.position.set(0, 40, -D * 0.12 + z * (D * 0.28 + 0.06));
+          face.rotation.y = z > 0 ? 0 : Math.PI;
+          const hand = box(
+            g,
+            M.dark,
+            0.25,
+            2,
+            0.1,
+            0,
+            39.8,
+            -D * 0.12 + z * (D * 0.28 + 0.14),
+          );
+          hand.rotation.z = 0.7;
+        }
+        cyl(g, M.steel, 0.1, 0.12, 8, 0, 45, -D * 0.12, 6);
+        signBoard(g, "ORLANDO-ISH", 3.2, 1.8, 1.65, 51.5, -D * 0.12, 0, {
+          bg: "#ffd27a",
+          fg: "#1b1030",
+        });
+        const basin = mesh(
+          new THREE.CylinderGeometry(4, 4.3, 0.7, 24),
+          M.concrete,
+          g,
+        );
+        basin.position.set(0, 0.35, D / 2 + 11);
+        const pool = mesh(new THREE.CircleGeometry(3.7, 24), M.water, g);
+        pool.rotation.x = -Math.PI / 2;
+        pool.position.set(0, 0.72, D / 2 + 11);
+        const jet = mesh(
+          new THREE.ConeGeometry(0.6, 3.2, 10, 1, true),
+          M.spray,
+          g,
+        );
+        jet.position.set(0, 2.3, D / 2 + 11);
+        break;
+      }
+      case "yard": {
+        // Duane's place: a bungalow at the back, the yard in front, and in
+        // the yard: flamingos, a couch, a kiddie pool, a pyramid of cones and
+        // a flag of his own design
+        const lawn = new THREE.MeshStandardMaterial({
+          color: 0x6a9a3e,
+          roughness: 1,
+        });
+        const stucco = new THREE.MeshStandardMaterial({
+          color: 0xf0dca0,
+          roughness: 0.95,
+        });
+        const cone = new THREE.MeshStandardMaterial({
+          color: 0xff6a1a,
+          roughness: 0.7,
+        });
+        mats.push(lawn, stucco, cone);
+        box(g, lawn, W, 0.08, D);
+        const hz = -D / 2 + 6;
+        box(g, stucco, 15, 3.4, 9, 0, 0, hz);
+        const roof = mesh(new THREE.ConeGeometry(10.2, 2.6, 4, 1), M.rock, g);
+        roof.rotation.y = Math.PI / 4;
+        roof.scale.set(1.05, 1, 0.65);
+        roof.position.set(0, 3.4 + 1.3, hz);
+        box(g, M.dark, 1.2, 2.2, 0.2, 0, 0, hz + 4.55);
+        for (const x of [-4.5, 4.5])
+          box(g, M.glass, 2.2, 1.3, 0.2, x, 1.1, hz + 4.55);
+        // flamingos
+        for (const [x, z, a] of [
+          [-8, 5, 0.3],
+          [-6.5, 7, -0.4],
+          [-9.5, 8, 1.2],
+        ]) {
+          const f = new THREE.Group();
+          const body = mesh(new THREE.SphereGeometry(0.32, 10, 8), M.pink, f);
+          body.scale.set(1.5, 1, 0.9);
+          body.position.y = 1.05;
+          const neck = mesh(
+            new THREE.TorusGeometry(0.28, 0.06, 6, 12, Math.PI * 1.2),
+            M.pink,
+            f,
+          );
+          neck.position.set(0.35, 1.4, 0);
+          const head = mesh(new THREE.SphereGeometry(0.12, 8, 6), M.pink, f);
+          head.position.set(0.62, 1.62, 0);
+          for (const lz of [-0.06, 0.06])
+            cyl(f, M.dark, 0.015, 0.015, 0.9, 0, 0, lz, 4);
+          f.position.set(x, 0, z);
+          f.rotation.y = a;
+          g.add(f);
+        }
+        // the couch, the kiddie pool, the cones
+        box(g, M.brick, 3.2, 0.5, 1.1, 6, 0.3, 4);
+        box(g, M.brick, 3.2, 0.9, 0.3, 6, 0.3, 3.55);
+        const kpool = mesh(
+          new THREE.CylinderGeometry(1.4, 1.4, 0.4, 20),
+          M.teal,
+          g,
+        );
+        kpool.position.set(2, 0.2, 9);
+        const water = mesh(new THREE.CircleGeometry(1.3, 20), M.water, g);
+        water.rotation.x = -Math.PI / 2;
+        water.position.set(2, 0.36, 9);
+        const coneGeo = new THREE.ConeGeometry(0.28, 0.75, 10);
+        let ci = 0;
+        for (let row = 0; row < 4; row++)
+          for (let k = 0; k <= 3 - row; k++) {
+            const c = mesh(coneGeo.clone(), cone, g);
+            c.position.set(
+              9 + (k - (3 - row) / 2) * 0.62,
+              0.38 + row * 0.6,
+              8.5,
+            );
+            ci++;
+          }
+        // the flag: a pole, a banner
+        cyl(g, M.steel, 0.06, 0.08, 7, -11.5, 0, 10, 6);
+        signBoard(g, "SOVEREIGN NATION OF DUANE", 4.2, 1.4, -9.3, 6.2, 10, 0, {
+          bg: "#2f6b3a",
+          fg: "#ffd27a",
+        });
+        signBoard(g, "NO HOA", 1.6, 0.6, 0, 1.6, D / 2 - 0.2, 0, {
+          bg: "#ffffff",
+          fg: "#c0392b",
+        });
+        cyl(g, M.wood, 0.05, 0.05, 1.4, -0.6, 0, D / 2 - 0.25, 4);
+        cyl(g, M.wood, 0.05, 0.05, 1.4, 0.6, 0, D / 2 - 0.25, 4);
+        void ci;
         break;
       }
       case "opera": {

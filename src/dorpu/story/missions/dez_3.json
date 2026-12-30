@@ -73,7 +73,8 @@
      "dy": -10
     }
    ],
-   "radius": 3
+   "radius": 3,
+   "prop": "book"
   },
   {
    "k": "talk",

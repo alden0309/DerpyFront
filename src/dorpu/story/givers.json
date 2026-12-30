@@ -39,6 +39,26 @@
         "build": 1.0
       },
       "hello": "Dez is holding a clipboard and a smile that has closed four thousand sales."
+    },
+    {
+      "id": "duane",
+      "name": "Duane Pickett",
+      "short": "P",
+      "at": {
+        "poi": "duane_house",
+        "dx": -3,
+        "dy": -2
+      },
+      "look": {
+        "skin": 15845285,
+        "shirt": 16053490,
+        "pants": 3955338,
+        "hair": 13214557,
+        "style": 2,
+        "height": 1.0,
+        "build": 1.15
+      },
+      "hello": "Duane is lying on a couch in his front yard, next to a kiddie pool, with the confidence of a man who owns both."
     }
   ]
 }

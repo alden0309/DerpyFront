@@ -182,6 +182,8 @@ class Game implements GameHandle {
   private readonly labels = new Map<number, HTMLDivElement>();
   private chatEl: HTMLDivElement | null = null;
   private quests: Quests | null = null;
+  /** A quest's things to pick up: stacks of cones, a book, a box. */
+  private propMeshes: Record<string, THREE.InstancedMesh> | null = null;
   /** People a quest has put in the city (goons, tourists). */
   private npcs!: QuestNpcs;
   /** Money and finished quests, kept by the server (and cached here). */
@@ -1028,6 +1030,60 @@ class Game implements GameHandle {
     this.mode = "drive";
     this.aiming = false;
     this.camYaw = this.car.heading;
+  }
+
+  /** Draws what the quest step has lying about, bobbing a little. */
+  private drawProps(): void {
+    const list = this.quests?.props() ?? [];
+    if (!this.propMeshes) {
+      if (!list.length) return;
+      const coneStack = new THREE.ConeGeometry(0.3, 0.75, 12).translate(
+        0,
+        0.375,
+        0,
+      );
+      const book = new THREE.BoxGeometry(0.45, 0.12, 0.6).translate(0, 0.9, 0);
+      const crate = new THREE.BoxGeometry(0.7, 0.6, 0.7).translate(0, 0.3, 0);
+      const mk = (g: THREE.BufferGeometry, color: number) => {
+        const m = new THREE.InstancedMesh(
+          g,
+          new THREE.MeshStandardMaterial({ color, roughness: 0.6 }),
+          32,
+        );
+        m.count = 0;
+        m.frustumCulled = false;
+        m.castShadow = this.shadows;
+        this.scene.add(m);
+        return m;
+      };
+      this.propMeshes = {
+        cone: mk(coneStack, 0xff6a1a),
+        book: mk(book, 0x7a2b2b),
+        box: mk(crate, 0xb08a5a),
+      };
+    }
+    const n: Record<string, number> = { cone: 0, book: 0, box: 0 };
+    const m4 = new THREE.Matrix4();
+    for (const p of list) {
+      const mesh = this.propMeshes[p.prop];
+      if (!mesh) continue;
+      const h = this.world.surface(p.x, p.y, 50).h;
+      // a stack: five cones, one on another
+      const parts = p.prop === "cone" ? 5 : 1;
+      for (let k = 0; k < parts && n[p.prop] < 32; k++) {
+        const bob = p.prop === "book" ? Math.sin(this.clock * 3) * 0.08 : 0;
+        m4.makeRotationY(p.prop === "book" ? this.clock : 0).setPosition(
+          p.x,
+          h + k * 0.14 + bob,
+          -p.y,
+        );
+        mesh.setMatrixAt(n[p.prop]++, m4);
+      }
+    }
+    for (const [k, mesh] of Object.entries(this.propMeshes)) {
+      mesh.count = n[k];
+      mesh.instanceMatrix.needsUpdate = true;
+    }
   }
 
   /** E at the mini golf: play, join a friend's round, feed the gators. */
@@ -2167,6 +2223,7 @@ class Game implements GameHandle {
           kind: NpcKind;
           count: number;
           armed?: boolean;
+          hostile?: boolean;
           spread?: number;
         },
         x: number,
@@ -2470,6 +2527,7 @@ class Game implements GameHandle {
     }
     if (this.quests)
       for (const g of this.quests.giverDraws(this.clock)) this.people.add(g);
+    this.drawProps();
     this.drawBeacon();
     // cars
     this.cars.begin(dt);
@@ -2880,7 +2938,7 @@ class Game implements GameHandle {
     for (const p of this.police.cops)
       if (p.state === "foot") blips.push({ x: p.w.x, y: p.w.y, kind: "cop" });
     for (const n of this.npcs.list)
-      if (n.kind === "goon" && n.state !== "down" && n.state !== "ko")
+      if (n.hostile && n.state !== "down" && n.state !== "ko")
         blips.push({ x: n.w.x, y: n.w.y, kind: "cop" });
     let prompt = "";
     const friendCar =
@@ -3097,6 +3155,11 @@ class Game implements GameHandle {
     this.net?.close();
     this.quests?.dispose();
     this.golf?.dispose();
+    for (const m of Object.values(this.propMeshes ?? {})) {
+      m.removeFromParent();
+      m.geometry.dispose();
+      (m.material as THREE.Material).dispose();
+    }
     this.dialogue.dispose();
     this.cut?.el.remove();
     for (const el of this.labels.values()) el.remove();

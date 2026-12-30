@@ -734,12 +734,22 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
         let st = L[i + 6];
         const r = rng(hash(i, 0xb1d));
         const h = Math.max(3, L[i + 5]);
-        // some of the big plain blocks are parking garages
-        if (
-          (s === "box" || s === "office") &&
+        // tall plain blocks: mostly parking garages, the rest get windows
+        // (only the low warehouses stay blank); some big offices are garages
+        const roll = rng(hash(i, 0x9a7))();
+        if (s === "box" && h >= 9) {
+          if (roll < 0.6) {
+            s = "garage";
+            st = GARAGE;
+          } else {
+            s = "office";
+            st = LOT_STYLES.indexOf("office");
+          }
+        } else if (
+          s === "office" &&
           h >= 9 &&
           L[i + 2] * L[i + 3] >= 600 &&
-          rng(hash(i, 0x9a7))() < 0.35
+          roll < 0.25
         ) {
           s = "garage";
           st = GARAGE;

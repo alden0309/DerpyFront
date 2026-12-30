@@ -61,6 +61,26 @@ describe("World", () => {
     expect(w.solidAt(tee.x, tee.y, 1)).toBe(false);
   });
 
+  it("a front yard: the house at the back is solid, the lawn isn't", () => {
+    const data = testWorld();
+    const yard = {
+      id: "duane_house",
+      name: "Duane's Place",
+      kind: "yard",
+      x: 150,
+      y: 150,
+      w: 30,
+      d: 28,
+      rot: 1.1,
+    };
+    data.pois.push(yard);
+    const w = new World(data);
+    const house = poiPoint(yard, 0, yard.d / 2 - 6);
+    expect(w.solidAt(house.x, house.y, 2)).toBe(true);
+    const lawn = poiPoint(yard, 0, -8);
+    expect(w.solidAt(lawn.x, lawn.y, 1)).toBe(false);
+  });
+
   it("names where you are", () => {
     const w = world();
     expect(w.districtAt(150, 150)).toBe("Downtown");

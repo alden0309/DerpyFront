@@ -50,6 +50,7 @@ export interface QuestHost {
       kind: "goon" | "worker" | "snowbird" | "tourist";
       count: number;
       armed?: boolean;
+      hostile?: boolean;
       spread?: number;
     },
     x: number,
@@ -113,6 +114,11 @@ export class Quests {
   /** The quests finished (a newer save from elsewhere may add some). */
   setDone(done: string[]): void {
     for (const d of done) this.done.add(d);
+  }
+
+  /** Things lying about for the current step to pick up (cones, a book). */
+  props(): { x: number; y: number; prop: string }[] {
+    return this.run ? this.run.props(this.place) : [];
   }
 
   get active(): boolean {
