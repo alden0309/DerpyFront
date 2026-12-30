@@ -77,7 +77,14 @@ import {
 } from "./LifeQueries";
 import { SKILL_MAX } from "./LifeRules";
 import type { World } from "./Map";
-import { cutFor, hasMarket, marketMove, quoteCut, soldHere } from "./Markets";
+import {
+  cutFor,
+  hasMarket,
+  makes, // SHIPPING (cq-trade)
+  marketMove,
+  quoteCut,
+  soldHere,
+} from "./Markets";
 import { NAMES } from "./Names";
 import type { OddsOutcome, OddsView } from "./Odds";
 import { wake } from "./Pace";
@@ -97,6 +104,7 @@ import {
   ROLE_ROOM,
   SHIP_FX,
   SHIP_LADDER,
+  SHIPLOAD, // SHIPPING (cq-trade)
   STAY_DAYS,
 } from "./ShipsData";
 import type {
@@ -114,8 +122,10 @@ import type {
   RefitKey,
   ShipJob,
   ShipWay,
+  TradeItem, // SHIPPING (cq-trade)
 } from "./Types";
 import { GOODS } from "./Types";
+import { isWare, WARES } from "./Wares"; // SHIPPING (cq-trade)
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
 const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -409,9 +419,17 @@ export function shipFx(s: GameState, owner: Life, b: Boat): ShipFx {
     wear *= REFIT_FX.copperWear;
     lines.push("Coppered: half the wear.");
   }
-  let loss = 1;
-  let late = 1;
+  // SHIPPING (cq-trade): her master's hand on a passage.
+  const hand = masterHand(master.skill);
+  let loss = hand;
+  let late = hand;
   let speed = 1;
+  if (hand !== 1)
+    lines.push(
+      hand > 1
+        ? `A poor master on a passage (seamanship ${master.skill}): ×${r2(hand)} on the chance she's lost or late.`
+        : `A good master on a passage (seamanship ${master.skill}): ×${r2(hand)} on the chance she's lost or late.`,
+    );
   const nav = officer(s, owner, b, "navigator");
   if (nav) {
     const f = cap1(fitOf(s, nav, "navigator"));
@@ -450,6 +468,22 @@ export function shipFx(s: GameState, owner: Life, b: Boat): ShipFx {
     spirits,
     lines,
   };
+}
+
+/**
+ * SHIPPING (cq-trade): what her master's seamanship does to the sea's odds on
+ * a passage (×1 at a fair master's; more for a poor one, less for a good one).
+ */
+export function masterHand(skill: number): number {
+  return r2(
+    Math.max(
+      SHIP_FX.masterLeast,
+      Math.min(
+        SHIP_FX.masterMost,
+        1 + (SHIP_FX.masterFair - skill) * SHIP_FX.masterStep,
+      ),
+    ),
+  );
 }
 
 /** Her guns, with the refit. */
@@ -721,7 +755,7 @@ export function ladingWords(map: MapDef, c: Charter): string {
     case "smuggling":
       return `${c.loads} loads of ${c.good}, run into ${to} past the customs`;
     case "venture":
-      return `${c.loads} loads of ${c.good} of your own, to sell at ${to}`;
+      return `${lotsWords(c)} of your own, to sell at ${to}`;
     case "passengers":
       return `${c.heads} passengers for ${to}`;
     case "packet":
@@ -787,8 +821,8 @@ export function charterCheck(
     case "freight":
     case "smuggling":
     case "venture":
-      if ((c.loads ?? 0) > def.loads)
-        return no(`Her hold takes ${def.loads} loads; it's ${c.loads}.`);
+      if (cargoLoads(c) > def.loads)
+        return no(`Her hold takes ${def.loads} loads; it's ${cargoLoads(c)}.`);
       break;
     case "passengers":
       if ((c.heads ?? 0) > berthsOf(b))
@@ -815,15 +849,94 @@ export function charterCheck(
   return yes;
 }
 
-/** A venture's cost here, at your merchant's cut. */
+/**
+ * SHIPPING (cq-trade): the commission on a shipload of your own, bought or
+ * sold: a share of a stranger's (SHIPLOAD.cutShare, at least SHIPLOAD.least). Until this round a
+ * venture paid the full over-the-counter cut on both sides, so with prices
+ * alike from port to port hardly a cargo could pay.
+ */
+export function shiploadCut(s: GameState, owner: Life): number {
+  return Math.max(SHIPLOAD.least, cutFor(s, owner) * SHIPLOAD.cutShare);
+}
+
+/** SHIPPING (cq-trade): bought at the landings where the country makes it. */
+export function shiploadLanding(
+  s: GameState,
+  w: World,
+  p: number,
+  good: TradeItem,
+): number {
+  return makes(s, w, p, good) ? SHIPLOAD.landing : 1;
+}
+
+/** SHIPPING (cq-trade): a venture's lots, its first good and any others (a mixed cargo). */
+export function ventureLots(c: Charter): { good: TradeItem; loads: number }[] {
+  return [
+    { good: c.good as TradeItem, loads: c.loads ?? 0 },
+    ...(c.more ?? []).map((x) => ({
+      good: x.good as TradeItem,
+      loads: x.loads,
+    })),
+  ].filter((x) => x.loads > 0);
+}
+
+/** Her lading's loads, all told (a mixed cargo's lots together). */
+export function cargoLoads(c: Charter): number {
+  return (c.loads ?? 0) + (c.more ?? []).reduce((m, x) => m + x.loads, 0);
+}
+
+/** "40 loads of fish and 30 of timber". */
+export function lotsWords(c: Charter): string {
+  const lots = ventureLots(c);
+  const name = (g: TradeItem) => (isWare(g) ? WARES[g].name.toLowerCase() : g);
+  const one = (x: { good: TradeItem; loads: number }, i: number) =>
+    i ? `${x.loads} of ${name(x.good)}` : `${x.loads} loads of ${name(x.good)}`;
+  const ws = lots.map(one);
+  return ws.length > 1
+    ? `${ws.slice(0, -1).join(", ")} and ${ws[ws.length - 1]}`
+    : (ws[0] ?? `${c.loads ?? 0} loads of ${c.good}`);
+}
+
+/** A lot's cost here, at a shipload's commission (and at the landings where it's made). */
+export function lotCost(
+  s: GameState,
+  w: World,
+  owner: Life,
+  from: number,
+  good: TradeItem,
+  loads: number,
+): number {
+  return r2(
+    quoteCut(s, w, from, good, loads, shiploadCut(s, owner)).total *
+      shiploadLanding(s, w, from, good),
+  );
+}
+
+/** What a lot would fetch there today, at a shipload's commission. */
+export function lotSale(
+  s: GameState,
+  w: World,
+  owner: Life,
+  to: number,
+  good: TradeItem,
+  loads: number,
+): number {
+  return quoteCut(s, w, to, good, -loads, shiploadCut(s, owner)).total;
+}
+
+/** A venture's cost here, every lot of it. */
 export function ventureCost(
   s: GameState,
   w: World,
   owner: Life,
   c: Charter,
 ): number {
-  return quoteCut(s, w, c.from, c.good as Good, c.loads ?? 0, cutFor(s, owner))
-    .total;
+  return r2(
+    ventureLots(c).reduce(
+      (m, x) => m + lotCost(s, w, owner, c.from, x.good, x.loads),
+      0,
+    ),
+  );
 }
 
 /** What a venture's cargo would fetch there today. */
@@ -833,11 +946,22 @@ export function ventureSale(
   owner: Life,
   c: Charter,
 ): number {
-  return quoteCut(s, w, c.to, c.good as Good, -(c.loads ?? 0), cutFor(s, owner))
-    .total;
+  return r2(
+    ventureLots(c).reduce(
+      (m, x) => m + lotSale(s, w, owner, c.to, x.good, x.loads),
+      0,
+    ),
+  );
 }
 
-/** A venture of your own: a good sold here, to a port with a market. */
+/** SHIPPING (cq-trade): goods a venture may mix, at most. */
+export const VENTURE_GOODS = 3;
+
+/**
+ * A venture of your own: a good sold here, to a port with a market.
+ * SHIPPING (cq-trade): with up to two more goods besides (`more`), her hold
+ * filled with several lots, each bought and sold in its own market.
+ */
 export function ventureCharter(
   s: GameState,
   w: World,
@@ -845,13 +969,30 @@ export function ventureCharter(
   good: string,
   to: number,
   loads: number,
+  more: { good: string; loads: number }[] = [],
 ): Charter | undefined {
-  if (!(GOODS as readonly string[]).includes(good)) return undefined;
+  // The ten common goods (each people's wares, priced for a pack's worth,
+  // would make a shipload a fortune: they're carried by hand).
+  const sold = (g: string) =>
+    (GOODS as readonly string[]).includes(g) &&
+    soldHere(s, w, b.prov, g as Good);
+  if (!sold(good)) return undefined;
   if (!w.map.provinces[to]?.coastal || !hasMarket(s, w, to)) return undefined;
-  if (!soldHere(s, w, b.prov, good as Good)) return undefined;
   const route = boatRoute(w.map, b.prov, to, b.kind);
   if (!route) return undefined;
-  const n = Math.max(1, Math.min(BOATS[b.kind].loads, Math.round(loads)));
+  const hold = BOATS[b.kind].loads;
+  const n = Math.max(1, Math.min(hold, Math.round(loads)));
+  let room = hold - n;
+  const lots: { good: string; loads: number }[] = [];
+  for (const x of more) {
+    if (lots.length >= VENTURE_GOODS - 1 || room <= 0) break;
+    if (!sold(x.good) || x.good === good || lots.some((y) => y.good === x.good))
+      return undefined;
+    const k = Math.min(room, Math.round(x.loads));
+    if (!Number.isFinite(k) || k < 1) continue;
+    lots.push({ good: x.good, loads: k });
+    room -= k;
+  }
   return {
     key: `own:${good}:${to}:${s.day}`,
     kind: "venture",
@@ -859,6 +1000,7 @@ export function ventureCharter(
     to,
     good,
     loads: n,
+    ...(lots.length ? { more: lots } : {}),
     pay: 0,
     days: Math.ceil(route.days * CHARTER.dueMul) + CHARTER.dueAdd,
     by: "Your own",
@@ -1441,19 +1583,17 @@ function arrive(g: ConquestGame, owner: Life, b: Boat, p: number): void {
       return;
     }
     case "venture": {
-      const sale = quoteCut(
-        s,
-        g.w,
-        p,
-        c.good as Good,
-        -(c.loads ?? 0),
-        cutFor(s, owner),
-      ).total;
-      marketMove(g, p, c.good as Good, -(c.loads ?? 0));
+      // SHIPPING (cq-trade): each lot of a mixed cargo in its own market.
+      let sale = 0;
+      for (const x of ventureLots(c)) {
+        sale += lotSale(s, g.w, owner, p, x.good, x.loads);
+        marketMove(g, p, x.good, -x.loads);
+      }
+      sale = r2(sale);
       withFlow(g, flow, () => earn(g, owner, sale));
       gainXp(g, owner, "trade", 4);
       const cost = job.cost ?? 0;
-      const text = `The ${b.name} sold her ${c.loads} loads of ${c.good} at ${name} for ${sale} coins (they cost ${cost}): ${sale >= cost ? "+" : ""}${r1(sale - cost)}.`;
+      const text = `The ${b.name} sold her ${lotsWords(c)} at ${name} for ${sale} coins (they cost ${cost}): ${sale >= cost ? "+" : ""}${r1(sale - cost)}.`;
       logShip(g, owner, b, text);
       withFlow(g, flow, () =>
         journal(g, owner, text, sale >= cost ? "good" : "bad"),
@@ -1740,7 +1880,7 @@ export function takeCharter(
       },
       () => spend(g, owner, cost),
     );
-    marketMove(g, ch.from, ch.good as Good, ch.loads ?? 0);
+    for (const x of ventureLots(ch)) marketMove(g, ch.from, x.good, x.loads);
     job.cost = cost;
   } else owner.cooldowns[`ch:${ch.key}`] = s.day + 40;
   ship.charter = job;
@@ -2320,7 +2460,15 @@ export function shipCommand(
       return takeCharter(g, life, b, ch, (c.arg ?? 0) > 0);
     }
     case "venture": {
-      const ch = ventureCharter(s, g.w, b, c.key ?? "", c.to ?? -1, c.pay ?? 0);
+      const ch = ventureCharter(
+        s,
+        g.w,
+        b,
+        c.key ?? "",
+        c.to ?? -1,
+        c.pay ?? 0,
+        Array.isArray(c.more) ? c.more : [], // SHIPPING (cq-trade)
+      );
       if (!ch)
         return "No such venture: a good sold here, for a port with a market she can reach.";
       return takeCharter(g, life, b, ch, (c.arg ?? 0) > 0);

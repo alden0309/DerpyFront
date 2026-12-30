@@ -62,9 +62,18 @@ import {
   WORK_DAYS,
   WORKS,
 } from "../../engine/LifeRules";
-import { MERCHANT_CUT, MIN_CUT } from "../../engine/Markets";
+import {
+  MARKET_EASE_DAYS,
+  MERCHANT_CUT,
+  MIN_CUT,
+  PORT_DEPTH,
+  PORT_EASE,
+  WANTS,
+} from "../../engine/Markets";
 import { RISE_MEMBERS, RISE_SUPPORT } from "../../engine/Movements";
+import { NOTICE } from "../../engine/Notices"; // HIRING (cq-trade)
 import { OFFICES } from "../../engine/Offices";
+import { SHIPLOAD } from "../../engine/ShipsData";
 // POWER (r12): office powers, the council, bills, trials, the press.
 import { BILLS } from "../../engine/Assembly";
 import { POWERS } from "../../engine/Authority";
@@ -1217,7 +1226,9 @@ When a firm is wound up (sold up with every partner's agreement, under the artic
 
 ## How prices behave
 - **Every load you buy makes the next dearer; every load you sell makes the next cheaper.** Selling the same good again and again in one place drives its price right down.
-- Prices drift back to normal over two or three months.
+- Prices drift back to normal over two or three months; a port quicker (a harbour in about ${Math.round(MARKET_EASE_DAYS / (1 + PORT_EASE))} days, a great port in ${Math.round(MARKET_EASE_DAYS / (1 + 2 * PORT_EASE))}), since it ships on what it can't use.
+- **Ports are deep markets**: a harbour takes ${1 + PORT_DEPTH} times the loads an inland town of its size does before the price sags, a great port ${1 + 2 * PORT_DEPTH} times.
+- **What each country wants**: the sugar islands and the tropics pay more for flour and salt fish than the northern colonies that make them (${WANTS.tropics.food} times), and for lumber (${WANTS.tropics.timber}); the plantation colonies pay more for salt fish (${WANTS.south.fish}); the northern colonies for sugar and molasses (${WANTS.north.sugar}); the fishing stations for bread (${WANTS.fishery.grain}). A country's own staple (the islands' sugar, Virginia's tobacco) is cheapest where it's grown.
 - **Seasons**: corn is cheap after the harvest and dear in spring; prime furs come in spring; tobacco after the cure; sugar during the grinding; fish dear in a northern winter.
 - **War** makes guns, tools and food dearer. A colony at war is blockaded: imports dearer, exports cheaper. A besieged or occupied town is dear for everything.
 - **News** shakes prices: failed or bumper harvests, a glut of furs, no ship from home, a fire in the warehouses. It's talked about in the taverns.
@@ -1228,6 +1239,9 @@ Click a good, choose buy or sell and how many loads; the deal box shows the tota
 
 ## Carrying
 You can carry ${CARRY} loads (goods and wares together); hands in your service carry more, and your own boat's hold more still.
+
+## A cargo of your own
+A ship of yours can carry a venture: a cargo bought here and sold there (her page, Charters). A shipload is dealt at ${SHIPLOAD.cutShare === 0.25 ? "a quarter of" : `${Math.round(SHIPLOAD.cutShare * 100)} in a hundred of`} the cut a stranger pays over the counter (never under ${Math.round(SHIPLOAD.least * 100)} in a hundred), and where the country makes the goods she loads them at the landings, under the market's price. Her keep, her crew and her officers are paid for the passage whatever she carries, so a cheap cargo has to fetch a good deal more to pay for her; sugar, tobacco and furs carry her costs more easily than lumber and grain. The same two ports, again and again, glut each other; a trader who goes where the prices are does better.
 
 > Tip: Buy where a good is made, sell where it's wanted, and spread your loads across several towns. Ports take more of the export goods. Read the gazette for prices at the nearest ports.`,
   },
@@ -1484,6 +1498,9 @@ Their card lists what you could do, each with its verdict before you try: **will
 A duel is played out as a run of scenes, from the seconds to the field at dawn ([[duels|Duels]]).
 
 And on everyone's card: **Write a letter** (wherever they are), **Ask them to join you** (into your service), and for lawmen **Arrest them**.
+
+## A notice for a place to fill
+You needn't sail from town to town to find a captain. On a ship's company, a business's staff, Your people (a clerk or factor, a mate, a guide, a tutor, a physician...) or the household's overseer, **put up a notice**: the place, the pay you offer and the least skill you'll take (${NOTICE.fee} coin to print it; ${NOTICE.most} up at once). Over the weeks letters come in from other towns and colonies, each saying who they are, what they can do, where they are and what they ask: more of them, and better people, for better pay and a better name (your renown, and a ship's own name on the waterfront); fewer if you ask for more than most have. **Send for** one and they set out to you, a passage or a road away, and are taken on when they arrive; **decline** the rest, or **take the notice down**. A letter nobody answers for ${NOTICE.wait} days goes elsewhere.
 
 ${OPINION_SECTION}
 

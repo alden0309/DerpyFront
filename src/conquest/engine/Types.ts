@@ -862,6 +862,8 @@ export interface Life {
   crime?: CrimeState;
   /** LIFE (r11): people in your service. */
   people?: Follower[];
+  /** HIRING (cq-trade): notices you've put up for places to fill (Notices.ts). */
+  notices?: JobNotice[];
   /** LIFE (r11): a company of your own under arms. */
   company?: Company | null;
   /** LIFE (r11): contracts offered to you, and those you've taken. */
@@ -1996,6 +1998,19 @@ export type LifeCommand =
       name?: string;
     }
   | { k: "sail"; to: number; boat: number }
+  // HIRING (cq-trade): notices for places to fill (Notices.ts).
+  | {
+      k: "notice";
+      /** post, withdraw, take, decline. */
+      act: string;
+      for?: NoticeFor;
+      role?: string;
+      pay?: number;
+      need?: number;
+      /** The notice, and an applicant to it. */
+      id?: number;
+      app?: number;
+    }
   | { k: "contract"; act: string; id: number; arg?: number }
   // SOCIETY (r11): letters, gatherings, local office, tongues, settlements.
   | SocietyCommand
@@ -2381,6 +2396,60 @@ export interface FollowerTask {
   boat?: number;
   /** Go again when they're back. */
   repeat?: boolean;
+  /**
+   * COFFERS (cq-trade): trading again, the stake you set: each time they set
+   * out it's topped back up to this from your purse, and what comes back over
+   * it stays yours. (Older saves have none: the stake they carry stands in.)
+   */
+  target?: number;
+}
+
+/** HIRING (cq-trade): who a notice is for: your own people, the household's overseer, or a place in an outfit of yours (a ship, a business). */
+export type NoticeFor =
+  | { kind: "people" }
+  | { kind: "overseer" }
+  | { kind: string; id: number };
+
+/** HIRING (cq-trade): a notice for a place to fill, in the gazettes and up about the town. */
+export interface JobNotice {
+  id: number;
+  for: NoticeFor;
+  /** The place: a ladder's role ("captain"), a kind of follower ("clerk"), or "overseer". */
+  role: string;
+  /** Coins a month offered, and the least skill (or fitness for the role) you'll take. */
+  pay: number;
+  need: number;
+  /** Where they're to come to. */
+  p: number;
+  posted: number;
+  /** The last day you did anything about it (it lapses when nobody has for long). */
+  acted: number;
+  apps: JobApplicant[];
+  /** Taken down or filled: no more letters (those sent for still come). */
+  closed?: boolean;
+}
+
+/** HIRING (cq-trade): someone who's written in answer to a notice. */
+export interface JobApplicant {
+  id: number;
+  first: string;
+  family: string;
+  female: boolean;
+  born: number;
+  stats: Record<Stat, number>;
+  /** Where they write from, and their people there. */
+  from: number;
+  nation: number;
+  /** Their fitness for the place, and what they ask a month. */
+  fit: number;
+  ask: number;
+  wrote: number;
+  /** A line of their letter. */
+  note: string;
+  /** An overseer's way with the work (Labour2.ts). */
+  manner?: OverseerManner;
+  /** Sent for: the day they arrive (on the way till then). */
+  comes?: number;
 }
 
 /** Someone in your service: a real character, with wages, loyalty and work of their own. */
@@ -5316,6 +5385,12 @@ export interface Charter {
   good?: string;
   loads?: number;
   heads?: number;
+  /**
+   * SHIPPING (cq-trade): a venture of your own's other goods (a mixed cargo:
+   * fish, lumber and flour for the islands), each bought and sold in its own
+   * market. `loads` is the first good's alone.
+   */
+  more?: { good: string; loads: number }[];
   /** Coins on delivery; a month for the packet and the seasons (an expected month's catch). */
   pay: number;
   /** Days allowed to deliver. */
@@ -5408,6 +5483,8 @@ export interface ShipCommand {
   key?: string;
   to?: number;
   arg?: number;
+  /** SHIPPING (cq-trade): a venture's other goods (a mixed cargo). */
+  more?: { good: string; loads: number }[];
 }
 
 /** SHIPS (r21): travelling parties (Parties.ts). */

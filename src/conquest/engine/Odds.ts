@@ -284,7 +284,7 @@ export function boatJobOdds(
     }
     case "trading": {
       const T = BOAT_WORK.trading;
-      const a = def.loads * T.perLoad * knack;
+      const a = T.base[b.kind] * knack;
       view.outcomes = [
         ...thirds(a, T.spread, 1 - T.lost * (mine ? fx.loss : 1), [
           "a poor run",
@@ -305,7 +305,7 @@ export function boatJobOdds(
         p: T.lost * (mine ? fx.loss : 1),
       });
       factors.push(
-        `Her hold: ${def.loads} loads (the bigger the hold, the more she carries).`,
+        `Her size: a ${def.name.toLowerCase()} takes about ${T.base[b.kind]} a month on the coast at a fair master's hand (a big hold isn't filled on the coast).`,
       );
       return done(
         (1 - T.lost * (mine ? fx.loss : 1)) *
@@ -317,7 +317,7 @@ export function boatJobOdds(
     }
     case "smuggling": {
       const S = BOAT_WORK.smuggling;
-      const a = def.loads * S.perLoad * knack;
+      const a = S.base[b.kind] * knack;
       view.outcomes = [
         ...thirds(a, S.spread, 1 - S.seized, [
           "a poor run",

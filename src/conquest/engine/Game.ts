@@ -65,6 +65,7 @@ import { fitStateToMap } from "./MapFix";
 import { marketsMonthly } from "./Markets";
 import { missionCommand, missionsDaily, outpostsDaily } from "./Missions";
 import { movementsMonthly } from "./Movements";
+import "./Notices"; // HIRING (cq-trade): notices for places to fill, answered by letter from other towns
 import "./Parties"; // SHIPS (r21): ships' companies, charters, stays (Ships.ts); travelling parties
 import { partnersDaily, partnersMonthly } from "./Partners"; // PARTNERS (r13)
 import { takePartnersDelta } from "./PartnersCore"; // PARTNERS (r13)

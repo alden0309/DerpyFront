@@ -28,8 +28,8 @@ function boatWorkTable(): string {
   const rows = [
     `| **Fishing** | ${range(F.base.sloop * knack, F.spread)} | every month | a squall, ${chanceWords(F.squall.p)} (−${F.squall.damage} soundness) | ×${F.grounds} where fish are thick; ×${F.winter} in a northern winter |`,
     `| **Whaling** | ${range(W.base.sloop * knack, W.luck)} | ${chanceWords(1 - W.empty)} (else nothing) | a boat stove in, ${chanceWords(W.stove.p)} (−${W.stove.damage} soundness, a man lost) | only north of ${W.minLat}° |`,
-    `| **Coasting trade** | ${range(sloop.loads * T.perLoad * knack, T.spread)} | every month | lost with her cargo, ${chanceWords(T.lost)} | her hold (${sloop.loads} loads) |`,
-    `| **Smuggling** | ${range(sloop.loads * S.perLoad * knack, S.spread)} | every month | seized, ${chanceWords(S.seized)} (+${S.seizedHeat} heat); +${S.heat} heat a month | the heat on you |`,
+    `| **Coasting trade** | ${range(T.base.sloop * knack, T.spread)} | every month | lost with her cargo, ${chanceWords(T.lost)} | her size (a schooner ${T.base.schooner}, a brig ${T.base.brig}) |`,
+    `| **Smuggling** | ${range(S.base.sloop * knack, S.spread)} | every month | seized, ${chanceWords(S.seized)} (+${S.seizedHeat} heat); +${S.heat} heat a month | the heat on you |`,
     `| **Privateering** | ${range(sloop.guns * P.perGun * knack, P.spread)} | a prize ${chanceWords(P.prize)} | a fight, ${chanceWords(P.fight.p)} (−${P.fight.damage} soundness, a fifth of her crew); taken, ${chanceWords(P.taken)} | war: without one it's piracy, +${P.pirateHeat} heat a month |`,
   ];
   return `| Her work | Brings in a month | How often | The dangers | What changes it |

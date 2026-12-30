@@ -88,6 +88,7 @@ import {
   section,
   token,
 } from "./Context";
+import { noticeBoard } from "./Notices"; // HIRING (cq-trade)
 import { oddsPanel } from "./Odds";
 import { coins, price } from "./Price";
 import { term, TERMS } from "./Terms";
@@ -225,7 +226,14 @@ export function overseerSection(ui: GameUi): TemplateResult | typeof nothing {
               </div>
             </li>`;
           })}
-        </ul>`,
+        </ul>
+        ${
+          noticeBoard(
+            ui,
+            { kind: "overseer" },
+            { title: "A notice for an overseer (answered from other towns)" },
+          ) /* HIRING (cq-trade) */
+        }`,
     );
   }
   const c = s.chars[o.c];

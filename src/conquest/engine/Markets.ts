@@ -49,8 +49,20 @@ import { worldRng } from "./WorldRng";
 
 /** How hard each load moves the price (per market depth). */
 export const MARKET_ALPHA = 0.5;
-/** Days for a glut or a shortage to ease back by about two thirds. */
+/** Days for a glut or a shortage to ease back by about two thirds (inland: a port is quicker, `easeDays`). */
 export const MARKET_EASE_DAYS = 90;
+/**
+ * SHIPPING (cq-trade): a port ships on what it can't use, so its gluts and
+ * shortages ease quicker: MARKET_EASE_DAYS / (1 + this × its port's level),
+ * about 22 days at a harbour, 13 at a great port (90 inland).
+ */
+export const PORT_EASE = 3;
+
+/** SHIPPING (cq-trade): days for a glut or a shortage here to ease back by about two thirds. */
+export function easeDays(s: GameState, p: number): number {
+  const port = Math.min(2, s.provinces[p]?.b.port ?? 0);
+  return MARKET_EASE_DAYS / (1 + PORT_EASE * port);
+}
 /** The merchant's cut on each side of a trade, before skill. */
 export const MERCHANT_CUT = 0.12;
 /** However shrewd you are, the merchants keep this much. */
@@ -204,7 +216,50 @@ export function depthOf(
   let d = size * (isWare(item) ? WARES[item].depth : GOOD_DEPTH[item]);
   if (makes(s, w, p, item)) d *= 2.2;
   if (EXPORTS.has(item) && (pr.b.port ?? 0) > 0) d *= 1.6;
+  // SHIPPING (cq-trade): a port's merchants buy and sell by the shipload
+  // and ship on what they can't use, so its market takes a cargo far more
+  // easily than an inland town's does.
+  const port = Math.min(2, pr.b.port ?? 0);
+  if (port > 0) d *= 1 + PORT_DEPTH * port;
   return Math.max(2, d);
+}
+
+/**
+ * SHIPPING (cq-trade): how much deeper a port's market is, for each level
+ * of its port (a harbour: three times an inland town's; a great port: five times).
+ */
+export const PORT_DEPTH = 2;
+
+/**
+ * SHIPPING (cq-trade): what a colony pays over the odds for what it can't
+ * make and has to have shipped in (the trade of the period: the northern
+ * colonies' flour, salt fish and lumber to the sugar islands, the islands'
+ * sugar and molasses north, bread to the fishing stations).
+ */
+export const WANTS = {
+  /** The sugar islands and the tropics (south of this latitude): provisions and lumber. */
+  tropics: { lat: 24, food: 1.35, timber: 1.55 },
+  /** North of this latitude: sugar (and molasses for the stills). */
+  north: { lat: 30, sugar: 1.12 },
+  /** The fishing country (its good is fish, north of this latitude): bread for the fishery. */
+  fishery: { lat: 44, grain: 1.4 },
+  /** The plantation colonies (from the tropics to this latitude): salt fish for the quarters. */
+  south: { lat: 40, fish: 1.4 },
+};
+
+/** SHIPPING (cq-trade): what a colony's want of a good (not its own staple) does to its price there. */
+export function wantOf(w: World, p: number, good: Good): number {
+  const def = w.map.provinces[p];
+  if (!def) return 1;
+  if (def.lat < WANTS.tropics.lat) {
+    if (good === "grain" || good === "fish") return WANTS.tropics.food;
+    if (good === "timber") return WANTS.tropics.timber;
+  }
+  if (def.lat >= WANTS.north.lat && good === "sugar") return WANTS.north.sugar;
+  if (def.lat < WANTS.south.lat && good === "fish") return WANTS.south.fish;
+  if (def.lat >= WANTS.fishery.lat && w.raw[p] === "fish" && good === "grain")
+    return WANTS.fishery.grain;
+  return 1;
 }
 
 /** The price a load would fetch here with nobody's trading in the way. */
@@ -234,6 +289,10 @@ export function basePrice(
       s.nations[side.nation].market.price[good] || EUROPE_PRICE[good],
     );
   if (made) price *= 0.85;
+  // SHIPPING (cq-trade): what the colony wants and can't make enough of
+  // (anything but the country's own staple: an island grows a little corn
+  // and lands a little fish, and still lives on what the ships bring).
+  if (!side.native && w.raw[p] !== good) price *= wantOf(w, p, good);
   if (!side.native && !def.coastal) {
     if (IMPORTS.has(good)) price *= 1.12;
     if (EXPORTS.has(good)) price *= 0.92;
@@ -342,15 +401,16 @@ function shockOf(m: ProvMarket | undefined, item: TradeItem, day: number) {
   return { mul, why };
 }
 
-/** Loads sold in (+) or bought out (−), eased back to today. */
+/** Loads sold in (+) or bought out (−), eased back to today (over `ease` days: the market's own, `easeDays`). */
 export function netNow(
   m: ProvMarket | undefined,
   item: TradeItem,
   day: number,
+  ease = MARKET_EASE_DAYS,
 ): number {
   const net = m?.net[item] ?? 0;
   if (!net) return 0;
-  return net * Math.exp(-Math.max(0, day - m!.d) / MARKET_EASE_DAYS);
+  return net * Math.exp(-Math.max(0, day - m!.d) / ease);
 }
 
 export interface PriceView {
@@ -391,7 +451,7 @@ export function priceView(
   const war = warOf(s, w, p, item);
   const shock = shockOf(m, item, day);
   const depth = depthOf(s, w, p, item);
-  const net = netNow(m, item, day);
+  const net = netNow(m, item, day, easeDays(s, p)); // SHIPPING (cq-trade)
   const why: string[] = [];
   // MAP (r12): the hungry months, and how the harvest came in.
   const food = item === "grain" || item === "maize";
@@ -531,15 +591,15 @@ function marketAt(g: ConquestGame, p: number): ProvMarket {
   s.markets ??= {};
   let m = s.markets[p];
   if (!m) m = s.markets[p] = { net: {}, d: s.day };
-  settle(m, s.day);
+  settle(m, s.day, easeDays(s, p)); // SHIPPING (cq-trade)
   g.marketsChanged(p);
   return m;
 }
 
 /** Bring a market's gluts and shortages up to today. */
-function settle(m: ProvMarket, day: number): void {
+function settle(m: ProvMarket, day: number, ease: number): void {
   if (m.d === day) return;
-  const k = Math.exp(-Math.max(0, day - m.d) / MARKET_EASE_DAYS);
+  const k = Math.exp(-Math.max(0, day - m.d) / ease);
   for (const key of Object.keys(m.net) as TradeItem[]) {
     const v = (m.net[key] ?? 0) * k;
     if (Math.abs(v) < 0.05) delete m.net[key];
@@ -820,7 +880,7 @@ export function marketsMonthly(g: ConquestGame): void {
     const p = Number(key);
     const m = s.markets[p];
     const before = JSON.stringify(m);
-    settle(m, s.day);
+    settle(m, s.day, easeDays(s, p)); // SHIPPING (cq-trade)
     if (m.shocks) {
       m.shocks = m.shocks.filter((x) => x.until > s.day);
       if (!m.shocks.length) delete m.shocks;
