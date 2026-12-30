@@ -118,6 +118,8 @@ export enum EntKind {
   Parked = 3,
   /** a car a quest needs (the one who's running the quest owns it) */
   QuestCar = 4,
+  /** a mini golf ball (anim: the hole it's on) */
+  GolfBall = 5,
 }
 
 /** [local id, kind, x, y, z, heading, anim, hp, model, color] */
@@ -156,6 +158,16 @@ export const EventSchema = z.discriminatedUnion("k", [
   z.object({ k: z.literal("qsay"), who: z.string().max(60), say: z.string().max(400), choices: z.array(z.string().max(120)).max(4) }),
   z.object({ k: z.literal("qvote"), i: z.number().int().min(0).max(3) }),
   z.object({ k: z.literal("qdone"), title: z.string().max(80), ok: z.boolean(), text: z.string().max(240) }),
+  // Bongo River Golf: a round started (an invite to anyone near), joining
+  // one, a hole's score, leaving
+  z.object({
+    k: z.literal("golf"),
+    op: z.enum(["start", "join", "score", "quit"]),
+    mode: z.enum(["solo", "coop", "versus"]).optional(),
+    to: z.number().int().positive().optional(),
+    hole: z.number().int().min(0).max(17).optional(),
+    strokes: z.number().int().min(1).max(7).optional(),
+  }),
   // a horn, a wave
   z.object({ k: z.literal("emote"), e: z.enum(["horn", "wave", "laugh"]) }),
 ]);

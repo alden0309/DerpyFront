@@ -10,7 +10,11 @@ import {
   type NetState,
   type ServerMsg,
 } from "../../src/dorpu/engine/Protocol";
-import { DORPU_LIMITS, DorpuRooms, type DorpuAuth } from "../../src/server/dorpu/DorpuRooms";
+import {
+  DORPU_LIMITS,
+  DorpuRooms,
+  type DorpuAuth,
+} from "../../src/server/dorpu/DorpuRooms";
 
 const STATE: NetState = {
   x: 10,
@@ -42,21 +46,29 @@ class FakeConn {
   close(code: number, reason: string) {
     this.closed = { code, reason };
   }
-  last<T extends ServerMsg["t"]>(t: T): Extract<ServerMsg, { t: T }> | undefined {
-    return [...this.sent].reverse().find((m) => m.t === t) as Extract<ServerMsg, { t: T }> | undefined;
+  last<T extends ServerMsg["t"]>(
+    t: T,
+  ): Extract<ServerMsg, { t: T }> | undefined {
+    return [...this.sent].reverse().find((m) => m.t === t) as
+      | Extract<ServerMsg, { t: T }>
+      | undefined;
   }
 }
 
 function setup() {
   let now = 1_000_000;
-  const accounts: Record<string, { id: number; name: string } | "coming_soon"> = {
-    owner: { id: 1, name: "Alden" },
-    owner2: { id: 1, name: "Alden" },
-    visitor: "coming_soon",
-  };
+  const accounts: Record<string, { id: number; name: string } | "coming_soon"> =
+    {
+      owner: { id: 1, name: "Alden" },
+      owner2: { id: 1, name: "Alden" },
+      visitor: "coming_soon",
+    };
   const auth: DorpuAuth = async (t) => accounts[t] ?? null;
   let r = 0;
-  const rooms = new DorpuRooms(auth, { now: () => now, rand: (n) => (r++ * 7) % n });
+  const rooms = new DorpuRooms(auth, {
+    now: () => now,
+    rand: (n) => (r++ * 7) % n,
+  });
   const join = async (token: string, join: string, solo = false) => {
     const c = new FakeConn();
     const s = rooms.connect(c);
@@ -81,9 +93,32 @@ describe("Protocol", () => {
     const far = encodeState({ ...STATE, x: 1e9 });
     expect(decodeState(far)).toBeNull();
     expect(decodeState([1, 2, 3])).toBeNull();
-    expect(ClientMsgSchema.safeParse({ t: "hello", token: "x", join: "lower" }).success).toBe(false);
+    expect(
+      ClientMsgSchema.safeParse({ t: "hello", token: "x", join: "lower" })
+        .success,
+    ).toBe(false);
     expect(ClientMsgSchema.safeParse({ t: "chat", m: "" }).success).toBe(false);
-    expect(ClientMsgSchema.safeParse({ t: "ev", e: { k: "npcDown", who: "ped", id: 3, until: 10, up: true } }).success).toBe(true);
+    expect(
+      ClientMsgSchema.safeParse({
+        t: "ev",
+        e: { k: "npcDown", who: "ped", id: 3, until: 10, up: true },
+      }).success,
+    ).toBe(true);
+  });
+
+  it("mini golf news: a round, a join, a hole's score, within reason", () => {
+    const ev = (e: unknown) =>
+      ClientMsgSchema.safeParse({ t: "ev", e }).success;
+    expect(ev({ k: "golf", op: "start", mode: "versus" })).toBe(true);
+    expect(ev({ k: "golf", op: "join", mode: "coop", to: 4 })).toBe(true);
+    expect(ev({ k: "golf", op: "score", hole: 17, strokes: 3 })).toBe(true);
+    expect(ev({ k: "golf", op: "quit" })).toBe(true);
+    // eighteen holes, seven strokes at most, real modes only
+    expect(ev({ k: "golf", op: "score", hole: 18, strokes: 3 })).toBe(false);
+    expect(ev({ k: "golf", op: "score", hole: 2, strokes: 0 })).toBe(false);
+    expect(ev({ k: "golf", op: "score", hole: 2, strokes: 8 })).toBe(false);
+    expect(ev({ k: "golf", op: "start", mode: "skins" })).toBe(false);
+    expect(ev({ k: "golf", op: "cheat" })).toBe(false);
   });
 });
 
@@ -121,7 +156,8 @@ describe("Rooms", () => {
     const { join } = setup();
     const a = await join("owner", "new");
     const code = a.c.last("welcome")!.room.code;
-    for (let i = 1; i < ROOM_MAX; i++) expect((await join("owner", code)).c.last("welcome")).toBeDefined();
+    for (let i = 1; i < ROOM_MAX; i++)
+      expect((await join("owner", code)).c.last("welcome")).toBeDefined();
     const late = await join("owner", code);
     expect(late.c.last("err")?.code).toBe("room_full");
   });
@@ -130,8 +166,12 @@ describe("Rooms", () => {
     const { join } = setup();
     const a = await join("owner", "new", true);
     const code = a.c.last("welcome")!.room.code;
-    expect((await join("owner", code)).c.last("err")?.code).toBe("no_such_room");
-    expect((await join("owner", "any")).c.last("welcome")!.room.code).not.toBe(code);
+    expect((await join("owner", code)).c.last("err")?.code).toBe(
+      "no_such_room",
+    );
+    expect((await join("owner", "any")).c.last("welcome")!.room.code).not.toBe(
+      code,
+    );
   });
 
   it("checks that a hit was possible", async () => {
@@ -141,20 +181,32 @@ describe("Rooms", () => {
     const b = await join("owner2", code);
     const pidB = b.c.last("welcome")!.pid;
     await a.s.message(JSON.stringify({ t: "st", s: encodeState(STATE) }));
-    await b.s.message(JSON.stringify({ t: "st", s: encodeState({ ...STATE, x: 40 }) }));
+    await b.s.message(
+      JSON.stringify({ t: "st", s: encodeState({ ...STATE, x: 40 }) }),
+    );
     // a pistol at 30 m: fine
-    await a.s.message(JSON.stringify({ t: "hit", to: pidB, ent: -1, w: 2, d: 22 }));
+    await a.s.message(
+      JSON.stringify({ t: "hit", to: pidB, ent: -1, w: 2, d: 22 }),
+    );
     expect(b.c.last("hit")?.d).toBe(22);
     b.c.sent = [];
     // harder than a pistol hits: dropped
-    await a.s.message(JSON.stringify({ t: "hit", to: pidB, ent: -1, w: 2, d: 90 }));
+    await a.s.message(
+      JSON.stringify({ t: "hit", to: pidB, ent: -1, w: 2, d: 90 }),
+    );
     expect(b.c.last("hit")).toBeUndefined();
     // fists from 30 m away: dropped
-    await a.s.message(JSON.stringify({ t: "hit", to: pidB, ent: -1, w: 0, d: 10 }));
+    await a.s.message(
+      JSON.stringify({ t: "hit", to: pidB, ent: -1, w: 0, d: 10 }),
+    );
     expect(b.c.last("hit")).toBeUndefined();
     // far beyond a pistol's range: dropped
-    await b.s.message(JSON.stringify({ t: "st", s: encodeState({ ...STATE, x: 400 }) }));
-    await a.s.message(JSON.stringify({ t: "hit", to: pidB, ent: -1, w: 2, d: 22 }));
+    await b.s.message(
+      JSON.stringify({ t: "st", s: encodeState({ ...STATE, x: 400 }) }),
+    );
+    await a.s.message(
+      JSON.stringify({ t: "hit", to: pidB, ent: -1, w: 2, d: 22 }),
+    );
     expect(b.c.last("hit")).toBeUndefined();
   });
 
@@ -176,7 +228,8 @@ describe("Rooms", () => {
   it("someone sending too fast is cut off", async () => {
     const { join } = setup();
     const a = await join("owner", "new");
-    for (let i = 0; i < DORPU_LIMITS.msgBurst + 5; i++) await a.s.message(JSON.stringify({ t: "ping", c: i }));
+    for (let i = 0; i < DORPU_LIMITS.msgBurst + 5; i++)
+      await a.s.message(JSON.stringify({ t: "ping", c: i }));
     expect(a.c.closed?.reason).toBe("too_fast");
   });
 

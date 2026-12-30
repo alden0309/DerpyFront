@@ -74,7 +74,6 @@ import {
   stateForViewer,
   stateForWatcher,
 } from "../../conquest/engine/Viewers";
-import { DORPU_WS_PATH } from "../../dorpu/engine/Protocol"; // DTD
 import {
   ClientMessage,
   CONQUEST_WS_PATH,
@@ -93,6 +92,7 @@ import {
   StoredChronicle,
 } from "../../conquest/Protocol";
 import { WATCH_WS_PATH } from "../../derpland/WatchTypes"; // DFX (r26)
+import { DORPU_WS_PATH } from "../../dorpu/engine/Protocol"; // DTD
 import { keepDynasty, siteDynasty } from "../derpy/ConquestDynasties"; // TREE (r25)
 import {
   deleteSave,

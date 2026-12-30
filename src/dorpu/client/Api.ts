@@ -2,6 +2,7 @@
 // the signed-in account to be one that may play.
 
 import { api, derpyToken } from "../../derpland/Account";
+import type { CourseDef, GolfMode } from "../engine/Golf";
 import type { WorldData } from "../engine/WorldData";
 
 export interface Access {
@@ -30,3 +31,16 @@ export interface GiverDef {
 
 export const missions = () =>
   api<{ missions: Record<string, unknown>; givers: GiverDef[] }>("/dorpu/missions");
+
+// Bongo River Golf: the course, the best-score board, a finished round.
+export const golfCourse = () => api<CourseDef>("/dorpu/golf");
+
+export interface GolfBoard {
+  board: { name: string; strokes: number; mode: string; at: string }[];
+  best: number | null;
+}
+
+export const golfBoard = () => api<GolfBoard>("/dorpu/golf/board");
+
+export const golfScore = (strokes: number, mode: GolfMode) =>
+  api<{ best: number }>("/dorpu/golf/score", { method: "POST", body: JSON.stringify({ strokes, holes: 18, mode }) });

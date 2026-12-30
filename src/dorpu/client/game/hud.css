@@ -114,6 +114,9 @@
   opacity: 1;
   transform: none;
 }
+.dh.quiet .dh-banner {
+  opacity: 0;
+}
 .dh-district {
   font-size: 34px;
   font-weight: 900;

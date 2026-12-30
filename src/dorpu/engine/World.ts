@@ -149,6 +149,11 @@ export class World {
       if (box) {
         this.addSolid(p.x, p.y, box[0] / 2, box[1] / 2, p.rot, box[2]);
       }
+      // Bongo River Golf's fake mountain, in the middle of the course
+      if (p.kind === "golf") {
+        const m = poiPoint(p, GOLF_MOUNTAIN.u, GOLF_MOUNTAIN.v);
+        this.addSolid(m.x, m.y, GOLF_MOUNTAIN.half, GOLF_MOUNTAIN.half, p.rot, 14);
+      }
     }
     for (let i = 0; i < data.trees.length; i += 2) {
       this.addSolid(data.trees[i], data.trees[i + 1], 0.35, 0.35, 0, 6);
@@ -534,6 +539,16 @@ function polyArea(p: number[]): number {
  * What of a landmark is solid: [width, depth, height] of its core, or null
  * for the ones you can walk or drive through (plazas, parking, the park).
  */
+/** Where the golf course's mountain stands, in the course's own frame. */
+export const GOLF_MOUNTAIN = { u: -16, v: -4, half: 8 };
+
+/** A point in a landmark's own frame (u along its rotation, v across) in the world. */
+export function poiPoint(p: { x: number; y: number; rot: number }, u: number, v: number): { x: number; y: number } {
+  const c = Math.cos(p.rot);
+  const s = Math.sin(p.rot);
+  return { x: p.x + u * c - v * s, y: p.y + u * s + v * c };
+}
+
 export function solidOfPoi(
   kind: string,
   w: number,

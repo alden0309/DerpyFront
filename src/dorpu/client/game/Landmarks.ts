@@ -314,8 +314,9 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
         break;
       }
       case "village": {
-        for (const x of [-W / 2 + 2, W / 2 - 2]) box(g, M.white, 1.2, 3, 1.2, x, 0, D / 2);
-        signBoard(g, "SUNSET SHUFFLE RETIREMENT VILLAGE", 16, 2, 0, 2.2, D / 2 + 0.7, 0, { bg: "#7ec8c0", fg: "#ffffff" });
+        // a low entrance sign on two posts, and a lawn
+        for (const x of [-4.4, 4.4]) cyl(g, M.white, 0.18, 0.18, 2.2, x, 0, D / 2 - 1, 8);
+        signBoard(g, "SUNSET SHUFFLE RETIREMENT VILLAGE", 9, 1.1, 0, 1.6, D / 2 - 0.9, 0, { bg: "#7ec8c0", fg: "#ffffff" });
         box(g, M.turf, W, 0.1, D);
         break;
       }
@@ -354,15 +355,94 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
         break;
       }
       case "golf": {
-        // a fake mountain with a waterfall, and a pond
-        const mtn = mesh(new THREE.ConeGeometry(Math.min(W, D) * 0.32, 18, 7, 2), M.rock, g);
-        mtn.position.set(-W * 0.2, 9, -D * 0.1);
-        const fall = mesh(new THREE.PlaneGeometry(3.5, 12), M.water, g);
-        fall.position.set(-W * 0.2, 6, -D * 0.1 + Math.min(W, D) * 0.2);
-        fall.rotation.x = -0.35;
+        // Bongo River Golf: a fake mountain in the middle (the holes ring
+        // it), a waterfall down its face into a stream, a cave mouth, the
+        // baby gators' pond, and a big sign
+        // lumpy, like painted concrete rock: a cone pushed in and out a bit
+        const lumpy = (r: number, h: number, seed: number) => {
+          const geo = new THREE.ConeGeometry(r, h, 14, 5);
+          const pos = geo.getAttribute("position");
+          for (let i = 0; i < pos.count; i++) {
+            const x = pos.getX(i);
+            const y = pos.getY(i);
+            const z = pos.getZ(i);
+            if (y >= h / 2 - 0.01) continue;
+            const a = Math.atan2(z, x);
+            const k = 1 + 0.16 * Math.sin(a * 3 + seed) * Math.cos(y * 0.7 + seed) + 0.08 * Math.sin(a * 7 + y + seed * 2);
+            pos.setXYZ(i, x * k, y + 0.5 * Math.sin(a * 5 + seed), z * k);
+          }
+          geo.computeVertexNormals();
+          return geo;
+        };
+        const rockM = new THREE.MeshStandardMaterial({ color: 0xa08a6c, roughness: 1, flatShading: true });
+        mats.push(rockM);
+        const mtn = mesh(lumpy(12, 16, 1), rockM, g);
+        mtn.position.set(-16, 8, 4);
+        const peak = mesh(lumpy(5.5, 8, 4), rockM, g);
+        peak.position.set(-11, 12.5, 1.5);
+        const shoulder = mesh(lumpy(6, 7, 7), rockM, g);
+        shoulder.position.set(-22, 3.5, 9);
+        const fall = mesh(new THREE.PlaneGeometry(3, 12.5), M.water, g);
+        fall.position.set(-16, 5.6, 4 + 6.6);
+        fall.rotation.x = -0.62;
+        const pool = mesh(new THREE.CylinderGeometry(3, 3, 0.25, 18), M.water, g);
+        pool.position.set(-16, 0.13, 4 + 11);
+        box(g, M.dark, 3.2, 2.6, 1.2, -16 + 9.5, 0, 4 + 6.2);
         const pond = mesh(new THREE.CylinderGeometry(8, 8, 0.3, 24), M.water, g);
         pond.position.set(W * 0.15, 0.15, D * 0.2);
-        box(g, M.turf, W * 0.9, 0.12, D * 0.9);
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * Math.PI * 2;
+          const r = mesh(new THREE.DodecahedronGeometry(0.7 + (i % 3) * 0.25, 0), M.rock, g);
+          r.position.set(W * 0.15 + Math.cos(a) * 8.4, 0.3, D * 0.2 + Math.sin(a) * 8.4);
+        }
+        // warm concrete pavers between the greens, a hedge and palms round the edge
+        const pav = new THREE.MeshStandardMaterial({ color: 0xcdb892, roughness: 0.95 });
+        const leaf = new THREE.MeshStandardMaterial({ color: 0x3f8f3a, roughness: 0.9, flatShading: true });
+        const trunk = new THREE.MeshStandardMaterial({ color: 0x9c7a55, roughness: 1 });
+        mats.push(pav, leaf, trunk);
+        box(g, pav, W * 0.98, 0.12, D * 0.98);
+        for (let i = 0; i < 44; i++) {
+          // round the edge, a bush every few metres (a gap at the gate)
+          const t = i / 44;
+          const [ex, ez] = [W * 0.49, D * 0.49];
+          let d = t * 4 * (ex + ez);
+          let x: number;
+          let z: number;
+          if (d < 2 * ex) [x, z] = [-ex + d, ez];
+          else if ((d -= 2 * ex) < 2 * ez) [x, z] = [ex, ez - d];
+          else if ((d -= 2 * ez) < 2 * ex) [x, z] = [ex - d, -ez];
+          else [x, z] = [-ex, -ez + (d - 2 * ex)];
+          if (Math.abs(x - W * 0.3) < 8 && z > 0) continue;
+          const b = mesh(new THREE.IcosahedronGeometry(0.8 + (i % 3) * 0.25, 0), leaf, g);
+          b.position.set(x, 0.6, z);
+          b.scale.y = 0.75;
+        }
+        const palm = (x: number, z: number, h: number) => {
+          cyl(g, trunk, 0.22, 0.32, h, x, 0, z, 6);
+          for (let k = 0; k < 6; k++) {
+            const a = (k / 6) * Math.PI * 2;
+            const f = mesh(new THREE.BoxGeometry(3.2, 0.08, 0.7), leaf, g);
+            f.position.set(x + Math.cos(a) * 1.4, h - 0.3, z + Math.sin(a) * 1.4);
+            f.rotation.set(0, -a, -0.45);
+          }
+        };
+        for (const [x, z, h] of [
+          [-W * 0.45, -D * 0.44, 7],
+          [W * 0.45, -D * 0.44, 8],
+          [-W * 0.45, D * 0.44, 8],
+          [W * 0.45, D * 0.44, 7],
+          [0, 0, 6],
+          [24, -4, 7],
+          [-30, -10, 6.5],
+          [30, -2, 5.5],
+        ])
+          palm(x, z, h);
+        for (const z of [D / 2 + 1.5, -D / 2 - 1.5]) {
+          const ry = z > 0 ? 0 : Math.PI;
+          for (const x of [W * 0.3 - 6, W * 0.3 + 6]) cyl(g, M.wood, 0.3, 0.35, 7, x, 0, z, 8);
+          signBoard(g, "BONGO RIVER GOLF", 13, 2.8, W * 0.3, 6.2, z + (z > 0 ? 0.36 : -0.36), ry, { bg: "#2f6b3a", fg: "#ffe9a8" });
+          signBoard(g, "18 HOLES · FEED THE BABY GATORS", 11, 1.1, W * 0.3, 4.2, z + (z > 0 ? 0.36 : -0.36), ry, { bg: "#ffd27a", fg: "#2f3b1a" });
+        }
         break;
       }
       case "gate": {

@@ -35,6 +35,8 @@ import { Input, type Controls } from "./Input";
 import { Net, type RemoteEnt, type RemoteView } from "./Net";
 import { Dialogue } from "./Dialogue";
 import { Quests } from "./Quests";
+import { GolfGame } from "./GolfGame";
+import type { GolfMode } from "../../engine/Golf";
 import * as Api from "../Api";
 import { buildLandmarks, type Landmarks } from "./Landmarks";
 import { PeopleRenderer, type PersonDraw } from "./People";
@@ -106,6 +108,14 @@ const KO_SECONDS = 8;
 /** A passer-by's health (two or three pistol shots, three punches). */
 const PED_HP = 40;
 
+/** The mini golf ball's entity id (one per player). */
+const GOLF_BALL_ID = 4000;
+
+/** Entities that are cars (the rest are people and golf balls). */
+function carEnt(kind: number): boolean {
+  return kind === EntKind.CopCar || kind === EntKind.Parked || kind === EntKind.QuestCar;
+}
+
 class Game implements GameHandle {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
@@ -145,6 +155,10 @@ class Game implements GameHandle {
   private readonly labels = new Map<number, HTMLDivElement>();
   private chatEl: HTMLDivElement | null = null;
   private quests: Quests | null = null;
+  /** The dev server's test hooks can hold the camera here: x, y, z, then where it looks. */
+  private debugCam: number[] | null = null;
+  /** Bongo River Golf (once its course has loaded). */
+  private golf: GolfGame | null = null;
   private dialogue!: Dialogue;
   /** The quest car being driven, if it is one. */
   private carQuestId: string | null = null;
@@ -253,6 +267,7 @@ class Game implements GameHandle {
     } catch {
       this.quests = null;
     }
+    void this.loadGolf();
     this.ammo.set(0, { mag: 0, spare: 0 });
     this.ammo.set(1, { mag: 0, spare: 0 });
     this.ammo.set(2, { mag: 12, spare: 48 });
@@ -264,13 +279,64 @@ class Game implements GameHandle {
     window.addEventListener("pointerdown", this.wakeAudio);
     window.addEventListener("keydown", this.wakeAudio);
     this.onResize();
-    this.debugHooks();
+    // test hooks for the dev server's screenshots, never in a production build
+    if (process.env.GAME_ENV !== "prod") this.debugHooks();
     this.hud.toast("Welcome to Orlando. WASD walk · Shift run · F take a car · Right mouse aim, left fire · 1-5 weapons · M map", 8);
     this.last = performance.now();
     this.raf = requestAnimationFrame(this.frame);
   }
 
   private wakeAudio = () => this.audio.wake();
+
+  private async loadGolf(): Promise<void> {
+    const poi = this.world.data.pois.find((p) => p.kind === "golf");
+    if (!poi) return;
+    try {
+      const course = await Api.golfCourse();
+      if (this.disposed) return;
+      this.golf = new GolfGame(
+        {
+          poi,
+          scene: this.scene,
+          hud: this.hud,
+          el: this.host,
+          money: () => this.money,
+          pay: (n) => (this.money = Math.max(0, this.money + n)),
+          send: (e) => this.sendEvent(e),
+          pid: () => this.net?.pid ?? 0,
+          names: () => this.net?.names ?? new Map(),
+          submit: async (strokes, mode) => {
+            try {
+              if (strokes >= 18) await Api.golfScore(strokes, mode);
+              return await Api.golfBoard();
+            } catch {
+              return null;
+            }
+          },
+        },
+        course,
+        this.shadows,
+      );
+    } catch {
+      this.golf = null;
+    }
+  }
+
+  /** E at the first tee: how to play. */
+  private golfMenu(): void {
+    const g = this.golf!;
+    const friends = this.remotes.length > 0;
+    const modes: GolfMode[] = friends ? ["solo", "versus", "coop"] : ["solo"];
+    const labels: Record<GolfMode, string> = { solo: "Play a round on my own ($8)", versus: "Versus: start a round, friends can join ($8)", coop: "Co-op best ball: friends can join ($8)" };
+    this.dialogue.say(
+      [{ who: "Bongo River Golf", say: "Eighteen holes of explorer-themed putting. Mind the waterfalls, the rope bridge and the cave. The baby gators are not part of the course. Please stop asking." }],
+      [...modes.map((m) => ({ text: labels[m] })), { text: "Not now" }],
+      (i) => {
+        this.dialogue.close();
+        if (i >= 0 && i < modes.length) g.start(modes[i]);
+      },
+    );
+  }
 
   private spawn(poi: string): void {
     const p = this.world.data.pois.find((x) => x.id === poi) ?? this.world.data.pois[0];
@@ -349,6 +415,23 @@ class Game implements GameHandle {
       c.handbrake = true;
       c.weaponSlot = 0;
     }
+    // a round of mini golf: the mouse (or A/D) aims, the left button putts, E quits
+    let golfTurn = 0;
+    let golfButton = false;
+    if (this.golf?.active && !this.dialogue.open) {
+      if (this.life !== "ok" || this.mode !== "foot") this.golf.quit();
+      else {
+        golfTurn = -c.lookX - c.moveX * dt * 0.9;
+        golfButton = c.fire;
+        if (c.interact) {
+          this.golf.quit();
+          this.hud.toast("You hand the putter back.");
+        }
+        c.moveX = c.moveY = c.lookX = c.lookY = 0;
+        c.fire = c.aim = c.jump = c.enter = c.interact = c.run = false;
+        c.weaponSlot = 0;
+      }
+    }
     if (c.pause) {
       if (this.hud.bigOpen) this.hud.toggleBig(false);
       else this.pause(!this.paused);
@@ -375,7 +458,7 @@ class Game implements GameHandle {
         if (c.enter) this.enterOrExit();
         if (c.interact) {
           if (this.quests?.nearGiver()) this.quests.talk();
-          else this.interact();
+          else if (!this.golfInteract()) this.interact();
         }
         if (c.camera) this.camDist = this.camDist > 6 ? 4.6 : 8;
         this.weapons(c, dt);
@@ -422,6 +505,7 @@ class Game implements GameHandle {
     this.effects.update(dt);
     this.dialogue.update(dt);
     this.quests?.update(live ? dt : 0);
+    this.updateGolf(live ? dt : 0, golfTurn, golfButton);
     this.updateCutscene(dt);
     this.net?.tick(dt, () => this.netState());
     // the GPS: re-planned every couple of seconds while there's a waypoint
@@ -560,7 +644,7 @@ class Game implements GameHandle {
     for (const p of this.parked) out.push({ x: p.s.x, y: p.s.y, r: 2.2 });
     for (const c of this.police.cars) out.push({ x: c.s.x, y: c.s.y, r: 2.2 });
     for (const r of this.remotes) out.push({ x: r.s.x, y: r.s.y, r: r.s.mode === NetMode.Drive ? 2.2 : 0.6 });
-    for (const e of this.remoteEnts) if (e.kind !== EntKind.CopFoot) out.push({ x: e.x, y: e.y, r: 2.2 });
+    for (const e of this.remoteEnts) if (carEnt(e.kind)) out.push({ x: e.x, y: e.y, r: 2.2 });
     // wrecked traffic stays where it stopped: others wait behind it
     for (const t of this.traffic.movers) if (t.visible && this.traffic.isDown(t.id)) out.push({ x: t.x, y: t.y, r: 2.2 });
     // a gunfight: everyone near freezes (a ring of blockers)
@@ -672,6 +756,63 @@ class Game implements GameHandle {
     this.mode = "drive";
     this.aiming = false;
     this.camYaw = this.car.heading;
+  }
+
+  /** E at the mini golf: play, join a friend's round, feed the gators. */
+  private golfInteract(): boolean {
+    const g = this.golf;
+    if (!g || g.active || this.mode !== "foot") return false;
+    const w = this.walker;
+    const inv = g.invite && g.invite.until > performance.now() ? g.invite : null;
+    if (inv && (g.nearStart(w.x, w.y) || g.nearPond(w.x, w.y))) {
+      g.start(inv.mode, inv.from);
+      return true;
+    }
+    if (g.nearStart(w.x, w.y)) {
+      this.golfMenu();
+      return true;
+    }
+    if (g.nearPond(w.x, w.y)) {
+      g.feed(w.x, w.y);
+      return true;
+    }
+    return false;
+  }
+
+  /** What E does at the mini golf, for the prompt. */
+  private golfPrompt(): string {
+    const g = this.golf;
+    if (!g) return "";
+    if (g.active) return `<kbd>LMB</kbd>Hold to putt · <kbd>E</kbd>Quit the round`;
+    if (this.mode !== "foot") return "";
+    const w = this.walker;
+    const inv = g.invite && g.invite.until > performance.now() ? g.invite : null;
+    const near = g.nearStart(w.x, w.y);
+    if (inv && (near || g.nearPond(w.x, w.y))) return `<kbd>E</kbd>Join ${this.net?.names.get(inv.from) ?? "a friend"}'s round (${inv.mode === "coop" ? "co-op" : "versus"}, $8)`;
+    if (near) return `<kbd>E</kbd>Play Bongo River Golf`;
+    if (g.nearPond(w.x, w.y)) return `<kbd>E</kbd>Feed the baby gators ($1)`;
+    return "";
+  }
+
+  private updateGolf(dt: number, turn: number, button: boolean): void {
+    const g = this.golf;
+    if (!g) return;
+    for (const e of this.remoteEnts) {
+      if (e.kind !== EntKind.GolfBall) continue;
+      const c = g.toCourse(e.x, e.y);
+      g.setRemoteBall(e.owner, e.anim, c.u, c.v);
+    }
+    g.update(dt, turn, button);
+    if (g.active) {
+      const st = g.stance();
+      if (st) {
+        this.walker.x = st.x;
+        this.walker.y = st.y;
+        this.walker.vx = this.walker.vy = 0;
+        this.walker.heading = st.heading;
+        this.camYaw = st.heading - Math.PI / 2;
+      }
+    }
   }
 
   /** E: pick up a downed friend. */
@@ -856,7 +997,7 @@ class Game implements GameHandle {
       ...this.parked.map((p) => p.s),
       ...this.police.cars.map((c) => c.s),
       ...this.remotes.filter((r) => r.s.mode === NetMode.Drive).map((r) => r.s),
-      ...this.remoteEnts.filter((e) => e.kind !== EntKind.CopFoot),
+      ...this.remoteEnts.filter((e) => carEnt(e.kind)),
     ];
     for (const c of carsAt) {
       if (Math.abs(c.x - o.x) > max || Math.abs(c.y - o.y) > max) continue;
@@ -1063,10 +1204,15 @@ class Game implements GameHandle {
   private goOut(where: "hospital" | "busted", cause: HeadlineCause): void {
     if (this.life === "out") return;
     this.life = "out";
+    if (this.cut) {
+      this.cut.el.remove();
+      this.cut = null;
+    }
     this.quests?.abandon(where === "hospital" ? "You ended up in hospital." : "You got busted.");
     const me = this.position();
     const ctx = { place: this.world.districtAt(me.x, me.y), car: this.mode === "drive" ? CARS[this.carModel].name : null, money: 0, stars: this.wanted.stars };
-    const fee = Math.min(this.money, where === "hospital" ? 500 : 250);
+    // some cash, not all of it: a fee and a tenth of what you carry
+    const fee = Math.min(this.money, Math.round((where === "hospital" ? 200 : 150) + this.money * 0.1));
     this.money -= fee;
     const title = where === "hospital" ? "Mostly Regional Medical Center" : "Busted";
     const sub = where === "hospital" ? `The deductible: $${fee}` : `Bail: $${fee}. They kept the guns.`;
@@ -1191,6 +1337,9 @@ class Game implements GameHandle {
       case "qdone":
         this.quests?.onEvent(from, e, this.net?.names.get(from) ?? "A friend");
         return;
+      case "golf":
+        this.golf?.onEvent(from, e);
+        return;
       case "revive":
         if (this.life === "downed") {
           this.life = "ok";
@@ -1271,6 +1420,11 @@ class Game implements GameHandle {
       e.push([p.id, EntKind.CopFoot, p.w.x, p.w.y, p.w.z, p.w.heading, down ? 99 : p.aiming ? Anim.Aim : sp2 > 4 ? Anim.Run : sp2 > 0.3 ? Anim.Walk : Anim.Idle, down ? 0 : p.hp, 0, p.look]);
     }
     for (const p of this.parked) e.push([p.id, p.questId ? EntKind.QuestCar : EntKind.Parked, p.s.x, p.s.y, p.s.z, p.s.heading, 0, p.s.hp, p.model, p.color]);
+    const ball = this.golf?.myBall();
+    if (ball) {
+      const at = this.golf!.toWorld(ball.x, ball.y);
+      e.push([GOLF_BALL_ID, EntKind.GolfBall, at.x, at.y, 0.2, 0, ball.hole, 100, 0, 0]);
+    }
     return { s, e };
   }
 
@@ -1359,6 +1513,15 @@ class Game implements GameHandle {
       send: (e: DorpuEvent) => this.sendEvent(e),
       others: () => this.remotes.map((r) => r.pid),
       pid: () => this.net?.pid ?? 0,
+      faceTalk: (x: number, y: number) => {
+        // over the player's shoulder, at the one they're talking to
+        const me = this.walker;
+        const a = Math.atan2(y - me.y, x - me.x);
+        this.walker.heading = a;
+        this.camYaw = a - 0.55;
+        this.camPitch = -0.08;
+        this.idleLook = 0;
+      },
     };
   }
 
@@ -1639,7 +1802,7 @@ class Game implements GameHandle {
           look: e.color,
           uniform: "cop",
         });
-      } else {
+      } else if (carEnt(e.kind)) {
         this.cars.add({ model: e.model, x: e.x, y: e.y, z: e.z, heading: e.h, color: e.color, spin: 0, steer: 0, siren: e.kind === EntKind.CopCar && e.anim === 1, damage: 1 - e.hp / 100 });
       }
     }
@@ -1740,6 +1903,22 @@ class Game implements GameHandle {
 
   private updateCamera(dt: number): void {
     if (this.cutsceneCamera()) return;
+    if (this.debugCam) {
+      this.camera.position.copy(toV3(this.debugCam[0], this.debugCam[1], this.debugCam[2]));
+      this.camera.lookAt(toV3(this.debugCam[3], this.debugCam[4], this.debugCam[5]));
+      return;
+    }
+    const gv = this.golf?.active ? this.golf.cameraAt() : null;
+    if (gv) {
+      this.camPos.lerp(gv.pos, this.camPos.lengthSq() === 0 ? 1 : Math.min(1, dt * 8));
+      this.camera.position.copy(this.camPos);
+      this.camera.lookAt(gv.look);
+      if (Math.abs(this.camera.fov - 55) > 0.05) {
+        this.camera.fov += (55 - this.camera.fov) * Math.min(1, dt * 10);
+        this.camera.updateProjectionMatrix();
+      }
+      return;
+    }
     const me = this.position();
     const driving = this.mode === "drive" && this.car;
     let dist = this.camDist;
@@ -1812,9 +1991,12 @@ class Game implements GameHandle {
     const friendCar = this.mode === "foot" ? this.remotes.find((r) => r.s.mode === NetMode.Drive && Math.hypot(r.s.x - this.walker.x, r.s.y - this.walker.y) < 4.5) : undefined;
     const friendDown = this.mode === "foot" ? this.remotes.find((r) => r.s.mode === NetMode.Down && (r.s.flags & FLAG.bleeding) !== 0 && Math.hypot(r.s.x - this.walker.x, r.s.y - this.walker.y) < 2.5) : undefined;
     const giver = this.life === "ok" && !this.dialogue.open ? this.quests?.nearGiver() : null;
-    if (giver) prompt = `<kbd>E</kbd>Talk to ${giver.g.name}`;
+    const golfP = this.life === "ok" ? this.golfPrompt() : "";
+    if (this.golf?.active) prompt = golfP;
+    else if (giver) prompt = `<kbd>E</kbd>Talk to ${giver.g.name}`;
     else if (this.life === "ok" && friendDown) prompt = `<kbd>E</kbd>Pick ${friendDown.name} up`;
     else if (this.life === "ok" && friendCar) prompt = `<kbd>F</kbd>Ride with ${friendCar.name}`;
+    else if (golfP) prompt = golfP;
     else if (this.mode === "foot" && this.life === "ok") {
       const near = this.nearestCar();
       if (near) {
@@ -1822,6 +2004,10 @@ class Game implements GameHandle {
         prompt = `<kbd>F</kbd>Take the ${CARS[model].name}`;
       }
     }
+    // talking or watching: nothing else on screen asks for a key
+    const talking = this.dialogue.open || this.cut !== null;
+    if (talking) prompt = "";
+    this.hud.quiet(talking);
     const w = WEAPONS[this.weapon];
     const a = this.ammo.get(this.weapon);
     const ammo = w.mag && a ? (this.reloadT > 0 ? "reloading…" : `${a.mag} / ${a.spare}`) : "";
@@ -1933,6 +2119,8 @@ class Game implements GameHandle {
       },
       hurt: (n: number, kind: "gun" | "melee" = "gun") => this.hurt(n, kind),
       poi: (id: string) => this.world.data.pois.find((p) => p.id === id),
+      golf: () => this.golf,
+      look: (at: number[] | null) => (this.debugCam = at),
       state: () => ({ ...this.position(), mode: this.mode, life: this.life, hp: Math.round(this.hp), stars: this.wanted.stars, cops: this.police.cops.length, fps: Math.round(this.fps), calls: this.renderer.info.render.calls, tris: this.renderer.info.render.triangles }),
       world: this.world,
       hud: this.hud,
@@ -1959,6 +2147,7 @@ class Game implements GameHandle {
     this.audio.dispose();
     this.net?.close();
     this.quests?.dispose();
+    this.golf?.dispose();
     this.dialogue.dispose();
     this.cut?.el.remove();
     for (const el of this.labels.values()) el.remove();

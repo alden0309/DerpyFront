@@ -204,6 +204,11 @@ export class Hud {
     this.bannerTimer = districtChanged ? 4 : 2.5;
   }
 
+  /** While talking (or in a cutscene): the street banner keeps out of the way. */
+  quiet(on: boolean): void {
+    this.el.classList.toggle("quiet", on);
+  }
+
   toast(text: string, seconds = 3): void {
     this.parts.toast.textContent = text;
     this.parts.toast.classList.add("show");

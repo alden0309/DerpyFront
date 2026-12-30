@@ -24,7 +24,6 @@ import {
   register,
 } from "./DerpyAuth";
 import { basedRouter } from "./DerpyBased"; // BASED (r19)
-import { dorpuRouter } from "./DerpyDorpu"; // DTD
 import {
   DERPY_ITEMS,
   DERPY_PACKS,
@@ -49,6 +48,7 @@ import {
   DerpyDbUnavailable,
   inTransaction,
 } from "./DerpyDb";
+import { dorpuRouter } from "./DerpyDorpu"; // DTD
 import {
   leaderboard,
   profile,

@@ -119,8 +119,5 @@ export function corridor(alongKm: number, acrossKm: number): [number, number] {
 /** Real corridor coordinates (km) of a lon/lat. */
 export function corridorOf(lon: number, lat: number): [number, number] {
   const [x, y] = project(lon, lat);
-  return [
-    (x * DIR[0] + y * DIR[1]) / 1000,
-    (x * NRM[0] + y * NRM[1]) / 1000,
-  ];
+  return [(x * DIR[0] + y * DIR[1]) / 1000, (x * NRM[0] + y * NRM[1]) / 1000];
 }

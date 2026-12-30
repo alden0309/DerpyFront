@@ -38,10 +38,14 @@ export class DerpDorpuCard extends LitElement {
     return html`<a class="dl-dorpu ${this.play ? "open" : ""}" href="/dorpu">
       <span class="dl-dorpu-art">${sunset()}</span>
       <span class="dl-dorpu-body">
-        <span class="dl-dorpu-stamp">${this.play ? "Early access" : "Coming soon"}</span>
+        <span class="dl-dorpu-stamp"
+          >${this.play ? "Early access" : "Coming soon"}</span
+        >
         <span class="dl-dorpu-title">${DORPU_TITLE}</span>
         <span class="dl-dorpu-line">${DORPU_TAGLINE}</span>
-        ${this.play ? html`<span class="dl-dorpu-cta">Play Derp Theft Dorpu</span>` : nothing}
+        ${this.play
+          ? html`<span class="dl-dorpu-cta">Play Derp Theft Dorpu</span>`
+          : nothing}
       </span>
     </a>`;
   }

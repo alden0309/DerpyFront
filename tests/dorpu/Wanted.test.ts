@@ -1,7 +1,11 @@
 // DTD: the wanted level.
 
 import { describe, expect, it } from "vitest";
-import { MAX_STARS, searchSeconds, Wanted } from "../../src/dorpu/engine/Wanted";
+import {
+  MAX_STARS,
+  searchSeconds,
+  Wanted,
+} from "../../src/dorpu/engine/Wanted";
 
 describe("Wanted", () => {
   it("taking a car only counts if an officer saw", () => {

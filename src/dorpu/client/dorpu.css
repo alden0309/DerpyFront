@@ -592,3 +592,102 @@
   font: 900 italic clamp(18px, 2.6vw, 30px) "Archivo Variable", system-ui, sans-serif;
   font-variation-settings: "wdth" 120;
 }
+
+/* Bongo River Golf: the scorecard, top centre; the power bar under it */
+.dp-golf {
+  position: absolute;
+  left: 50%;
+  top: 14px;
+  transform: translate(-50%, -8px);
+  max-width: calc(100% - 32px);
+  padding: 10px 14px 12px;
+  border-radius: 12px;
+  background: rgba(27, 16, 48, 0.88);
+  border: 1px solid rgba(255, 244, 230, 0.14);
+  color: var(--dp-ink);
+  font-family: "Archivo Variable", system-ui, sans-serif;
+  font-size: 12px;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+  overflow-x: auto;
+}
+.dp-golf.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.dp-golf h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--dp-sun);
+}
+.dp-golf h3 small {
+  margin-left: 8px;
+  font-weight: 600;
+  color: var(--dp-dim);
+}
+.dp-golf table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.dp-golf th,
+.dp-golf td {
+  min-width: 20px;
+  padding: 2px 4px;
+  text-align: center;
+  border-bottom: 1px solid rgba(255, 244, 230, 0.08);
+}
+.dp-golf tr > th:first-child {
+  text-align: left;
+  padding-right: 10px;
+  color: var(--dp-dim);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.dp-golf tr:first-child th {
+  color: var(--dp-dim);
+  font-weight: 600;
+}
+.dp-golf td.under {
+  color: var(--dp-teal);
+  font-weight: 800;
+}
+.dp-golf-power {
+  margin-top: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(255, 244, 230, 0.12);
+  overflow: hidden;
+}
+.dp-golf-power i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--dp-teal), var(--dp-sun), var(--dp-coral));
+}
+.dp-golf-board {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 244, 230, 0.14);
+}
+.dp-golf-board h4 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: var(--dp-sun);
+}
+.dp-golf-board ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dp-golf-board li span {
+  float: right;
+  margin-left: 18px;
+  color: var(--dp-dim);
+}
+.dp-golf-board p {
+  margin: 6px 0 0;
+  color: var(--dp-teal);
+}

@@ -33,6 +33,8 @@ export interface QuestHost {
   /** Others in the room (their pids), and ours. */
   others(): number[];
   pid(): number;
+  /** Turns the camera to frame a conversation with someone at (x, y). */
+  faceTalk(x: number, y: number): void;
 }
 
 const DONE_KEY = "dorpu_quests_done_v1";
@@ -122,6 +124,8 @@ export class Quests {
     if (this.run || this.host.dialogue.open) return;
     const near = this.nearGiver();
     if (!near) return;
+    const spot = this.giverSpots().find((s) => s.g.id === near.g.id);
+    if (spot) this.host.faceTalk(spot.x, spot.y);
     const next = available(this.defs, this.done, near.g.id);
     if (!next) {
       this.host.dialogue.say([{ who: near.g.name, say: "Nothing right now, kid. Go cause some trouble. Come back later." }], [], null);
@@ -231,6 +235,7 @@ export class Quests {
   private finish(ok: boolean, sub: string, headline: string | null): void {
     const def = this.run?.def;
     this.run = null;
+    if (this.host.dialogue.open) this.host.dialogue.close();
     this.objective = "";
     this.timer = null;
     this.host.setTarget(null);

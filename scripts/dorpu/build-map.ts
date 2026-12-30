@@ -454,7 +454,9 @@ function simplify(pts: Pt[], tol: number): Pt[] {
 // Merge nodes that the squeeze has put almost on top of each other (a
 // divided road's two crossings, say).
 const nodeKeys = [...new Set(chains.flatMap((c) => [c.a, c.b]))];
-const nodePos = new Map(nodeKeys.map((k) => [k, W(k.split(",").map(Number) as Pt)]));
+const nodePos = new Map(
+  nodeKeys.map((k) => [k, W(k.split(",").map(Number) as Pt)]),
+);
 const rep = new Map<string, string>();
 // I-4's own nodes never merge with the streets under it (or a street would
 // climb onto the viaduct): only nodes on the same level do.
@@ -482,7 +484,10 @@ for (const c of chains) {
       for (let dy = -1; dy <= 1; dy++) {
         for (const o of grid.get(`${gx + dx},${gy + dy}`) ?? []) {
           const [ox, oy] = nodePos.get(o)!;
-          if (Math.hypot(ox - x, oy - y) < cell && level.get(o) === level.get(k)) {
+          if (
+            Math.hypot(ox - x, oy - y) < cell &&
+            level.get(o) === level.get(k)
+          ) {
             const ra = findRep(o);
             const rb = findRep(k);
             if (ra !== rb) rep.set(rb, ra);
@@ -538,7 +543,8 @@ for (const c of chains) {
   const b = nodeOf(c.b);
   const pts = simplify(c.pts, c.kind === "hwy" ? 2.5 : 1.2);
   const len = pts.reduce(
-    (s, p, i) => (i ? s + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0),
+    (s, p, i) =>
+      i ? s + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0,
     0,
   );
   if (a === b && len < 30) continue;
@@ -580,8 +586,14 @@ for (const c of chains) {
     }
   }
   for (const [n] of twin) {
-    const still = roads.some((r) => (r.a === n || r.b === n) && r.k !== "st" && r.k !== "art");
-    if (still) nodeKind.set(n, new Set(roads.filter((r) => r.a === n || r.b === n).map((r) => r.k)));
+    const still = roads.some(
+      (r) => (r.a === n || r.b === n) && r.k !== "st" && r.k !== "art",
+    );
+    if (still)
+      nodeKind.set(
+        n,
+        new Set(roads.filter((r) => r.a === n || r.b === n).map((r) => r.k)),
+      );
   }
 }
 
@@ -593,9 +605,16 @@ for (const [n, kinds] of nodeKind) {
   // ramp nodes that touch neither: by distance along the ramps
   const rampAdj = new Map<number, { to: number; len: number }[]>();
   const lenOf = (r: RoadDef) => {
-    const p = [nodes[r.a * 3], nodes[r.a * 3 + 1], ...r.p, nodes[r.b * 3], nodes[r.b * 3 + 1]];
+    const p = [
+      nodes[r.a * 3],
+      nodes[r.a * 3 + 1],
+      ...r.p,
+      nodes[r.b * 3],
+      nodes[r.b * 3 + 1],
+    ];
     let s = 0;
-    for (let i = 2; i < p.length; i += 2) s += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]);
+    for (let i = 2; i < p.length; i += 2)
+      s += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]);
     return s;
   };
   for (const r of roads) {
@@ -667,10 +686,15 @@ for (const base of WATERS) {
   for (const r of readShapefile(base)) {
     const ring = r.parts[0];
     if (!ring || ring.length < 4) continue;
-    const c = ring.reduce((s, p) => [s[0] + p[0] / ring.length, s[1] + p[1] / ring.length], [0, 0]);
+    const c = ring.reduce(
+      (s, p) => [s[0] + p[0] / ring.length, s[1] + p[1] / ring.length],
+      [0, 0],
+    );
     const [u, v] = corridorOf(c[0], c[1]);
     if (!inArea(u - 0.2, v) && !inArea(u + 0.2, v)) continue;
-    const realArea = Math.abs(ringArea(ring.map(([lon, lat]) => [lon * 97_860, lat * 110_950] as Pt)));
+    const realArea = Math.abs(
+      ringArea(ring.map(([lon, lat]) => [lon * 97_860, lat * 110_950] as Pt)),
+    );
     const name = r.attrs.FULLNAME ?? "";
     if (realArea < (name ? 25_000 : 60_000)) continue;
     if (r.attrs.MTFCC === "H3010" && realArea < 200_000) continue; // creeks
@@ -681,7 +705,8 @@ for (const base of WATERS) {
       ...simplify(all.slice(0, mid + 1), 1.0).slice(0, -1),
       ...simplify(all.slice(mid), 1.0),
     ];
-    if (pts.length > 2 && key(pts[0]) === key(pts[pts.length - 1])) pts = pts.slice(0, -1);
+    if (pts.length > 2 && key(pts[0]) === key(pts[pts.length - 1]))
+      pts = pts.slice(0, -1);
     if (pts.length < 3) continue;
     if (ringArea(pts) < 0) pts.reverse();
     if (Math.abs(ringArea(pts)) < 400) continue;
@@ -712,25 +737,123 @@ const P = (
 const DRIVE_ROT = Math.atan2(-12_759, -8_807) + Math.PI / 2;
 
 const pois: PoiDef[] = [
-  P("eola_fountain", "The Lake Eola Fountain", "fountain", at(-81.37305, 28.5431), 22, 22),
+  P(
+    "eola_fountain",
+    "The Lake Eola Fountain",
+    "fountain",
+    at(-81.37305, 28.5431),
+    22,
+    22,
+  ),
   P("city_hall", "City Hall", "civic", at(-81.3797, 28.5416), 34, 28),
-  P("church_street", "Church Street Strip", "plaza", at(-81.3809, 28.5404), 48, 22),
+  P(
+    "church_street",
+    "Church Street Strip",
+    "plaza",
+    at(-81.3809, 28.5404),
+    48,
+    22,
+  ),
   P("arena", "Swamp Wizards Arena", "arena", at(-81.3839, 28.5392), 78, 64),
-  P("opera", "The Big Glass Opera Thing", "opera", at(-81.3765, 28.5383), 48, 40),
-  P("courthouse", "Orange-ish County Courthouse", "tower", at(-81.3761, 28.5465), 34, 34),
-  P("bus_station", "LUMP Central Bus Station", "station", at(-81.3829, 28.5468), 40, 26),
-  P("wheel", "The Big Spinny", "wheel", at(-81.4680, 28.4433), 60, 60, DRIVE_ROT),
-  P("spinster_plaza", "Spinster Plaza", "plaza", at(-81.4689, 28.4430), 70, 40, DRIVE_ROT),
-  P("convention", "Orange-ish County Convenshun Center", "convention", at(-81.4672, 28.4245), 120, 260, DRIVE_ROT),
-  P("flip_house", "The Flip-Flop House", "flip", at(-81.4704, 28.4363), 34, 34, DRIVE_ROT),
-  P("souvenirs", "Souvenir Galaxy", "shop", at(-81.4600, 28.4630), 60, 40, DRIVE_ROT),
-  P("timeshare", "Dez's Dream Timeshares", "kiosk", at(-81.4713, 28.4488), 16, 10, DRIVE_ROT),
-  P("bongo_golf", "Bongo River Golf", "golf", at(-81.4724, 28.4400), 110, 80, DRIVE_ROT),
+  P(
+    "opera",
+    "The Big Glass Opera Thing",
+    "opera",
+    at(-81.3765, 28.5383),
+    48,
+    40,
+  ),
+  P(
+    "courthouse",
+    "Orange-ish County Courthouse",
+    "tower",
+    at(-81.3761, 28.5465),
+    34,
+    34,
+  ),
+  P(
+    "bus_station",
+    "LUMP Central Bus Station",
+    "station",
+    at(-81.3829, 28.5468),
+    40,
+    26,
+  ),
+  P(
+    "wheel",
+    "The Big Spinny",
+    "wheel",
+    at(-81.468, 28.4433),
+    60,
+    60,
+    DRIVE_ROT,
+  ),
+  P(
+    "spinster_plaza",
+    "Spinster Plaza",
+    "plaza",
+    at(-81.4689, 28.443),
+    70,
+    40,
+    DRIVE_ROT,
+  ),
+  P(
+    "convention",
+    "Orange-ish County Convenshun Center",
+    "convention",
+    at(-81.4672, 28.4245),
+    120,
+    260,
+    DRIVE_ROT,
+  ),
+  P(
+    "flip_house",
+    "The Flip-Flop House",
+    "flip",
+    at(-81.4704, 28.4363),
+    34,
+    34,
+    DRIVE_ROT,
+  ),
+  P(
+    "souvenirs",
+    "Souvenir Galaxy",
+    "shop",
+    at(-81.46, 28.463),
+    60,
+    40,
+    DRIVE_ROT,
+  ),
+  P(
+    "timeshare",
+    "Dez's Dream Timeshares",
+    "kiosk",
+    at(-81.4713, 28.4488),
+    16,
+    10,
+    DRIVE_ROT,
+  ),
+  P(
+    "bongo_golf",
+    "Bongo River Golf",
+    "golf",
+    at(-81.4724, 28.44),
+    110,
+    80,
+    DRIVE_ROT,
+  ),
 ];
 
 // Places on a road, facing along it (stunt ramps, quest spots): the
 // nearest point of the nearest street to a real lon/lat.
-function onRoad(id: string, name: string, kind: string, lon: number, lat: number, minLen = 0): PoiDef {
+function onRoad(
+  id: string,
+  name: string,
+  kind: string,
+  lon: number,
+  lat: number,
+  minLen = 0,
+): PoiDef {
   const [tx, ty] = at(lon, lat);
   let best: { d: number; x: number; y: number; rot: number } | null = null;
   for (const r of roads) {
@@ -741,11 +864,18 @@ function onRoad(id: string, name: string, kind: string, lon: number, lat: number
       const [bx, by] = pts[i];
       const L = Math.hypot(bx - ax, by - ay);
       if (L < minLen) continue;
-      const t = Math.max(0.3, Math.min(0.7, ((tx - ax) * (bx - ax) + (ty - ay) * (by - ay)) / (L * L)));
+      const t = Math.max(
+        0.3,
+        Math.min(
+          0.7,
+          ((tx - ax) * (bx - ax) + (ty - ay) * (by - ay)) / (L * L),
+        ),
+      );
       const x = ax + (bx - ax) * t;
       const y = ay + (by - ay) * t;
       const d = Math.hypot(x - tx, y - ty);
-      if (!best || d < best.d) best = { d, x, y, rot: Math.atan2(by - ay, bx - ax) };
+      if (!best || d < best.d)
+        best = { d, x, y, rot: Math.atan2(by - ay, bx - ax) };
     }
   }
   return P(id, name, kind, [best!.x, best!.y], 6, 12, best!.rot);
@@ -760,11 +890,43 @@ const parkPoly = [
   corridor(PARK.u0 + 0.1, PARK.v1 - 0.1),
 ];
 pois.push(
-  P("park_gate", "Wonderwhelm Main Gate", "gate", corridor(17.2, 2.3), 40, 16, DRIVE_ROT),
+  P(
+    "park_gate",
+    "Wonderwhelm Main Gate",
+    "gate",
+    corridor(17.2, 2.3),
+    40,
+    16,
+    DRIVE_ROT,
+  ),
   P("flamingo_spire", "The Flamingo Spire", "spire", parkC, 40, 40, DRIVE_ROT),
-  P("coaster", "The Sunburn Coaster", "coaster", corridor(19.0, 2.9), 120, 60, DRIVE_ROT),
-  P("lazy_river", "Lazy Gator River", "river", corridor(18.9, 1.65), 90, 40, DRIVE_ROT),
-  P("park_lot", "Wonderwhelm Parking (Zone Despair)", "parking", corridor(16.55, 2.4), 120, 80, DRIVE_ROT),
+  P(
+    "coaster",
+    "The Sunburn Coaster",
+    "coaster",
+    corridor(19.0, 2.9),
+    120,
+    60,
+    DRIVE_ROT,
+  ),
+  P(
+    "lazy_river",
+    "Lazy Gator River",
+    "river",
+    corridor(18.9, 1.65),
+    90,
+    40,
+    DRIVE_ROT,
+  ),
+  P(
+    "park_lot",
+    "Wonderwhelm Parking (Zone Despair)",
+    "parking",
+    corridor(16.55, 2.4),
+    120,
+    80,
+    DRIVE_ROT,
+  ),
 );
 
 // Park roads: a loop inside the fence, joined to the nearest real road.
@@ -783,8 +945,15 @@ pois.push(
   const nm = nameOf("Wonderwhelm Way");
   for (let q = 0; q < 4; q++) {
     const inner: number[] = [];
-    for (let i = (q * N) / 4 + 1; i < ((q + 1) * N) / 4; i++) inner.push(round(loop[i][0]), round(loop[i][1]));
-    roads.push({ a: first + q, b: first + ((q + 1) % 4), k: "st", n: nm, p: inner });
+    for (let i = (q * N) / 4 + 1; i < ((q + 1) * N) / 4; i++)
+      inner.push(round(loop[i][0]), round(loop[i][1]));
+    roads.push({
+      a: first + q,
+      b: first + ((q + 1) % 4),
+      k: "st",
+      n: nm,
+      p: inner,
+    });
   }
   // the gate road: from the loop's north end to the closest real node
   const gateNode = first + 2;
@@ -800,7 +969,14 @@ pois.push(
       best = n;
     }
   }
-  if (best >= 0) roads.push({ a: gateNode, b: best, k: "art", n: nameOf("Wonderwhelm Way"), p: [] });
+  if (best >= 0)
+    roads.push({
+      a: gateNode,
+      b: best,
+      k: "art",
+      n: nameOf("Wonderwhelm Way"),
+      p: [],
+    });
 }
 
 // Districts, for the map and the "you are here" banner.
@@ -820,14 +996,39 @@ const box = (u0: number, u1: number, v0: number, v1: number): Pt[] => [
 const districts: DistrictDef[] = [
   D("downtown", "Downtown", at(-81.3792, 28.5415), box(-1.6, 1.4, -1.5, 1.5)),
   D("eola", "Lake Eola", at(-81.3731, 28.5446), box(-0.9, 0.2, 0.6, 1.4)),
-  D("parramore", "Parramore", at(-81.3905, 28.5405), box(-0.6, 1.4, -1.6, -0.7)),
-  D("thornton", "Thornton Park", at(-81.3685, 28.5420), box(-1.8, -0.6, 0.6, 1.8)),
-  D("lucerne", "Lake Lucerne", at(-81.3815, 28.5330), box(0.4, 1.6, -0.6, 0.6)),
-  D("obt", "Orange Blossom Trail", at(-81.3975, 28.5205), box(1.6, 5.5, -1.2, 0.6)),
+  D(
+    "parramore",
+    "Parramore",
+    at(-81.3905, 28.5405),
+    box(-0.6, 1.4, -1.6, -0.7),
+  ),
+  D(
+    "thornton",
+    "Thornton Park",
+    at(-81.3685, 28.542),
+    box(-1.8, -0.6, 0.6, 1.8),
+  ),
+  D("lucerne", "Lake Lucerne", at(-81.3815, 28.533), box(0.4, 1.6, -0.6, 0.6)),
+  D(
+    "obt",
+    "Orange Blossom Trail",
+    at(-81.3975, 28.5205),
+    box(1.6, 5.5, -1.2, 0.6),
+  ),
   D("corridor", "The I-4 Corridor", corridor(7, 0), box(3, 11, -1.2, 1.2)),
   D("millenia", "Millenia", corridor(8.6, 1.4), box(7, 10, 0.5, 2.4)),
-  D("idrive", "International Drive", at(-81.4690, 28.4440), box(11.2, 17.3, -1.4, 1.2)),
-  D("phillips", "Dr. Phillips", at(-81.4950, 28.4480), box(11.5, 17, -2.95, -1.4)),
+  D(
+    "idrive",
+    "International Drive",
+    at(-81.469, 28.444),
+    box(11.2, 17.3, -1.4, 1.2),
+  ),
+  D(
+    "phillips",
+    "Dr. Phillips",
+    at(-81.495, 28.448),
+    box(11.5, 17, -2.95, -1.4),
+  ),
   D("wonderwhelm", "Wonderwhelm", parkC, parkPoly),
 ];
 
@@ -840,10 +1041,14 @@ const edgePts: Pt[] = [];
 {
   const n = 24;
   const add = (u: number, v: number) => edgePts.push(corridor(u, v));
-  for (let i = 0; i <= n; i++) add(AREA.u0 + ((AREA.u1 - AREA.u0) * i) / n, AREA.v0);
-  for (let i = 1; i <= n; i++) add(AREA.u1, AREA.v0 + ((AREA.v1 - AREA.v0) * i) / n);
-  for (let i = 1; i <= n; i++) add(AREA.u1 - ((AREA.u1 - AREA.u0) * i) / n, AREA.v1);
-  for (let i = 1; i < n; i++) add(AREA.u0, AREA.v1 - ((AREA.v1 - AREA.v0) * i) / n);
+  for (let i = 0; i <= n; i++)
+    add(AREA.u0 + ((AREA.u1 - AREA.u0) * i) / n, AREA.v0);
+  for (let i = 1; i <= n; i++)
+    add(AREA.u1, AREA.v0 + ((AREA.v1 - AREA.v0) * i) / n);
+  for (let i = 1; i <= n; i++)
+    add(AREA.u1 - ((AREA.u1 - AREA.u0) * i) / n, AREA.v1);
+  for (let i = 1; i < n; i++)
+    add(AREA.u0, AREA.v1 - ((AREA.v1 - AREA.v0) * i) / n);
 }
 for (const [x, y] of edgePts) {
   B.minX = Math.min(B.minX, x);
@@ -867,7 +1072,8 @@ function pointInPoly(x: number, y: number, p: Pt[]): boolean {
   for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
     const [xi, yi] = p[i];
     const [xj, yj] = p[j];
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi)
+      inside = !inside;
   }
   return inside;
 }
@@ -893,7 +1099,14 @@ function stampPoly(poly: Pt[], v: number, pad = 0) {
   }
 }
 
-function stampSeg(ax: number, ay: number, bx: number, by: number, half: number, v: number) {
+function stampSeg(
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  half: number,
+  v: number,
+) {
   const L = Math.hypot(bx - ax, by - ay);
   const steps = Math.max(1, Math.ceil(L / (CELL * 0.7)));
   for (let s = 0; s <= steps; s++) {
@@ -916,10 +1129,20 @@ const roadPts = (r: RoadDef): Pt[] => {
   out.push([nodes[r.b * 3], nodes[r.b * 3 + 1]]);
   return out;
 };
-pois.push(onRoad("comeback_ramp", "The Unfinished Ramp", "ramp", -81.4080, 28.5120, 90));
+pois.push(
+  onRoad("comeback_ramp", "The Unfinished Ramp", "ramp", -81.408, 28.512, 90),
+);
 
 /** A place beside the nearest street, facing it (its front on the kerb). */
-function besideRoad(id: string, name: string, kind: string, lon: number, lat: number, w: number, d: number): PoiDef {
+function besideRoad(
+  id: string,
+  name: string,
+  kind: string,
+  lon: number,
+  lat: number,
+  w: number,
+  d: number,
+): PoiDef {
   const r = onRoad(id, name, kind, lon, lat, w * 0.8);
   const [tx, ty] = at(lon, lat);
   // the side of the road the real place is on
@@ -928,13 +1151,53 @@ function besideRoad(id: string, name: string, kind: string, lon: number, lat: nu
   const side = (tx - r.x) * nx + (ty - r.y) * ny >= 0 ? 1 : -1;
   const off = 8 + SIDEWALK + d / 2 + 3;
   // facing the road: the building's +y (its front) towards it
-  return P(id, name, kind, [r.x + nx * off * side, r.y + ny * off * side], w, d, side > 0 ? r.rot : r.rot + Math.PI);
+  return P(
+    id,
+    name,
+    kind,
+    [r.x + nx * off * side, r.y + ny * off * side],
+    w,
+    d,
+    side > 0 ? r.rot : r.rot + Math.PI,
+  );
 }
 pois.push(
-  besideRoad("gramma_jo", "Two-Wheels Golf Carts", "lot", -81.3975, 28.5205, 44, 34),
-  besideRoad("hospital", "Mostly Regional Medical Center", "hospital", -81.3785, 28.5262, 40, 34),
-  besideRoad("police_hq", "Orlando-ish PD Headquarters", "police", -81.3884, 28.5470, 36, 28),
-  besideRoad("sunset_shuffle", "Sunset Shuffle Retirement Village", "village", -81.4010, 28.4960, 40, 30),
+  besideRoad(
+    "gramma_jo",
+    "Two-Wheels Golf Carts",
+    "lot",
+    -81.3975,
+    28.5205,
+    44,
+    34,
+  ),
+  besideRoad(
+    "hospital",
+    "Mostly Regional Medical Center",
+    "hospital",
+    -81.3785,
+    28.5262,
+    40,
+    34,
+  ),
+  besideRoad(
+    "police_hq",
+    "Orlando-ish PD Headquarters",
+    "police",
+    -81.3884,
+    28.547,
+    36,
+    28,
+  ),
+  besideRoad(
+    "sunset_shuffle",
+    "Sunset Shuffle Retirement Village",
+    "village",
+    -81.401,
+    28.496,
+    40,
+    30,
+  ),
 );
 
 for (const r of roads) {
@@ -942,7 +1205,14 @@ for (const r of roads) {
   // the viaduct's pillars only: buildings stay clear of it anyway
   const half = ROAD_SPEC[r.k].width / 2 + (r.k === "path" ? 0 : SIDEWALK);
   for (let i = 1; i < pts.length; i++) {
-    stampSeg(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], half + (r.k === "hwy" ? 4 : 0.5), 1);
+    stampSeg(
+      pts[i - 1][0],
+      pts[i - 1][1],
+      pts[i][0],
+      pts[i][1],
+      half + (r.k === "hwy" ? 4 : 0.5),
+      1,
+    );
   }
 }
 for (const w of water) {
@@ -950,7 +1220,23 @@ for (const w of water) {
   for (let i = 0; i < w.p.length; i += 2) poly.push([w.p[i], w.p[i + 1]]);
   stampPoly(poly, 2, 6);
 }
-for (const p of pois) {
+stampPoly(parkPoly, 3);
+// Landmarks keep off the roads. Each one that isn't meant to sit on one (a
+// plaza, a gate, a ramp, the fountain in its lake, the park's own, laid out
+// by hand) moves to the nearest spot to where it belongs whose footprint is
+// clear and whose front faces a street, turned square to the streets round
+// there. One that can't fit nearby shrinks a little (not the golf course:
+// its holes are laid out to its size).
+const roadOnly = grid.slice();
+const ON_ROAD_KINDS = new Set(["plaza", "gate", "ramp", "fountain"]);
+const HAND_PLACED = new Set([
+  "park_gate",
+  "flamingo_spire",
+  "coaster",
+  "lazy_river",
+  "park_lot",
+]);
+function reserve(p: PoiDef): void {
   const c = Math.cos(p.rot);
   const s = Math.sin(p.rot);
   const hw = p.w / 2 + 6;
@@ -963,12 +1249,118 @@ for (const p of pois) {
   ].map(([x, y]) => [p.x + x * c - y * s, p.y + x * s + y * c]);
   stampPoly(corners, 3);
 }
-stampPoly(parkPoly, 3);
+const SETTLE_R = 420;
+const OFFSETS: Pt[] = [];
+for (let oy = -SETTLE_R; oy <= SETTLE_R; oy += 4) {
+  for (let ox = -SETTLE_R; ox <= SETTLE_R; ox += 4)
+    if (Math.hypot(ox, oy) <= SETTLE_R) OFFSETS.push([ox, oy]);
+}
+OFFSETS.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]));
+function footprintClear(
+  x: number,
+  y: number,
+  hw: number,
+  hd: number,
+  a: number,
+): boolean {
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  for (let u = -hw; u <= hw + 0.01; u += CELL) {
+    for (let v = -hd; v <= hd + 0.01; v += CELL) {
+      const i = gi(x + u * c - v * s, y + u * s + v * c);
+      if (i < 0 || grid[i] !== 0) return false;
+    }
+  }
+  return true;
+}
+/** A street within a few metres of the front (the -v side). */
+function frontsStreet(x: number, y: number, d: number, rot: number): boolean {
+  const fx = Math.sin(rot);
+  const fy = -Math.cos(rot);
+  for (let k = d / 2; k <= d / 2 + 14; k += 1) {
+    const i = gi(x + fx * k, y + fy * k);
+    if (i >= 0 && roadOnly[i] === 1) return true;
+  }
+  return false;
+}
+function settle(p: PoiDef): void {
+  const angles: number[] = [((p.rot % Math.PI) + Math.PI) % Math.PI];
+  for (const r of roads) {
+    if (r.k === "hwy" || r.k === "ramp" || r.k === "path") continue;
+    const pts = roadPts(r);
+    for (let i = 1; i < pts.length; i++) {
+      const mx = (pts[i - 1][0] + pts[i][0]) / 2;
+      const my = (pts[i - 1][1] + pts[i][1]) / 2;
+      if (Math.hypot(mx - p.x, my - p.y) > 200) continue;
+      const a =
+        ((Math.atan2(pts[i][1] - pts[i - 1][1], pts[i][0] - pts[i - 1][0]) %
+          Math.PI) +
+          Math.PI) %
+        Math.PI;
+      if (
+        !angles.some(
+          (b) => Math.min(Math.abs(a - b), Math.PI - Math.abs(a - b)) < 0.09,
+        )
+      )
+        angles.push(a);
+    }
+  }
+  const tries = angles.slice(0, 10);
+  // the nearest clear spot at each size; a smaller one wins if it's much nearer
+  let best: {
+    x: number;
+    y: number;
+    rot: number;
+    scale: number;
+    moved: number;
+    score: number;
+  } | null = null;
+  for (const scale of p.kind === "golf" ? [1] : [1, 0.85, 0.7, 0.55]) {
+    const w = p.w * scale;
+    const d = p.d * scale;
+    find: for (const [ox, oy] of OFFSETS) {
+      const moved = Math.hypot(ox, oy);
+      const score = moved + (1 - scale) * 400;
+      if (best && score >= best.score) break;
+      const x = p.x + ox;
+      const y = p.y + oy;
+      for (const a of tries) {
+        if (!footprintClear(x, y, w / 2 + 2, d / 2 + 2, a)) continue;
+        for (const rot of [a, a + Math.PI]) {
+          if (!frontsStreet(x, y, d, rot)) continue;
+          best = { x, y, rot, scale, moved, score };
+          break find;
+        }
+      }
+    }
+  }
+  if (!best) {
+    console.warn(`  ${p.id}: no clear spot, left where it is`);
+    return;
+  }
+  if (best.moved > 1 || best.scale < 1)
+    console.log(
+      `  ${p.id}: moved ${Math.round(best.moved)} m${best.scale < 1 ? `, ${Math.round(best.scale * 100)}% size` : ""}`,
+    );
+  p.x = round(best.x);
+  p.y = round(best.y);
+  p.rot = Math.round(best.rot * 1e4) / 1e4;
+  p.w = Math.round(p.w * best.scale * 10) / 10;
+  p.d = Math.round(p.d * best.scale * 10) / 10;
+}
+for (const p of pois)
+  if (ON_ROAD_KINDS.has(p.kind) || HAND_PLACED.has(p.id)) reserve(p);
+for (const p of pois) {
+  if (ON_ROAD_KINDS.has(p.kind) || HAND_PLACED.has(p.id)) continue;
+  settle(p);
+  reserve(p);
+}
 // Lake Eola's park: a lawn ring around the lake.
 const eola = water.find((w) => waterNames[w.n] === "Lake Eola");
 const eolaPoly: Pt[] = [];
 if (eola) {
-  for (let i = 0; i < eola.p.length; i += 2) eolaPoly.push([eola.p[i], eola.p[i + 1]]);
+  for (let i = 0; i < eola.p.length; i += 2)
+    eolaPoly.push([eola.p[i], eola.p[i + 1]]);
 }
 
 /** A seeded random stream (mulberry32). */
@@ -1006,16 +1398,65 @@ interface LotSpec {
 }
 const pick = (xs: string[]) => () => xs[Math.floor(rand() * xs.length)];
 const ZONES: Record<Zone, LotSpec> = {
-  core: { w: [22, 36], d: [22, 34], h: [24, 96], style: pick(["tower", "tower", "office", "brick"]), gap: 2, setback: 1 },
-  downtown: { w: [16, 30], d: [16, 28], h: [8, 30], style: pick(["office", "brick", "brick", "shop"]), gap: 2, setback: 1 },
-  residential: { w: [10, 15], d: [10, 15], h: [5, 8], style: pick(["house", "house", "house", "brick"]), gap: 4, setback: 4 },
-  idrive: { w: [26, 56], d: [22, 44], h: [8, 48], style: pick(["hotel", "hotel", "box", "shop", "shop"]), gap: 6, setback: 5 },
-  strip: { w: [20, 40], d: [16, 30], h: [5, 14], style: pick(["motel", "shop", "box", "shop"]), gap: 5, setback: 6 },
-  suburb: { w: [10, 14], d: [10, 14], h: [4, 7], style: pick(["house", "house", "house", "shop"]), gap: 5, setback: 5 },
+  core: {
+    w: [22, 36],
+    d: [22, 34],
+    h: [24, 96],
+    style: pick(["tower", "tower", "office", "brick"]),
+    gap: 2,
+    setback: 1,
+  },
+  downtown: {
+    w: [16, 30],
+    d: [16, 28],
+    h: [8, 30],
+    style: pick(["office", "brick", "brick", "shop"]),
+    gap: 2,
+    setback: 1,
+  },
+  residential: {
+    w: [10, 15],
+    d: [10, 15],
+    h: [5, 8],
+    style: pick(["house", "house", "house", "brick"]),
+    gap: 4,
+    setback: 4,
+  },
+  idrive: {
+    w: [26, 56],
+    d: [22, 44],
+    h: [8, 48],
+    style: pick(["hotel", "hotel", "box", "shop", "shop"]),
+    gap: 6,
+    setback: 5,
+  },
+  strip: {
+    w: [20, 40],
+    d: [16, 30],
+    h: [5, 14],
+    style: pick(["motel", "shop", "box", "shop"]),
+    gap: 5,
+    setback: 6,
+  },
+  suburb: {
+    w: [10, 14],
+    d: [10, 14],
+    h: [4, 7],
+    style: pick(["house", "house", "house", "shop"]),
+    gap: 5,
+    setback: 5,
+  },
 };
 const rr = ([a, b]: [number, number]) => a + (b - a) * rand();
 
-function footprintFree(cx: number, cy: number, w: number, d: number, ang: number, pad: number): boolean {
+function footprintFree(
+  cx: number,
+  cy: number,
+  w: number,
+  d: number,
+  ang: number,
+  pad: number,
+): boolean {
   const c = Math.cos(ang);
   const s = Math.sin(ang);
   for (let v = -d / 2 - pad; v <= d / 2 + pad; v += CELL * 0.8) {
@@ -1024,13 +1465,23 @@ function footprintFree(cx: number, cy: number, w: number, d: number, ang: number
       if (i < 0 || grid[i] !== 0) return false;
     }
   }
-  if (eolaPoly.length && Math.hypot(cx - eolaPoly[0][0], cy - eolaPoly[0][1]) < 400) {
+  if (
+    eolaPoly.length &&
+    Math.hypot(cx - eolaPoly[0][0], cy - eolaPoly[0][1]) < 400
+  ) {
     // the lawn around the lake
-    for (const [px, py] of eolaPoly) if (Math.hypot(px - cx, py - cy) < 28 + Math.max(w, d) / 2) return false;
+    for (const [px, py] of eolaPoly)
+      if (Math.hypot(px - cx, py - cy) < 28 + Math.max(w, d) / 2) return false;
   }
   return pointInPoly(cx, cy, edgePts);
 }
-function stampFootprint(cx: number, cy: number, w: number, d: number, ang: number) {
+function stampFootprint(
+  cx: number,
+  cy: number,
+  w: number,
+  d: number,
+  ang: number,
+) {
   const c = Math.cos(ang);
   const s = Math.sin(ang);
   for (let v = -d / 2; v <= d / 2; v += CELL * 0.6) {
@@ -1042,7 +1493,8 @@ function stampFootprint(cx: number, cy: number, w: number, d: number, ang: numbe
 }
 
 const lots: number[] = [];
-const styleIdx = (s: string) => LOT_STYLES.indexOf(s as (typeof LOT_STYLES)[number]);
+const styleIdx = (s: string) =>
+  LOT_STYLES.indexOf(s as (typeof LOT_STYLES)[number]);
 for (const r of roads) {
   if (r.k === "hwy" || r.k === "ramp" || r.k === "path") continue;
   const pts = roadPts(r);
@@ -1073,9 +1525,18 @@ for (const r of roads) {
           if (footprintFree(cx, cy, w, d, ang, spec.gap / 2)) {
             stampFootprint(cx, cy, w + spec.gap, d + spec.gap, ang);
             let h = rr(spec.h);
-            if (zoneAt(cx, cy) === "core") h *= 1 - Math.min(0.6, Math.hypot(cx, cy) / 500);
+            if (zoneAt(cx, cy) === "core")
+              h *= 1 - Math.min(0.6, Math.hypot(cx, cy) / 500);
             const style = spec.style();
-            lots.push(round(cx), round(cy), round(w), round(d), Math.round(ang * 1000), Math.round(h), styleIdx(style));
+            lots.push(
+              round(cx),
+              round(cy),
+              round(w),
+              round(d),
+              Math.round(ang * 1000),
+              Math.round(h),
+              styleIdx(style),
+            );
             placed = true;
             break;
           }
@@ -1096,7 +1557,8 @@ for (const r of roads) {
     if (r.k === "hwy" || r.k === "ramp" || r.k === "path") continue;
     const pts = roadPts(r);
     for (let i = 1; i < pts.length; i++) {
-      const id = segList.push([pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]]) - 1;
+      const id =
+        segList.push([pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]]) - 1;
       const x0 = Math.floor(Math.min(pts[i - 1][0], pts[i][0]) / SH);
       const x1 = Math.floor(Math.max(pts[i - 1][0], pts[i][0]) / SH);
       const y0 = Math.floor(Math.min(pts[i - 1][1], pts[i][1]) / SH);
@@ -1122,7 +1584,10 @@ for (const r of roads) {
           const vx = bx - ax;
           const vy = by - ay;
           const L2 = vx * vx + vy * vy || 1;
-          const t = Math.max(0, Math.min(1, ((x - ax) * vx + (y - ay) * vy) / L2));
+          const t = Math.max(
+            0,
+            Math.min(1, ((x - ax) * vx + (y - ay) * vy) / L2),
+          );
           const d = Math.hypot(ax + vx * t - x, ay + vy * t - y);
           if (d < best) {
             best = d;
@@ -1156,7 +1621,15 @@ for (const r of roads) {
           stampFootprint(cx, cy, w + spec.gap, d + spec.gap, ang);
           let h = rr(spec.h) * (0.6 + 0.4 * k);
           if (zone === "core") h *= 1 - Math.min(0.6, Math.hypot(cx, cy) / 500);
-          lots.push(round(cx), round(cy), round(w), round(d), Math.round(ang * 1000), Math.round(h), styleIdx(spec.style()));
+          lots.push(
+            round(cx),
+            round(cy),
+            round(w),
+            round(d),
+            Math.round(ang * 1000),
+            Math.round(h),
+            styleIdx(spec.style()),
+          );
           break;
         }
       }
@@ -1194,7 +1667,12 @@ const trees: number[] = [];
 const world: WorldData = {
   v: 1,
   seed: SEED,
-  bounds: { minX: round(B.minX), minY: round(B.minY), maxX: round(B.maxX), maxY: round(B.maxY) },
+  bounds: {
+    minX: round(B.minX),
+    minY: round(B.minY),
+    maxX: round(B.maxX),
+    maxY: round(B.maxY),
+  },
   edge: edgePts.flatMap(([x, y]) => [round(x), round(y)]),
   nodes,
   roads,
@@ -1223,7 +1701,13 @@ interface View {
 }
 
 /** A plan of the map (or a part of it), as SVG, for showing the owner. */
-function sketch(file: string, view: View, sc: number, title: string, zoom: boolean) {
+function sketch(
+  file: string,
+  view: View,
+  sc: number,
+  title: string,
+  zoom: boolean,
+) {
   const pad = 40;
   const legendW = zoom ? 0 : 330;
   const Wd = (view.maxX - view.minX) * sc + pad * 2 + legendW;
@@ -1232,26 +1716,54 @@ function sketch(file: string, view: View, sc: number, title: string, zoom: boole
   const Y = (y: number) => ((view.maxY - y) * sc + pad + 40).toFixed(1);
   const poly = (p: number[]) => {
     let s = "";
-    for (let i = 0; i < p.length; i += 2) s += `${i ? "L" : "M"}${X(p[i])},${Y(p[i + 1])}`;
+    for (let i = 0; i < p.length; i += 2)
+      s += `${i ? "L" : "M"}${X(p[i])},${Y(p[i + 1])}`;
     return s;
   };
   const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const out: string[] = [];
-  out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${Wd.toFixed(0)}" height="${Ht.toFixed(0)}" viewBox="0 0 ${Wd.toFixed(0)} ${Ht.toFixed(0)}" font-family="Arial, sans-serif">`);
-  out.push(`<defs><clipPath id="c"><rect x="${pad}" y="${pad + 40}" width="${((view.maxX - view.minX) * sc).toFixed(0)}" height="${((view.maxY - view.minY) * sc).toFixed(0)}"/></clipPath></defs>`);
+  out.push(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${Wd.toFixed(0)}" height="${Ht.toFixed(0)}" viewBox="0 0 ${Wd.toFixed(0)} ${Ht.toFixed(0)}" font-family="Arial, sans-serif">`,
+  );
+  out.push(
+    `<defs><clipPath id="c"><rect x="${pad}" y="${pad + 40}" width="${((view.maxX - view.minX) * sc).toFixed(0)}" height="${((view.maxY - view.minY) * sc).toFixed(0)}"/></clipPath></defs>`,
+  );
   out.push(`<rect width="100%" height="100%" fill="#1d2b1f"/>`);
-  out.push(`<text x="${pad}" y="${pad + 8}" font-size="26" font-weight="bold" fill="#fff">${esc(title)}</text>`);
+  out.push(
+    `<text x="${pad}" y="${pad + 8}" font-size="26" font-weight="bold" fill="#fff">${esc(title)}</text>`,
+  );
   out.push(`<g clip-path="url(#c)">`);
-  out.push(`<path d="${poly(world.edge)}Z" fill="#cfd8b8" stroke="#6b7a55" stroke-width="2"/>`);
-  const DCOL: Record<string, string> = { downtown: "#f2c14e", idrive: "#f78154", wonderwhelm: "#e86bb0", corridor: "#9bc1bc", obt: "#b5a48b", millenia: "#a3b18a", phillips: "#a3b18a" };
+  out.push(
+    `<path d="${poly(world.edge)}Z" fill="#cfd8b8" stroke="#6b7a55" stroke-width="2"/>`,
+  );
+  const DCOL: Record<string, string> = {
+    downtown: "#f2c14e",
+    idrive: "#f78154",
+    wonderwhelm: "#e86bb0",
+    corridor: "#9bc1bc",
+    obt: "#b5a48b",
+    millenia: "#a3b18a",
+    phillips: "#a3b18a",
+  };
   for (const d of districts) {
     if (!DCOL[d.id]) continue;
-    out.push(`<path d="${poly(d.p)}Z" fill="${DCOL[d.id]}" fill-opacity="0.28" stroke="${DCOL[d.id]}" stroke-width="1.5" stroke-dasharray="6 4"/>`);
+    out.push(
+      `<path d="${poly(d.p)}Z" fill="${DCOL[d.id]}" fill-opacity="0.28" stroke="${DCOL[d.id]}" stroke-width="1.5" stroke-dasharray="6 4"/>`,
+    );
   }
-  for (const w of water) out.push(`<path d="${poly(w.p)}Z" fill="#3d8fd1" stroke="#2c6aa0" stroke-width="0.6"/>`);
+  for (const w of water)
+    out.push(
+      `<path d="${poly(w.p)}Z" fill="#3d8fd1" stroke="#2c6aa0" stroke-width="0.6"/>`,
+    );
   for (let i = 0; i < lots.length; i += 7) {
     const [cx, cy, w, d, ang, h] = lots.slice(i, i + 6);
-    if (cx < view.minX - 80 || cx > view.maxX + 80 || cy < view.minY - 80 || cy > view.maxY + 80) continue;
+    if (
+      cx < view.minX - 80 ||
+      cx > view.maxX + 80 ||
+      cy < view.minY - 80 ||
+      cy > view.maxY + 80
+    )
+      continue;
     const a = ang / 1000;
     const c = Math.cos(a);
     const s = Math.sin(a);
@@ -1262,29 +1774,45 @@ function sketch(file: string, view: View, sc: number, title: string, zoom: boole
       [-w / 2, d / 2],
     ].flatMap(([u, v]) => [cx + u * c - v * s, cy + u * s + v * c]);
     const shade = Math.max(70, 200 - h * 1.6);
-    out.push(`<path d="${poly(pts)}Z" fill="rgb(${shade},${shade - 10},${shade - 25})"/>`);
+    out.push(
+      `<path d="${poly(pts)}Z" fill="rgb(${shade},${shade - 10},${shade - 25})"/>`,
+    );
   }
   if (zoom) {
     for (let i = 0; i < trees.length; i += 2) {
       const [x, y] = [trees[i], trees[i + 1]];
-      if (x < view.minX || x > view.maxX || y < view.minY || y > view.maxY) continue;
-      out.push(`<circle cx="${X(x)}" cy="${Y(y)}" r="${(3 * sc).toFixed(1)}" fill="#5f8f4e"/>`);
+      if (x < view.minX || x > view.maxX || y < view.minY || y > view.maxY)
+        continue;
+      out.push(
+        `<circle cx="${X(x)}" cy="${Y(y)}" r="${(3 * sc).toFixed(1)}" fill="#5f8f4e"/>`,
+      );
     }
   }
-  const ROADCOL: Record<RoadKind, [string, number]> = { hwy: ["#d64545", 24], ramp: ["#e07a5f", 9], art: ["#ffffff", 16], st: ["#f4f1de", 11], path: ["#c2b280", 4] };
+  const ROADCOL: Record<RoadKind, [string, number]> = {
+    hwy: ["#d64545", 24],
+    ramp: ["#e07a5f", 9],
+    art: ["#ffffff", 16],
+    st: ["#f4f1de", 11],
+    path: ["#c2b280", 4],
+  };
   for (const k of ["st", "art", "ramp", "hwy"] as RoadKind[]) {
     for (const pass of [0, 1]) {
       for (const r of roads) {
         if (r.k !== k) continue;
         const p = roadPts(r).flat();
         const w = ROADCOL[k][1] * sc + (pass ? 0 : 1.6);
-        out.push(`<path d="${poly(p)}" fill="none" stroke="${pass ? ROADCOL[k][0] : "#333"}" stroke-width="${Math.max(pass ? 1.2 : 2.4, w).toFixed(1)}" stroke-linecap="round"/>`);
+        out.push(
+          `<path d="${poly(p)}" fill="none" stroke="${pass ? ROADCOL[k][0] : "#333"}" stroke-width="${Math.max(pass ? 1.2 : 2.4, w).toFixed(1)}" stroke-linecap="round"/>`,
+        );
       }
     }
   }
   if (zoom) {
     // street names, once each, on their longest piece
-    const best = new Map<number, { len: number; x: number; y: number; a: number }>();
+    const best = new Map<
+      number,
+      { len: number; x: number; y: number; a: number }
+    >();
     for (const r of roads) {
       if (r.n < 0 || r.k === "ramp") continue;
       const p = roadPts(r);
@@ -1292,9 +1820,18 @@ function sketch(file: string, view: View, sc: number, title: string, zoom: boole
         const len = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
         const mx = (p[i][0] + p[i - 1][0]) / 2;
         const my = (p[i][1] + p[i - 1][1]) / 2;
-        if (mx < view.minX || mx > view.maxX || my < view.minY || my > view.maxY) continue;
+        if (
+          mx < view.minX ||
+          mx > view.maxX ||
+          my < view.minY ||
+          my > view.maxY
+        )
+          continue;
         if (len > (best.get(r.n)?.len ?? 60)) {
-          let a = (Math.atan2(-(p[i][1] - p[i - 1][1]), p[i][0] - p[i - 1][0]) * 180) / Math.PI;
+          let a =
+            (Math.atan2(-(p[i][1] - p[i - 1][1]), p[i][0] - p[i - 1][0]) *
+              180) /
+            Math.PI;
           if (a > 90) a -= 180;
           if (a < -90) a += 180;
           best.set(r.n, { len, x: mx, y: my, a });
@@ -1302,48 +1839,75 @@ function sketch(file: string, view: View, sc: number, title: string, zoom: boole
       }
     }
     for (const [n, b] of best) {
-      out.push(`<text transform="translate(${X(b.x)},${Y(b.y)}) rotate(${b.a.toFixed(1)})" font-size="10" fill="#444" text-anchor="middle" dy="3.5" stroke="#f4f1de" stroke-width="2.5" paint-order="stroke">${esc(names[n])}</text>`);
+      out.push(
+        `<text transform="translate(${X(b.x)},${Y(b.y)}) rotate(${b.a.toFixed(1)})" font-size="10" fill="#444" text-anchor="middle" dy="3.5" stroke="#f4f1de" stroke-width="2.5" paint-order="stroke">${esc(names[n])}</text>`,
+      );
     }
   }
   pois.forEach((p, i) => {
-    out.push(`<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="9" fill="#222" stroke="#fff" stroke-width="1.5"/>`);
-    out.push(`<text x="${X(p.x)}" y="${Y(p.y)}" dy="3.5" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">${i + 1}</text>`);
-    if (zoom) out.push(`<text x="${(Number(X(p.x)) + 12).toFixed(1)}" y="${(Number(Y(p.y)) + 4).toFixed(1)}" font-size="12" font-weight="bold" fill="#111" stroke="#fff" stroke-width="3" paint-order="stroke">${esc(p.name)}</text>`);
+    out.push(
+      `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="9" fill="#222" stroke="#fff" stroke-width="1.5"/>`,
+    );
+    out.push(
+      `<text x="${X(p.x)}" y="${Y(p.y)}" dy="3.5" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">${i + 1}</text>`,
+    );
+    if (zoom)
+      out.push(
+        `<text x="${(Number(X(p.x)) + 12).toFixed(1)}" y="${(Number(Y(p.y)) + 4).toFixed(1)}" font-size="12" font-weight="bold" fill="#111" stroke="#fff" stroke-width="3" paint-order="stroke">${esc(p.name)}</text>`,
+      );
   });
   if (!zoom) {
     for (const d of districts) {
       if (!DCOL[d.id]) continue;
-      out.push(`<text x="${X(d.x)}" y="${Y(d.y)}" font-size="${["downtown", "idrive", "wonderwhelm", "corridor"].includes(d.id) ? 22 : 15}" font-weight="bold" fill="#1b1b1b" stroke="#fff" stroke-width="4" paint-order="stroke" text-anchor="middle" dy="-16">${esc(d.name.toUpperCase())}</text>`);
+      out.push(
+        `<text x="${X(d.x)}" y="${Y(d.y)}" font-size="${["downtown", "idrive", "wonderwhelm", "corridor"].includes(d.id) ? 22 : 15}" font-weight="bold" fill="#1b1b1b" stroke="#fff" stroke-width="4" paint-order="stroke" text-anchor="middle" dy="-16">${esc(d.name.toUpperCase())}</text>`,
+      );
     }
   }
   out.push(`</g>`);
   // scale bar, north
   const sb = zoom ? 100 : 500;
-  out.push(`<rect x="${pad}" y="${(Ht - 22).toFixed(0)}" width="${(sb * sc).toFixed(1)}" height="6" fill="#fff"/><text x="${pad}" y="${(Ht - 28).toFixed(0)}" font-size="12" fill="#fff">${sb} m in game</text>`);
-  out.push(`<text x="${((view.maxX - view.minX) * sc + pad).toFixed(0)}" y="${pad + 8}" font-size="18" fill="#fff" text-anchor="end">N ↑</text>`);
+  out.push(
+    `<rect x="${pad}" y="${(Ht - 22).toFixed(0)}" width="${(sb * sc).toFixed(1)}" height="6" fill="#fff"/><text x="${pad}" y="${(Ht - 28).toFixed(0)}" font-size="12" fill="#fff">${sb} m in game</text>`,
+  );
+  out.push(
+    `<text x="${((view.maxX - view.minX) * sc + pad).toFixed(0)}" y="${pad + 8}" font-size="18" fill="#fff" text-anchor="end">N ↑</text>`,
+  );
   if (!zoom) {
     const lx = (view.maxX - view.minX) * sc + pad * 2;
     let ly = pad + 70;
-    out.push(`<text x="${lx}" y="${ly}" font-size="16" font-weight="bold" fill="#fff">Landmarks</text>`);
+    out.push(
+      `<text x="${lx}" y="${ly}" font-size="16" font-weight="bold" fill="#fff">Landmarks</text>`,
+    );
     ly += 24;
     pois.forEach((p, i) => {
-      out.push(`<circle cx="${lx + 9}" cy="${ly - 4}" r="9" fill="#222" stroke="#fff" stroke-width="1.5"/><text x="${lx + 9}" y="${ly - 0.5}" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">${i + 1}</text><text x="${lx + 26}" y="${ly}" font-size="13" fill="#eee">${esc(p.name)}</text>`);
+      out.push(
+        `<circle cx="${lx + 9}" cy="${ly - 4}" r="9" fill="#222" stroke="#fff" stroke-width="1.5"/><text x="${lx + 9}" y="${ly - 0.5}" font-size="10" font-weight="bold" fill="#fff" text-anchor="middle">${i + 1}</text><text x="${lx + 26}" y="${ly}" font-size="13" fill="#eee">${esc(p.name)}</text>`,
+      );
       ly += 23;
     });
     ly += 16;
-    out.push(`<text x="${lx}" y="${ly}" font-size="16" font-weight="bold" fill="#fff">Roads</text>`);
+    out.push(
+      `<text x="${lx}" y="${ly}" font-size="16" font-weight="bold" fill="#fff">Roads</text>`,
+    );
     ly += 22;
     for (const [k, label] of [
       ["hwy", "I-4 (elevated, with its real ramps)"],
       ["art", "Avenues and boulevards"],
       ["st", "Streets"],
     ] as [RoadKind, string][]) {
-      out.push(`<rect x="${lx}" y="${ly - 9}" width="30" height="${k === "hwy" ? 8 : 6}" fill="${ROADCOL[k][0]}" stroke="#333"/><text x="${lx + 40}" y="${ly}" font-size="13" fill="#eee">${label}</text>`);
+      out.push(
+        `<rect x="${lx}" y="${ly - 9}" width="30" height="${k === "hwy" ? 8 : 6}" fill="${ROADCOL[k][0]}" stroke="#333"/><text x="${lx + 40}" y="${ly}" font-size="13" fill="#eee">${label}</text>`,
+      );
       ly += 22;
     }
-    out.push(`<rect x="${lx}" y="${ly - 10}" width="30" height="10" fill="#3d8fd1"/><text x="${lx + 40}" y="${ly}" font-size="13" fill="#eee">Lakes (real shorelines)</text>`);
+    out.push(
+      `<rect x="${lx}" y="${ly - 10}" width="30" height="10" fill="#3d8fd1"/><text x="${lx + 40}" y="${ly}" font-size="13" fill="#eee">Lakes (real shorelines)</text>`,
+    );
     ly += 22;
-    out.push(`<rect x="${lx}" y="${ly - 10}" width="30" height="10" fill="rgb(140,130,115)"/><text x="${lx + 40}" y="${ly}" font-size="13" fill="#eee">Buildings (generated; darker = taller)</text>`);
+    out.push(
+      `<rect x="${lx}" y="${ly - 10}" width="30" height="10" fill="rgb(140,130,115)"/><text x="${lx + 40}" y="${ly}" font-size="13" fill="#eee">Buildings (generated; darker = taller)</text>`,
+    );
     ly += 34;
     for (const line of [
       "Real roads: Census TIGER/Line 2024, Orange County.",
@@ -1354,7 +1918,9 @@ function sketch(file: string, view: View, sc: number, title: string, zoom: boole
       "corridor between them at about 11%.",
       "Every business, landmark and the park are invented.",
     ]) {
-      out.push(`<text x="${lx}" y="${ly}" font-size="12" fill="#bbb">${esc(line)}</text>`);
+      out.push(
+        `<text x="${lx}" y="${ly}" font-size="12" fill="#bbb">${esc(line)}</text>`,
+      );
       ly += 17;
     }
   }
@@ -1366,5 +1932,11 @@ function sketch(file: string, view: View, sc: number, title: string, zoom: boole
 if (SVG) {
   sketch(SVG, B, 0.2, "Derp Theft Dorpu: the map plan", false);
   const z = { minX: -820, minY: -700, maxX: 760, maxY: 620 };
-  sketch(SVG.replace(/\.svg$/, "-downtown.svg"), z, 0.75, "Downtown, Lake Eola and Parramore (zoomed in)", true);
+  sketch(
+    SVG.replace(/\.svg$/, "-downtown.svg"),
+    z,
+    0.75,
+    "Downtown, Lake Eola and Parramore (zoomed in)",
+    true,
+  );
 }

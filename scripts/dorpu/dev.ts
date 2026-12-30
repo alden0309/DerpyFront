@@ -31,7 +31,15 @@ const vite = await createVite({
     hmr: { server },
     watch: { ignored: ["**/static/**", "**/node_modules/**"] },
     // a worktree's node_modules may be a link to the main checkout's
-    fs: { allow: [ROOT, path.resolve(fs.realpathSync(path.join(ROOT, "node_modules/lit")), "../..")] },
+    fs: {
+      allow: [
+        ROOT,
+        path.resolve(
+          fs.realpathSync(path.join(ROOT, "node_modules/lit")),
+          "../..",
+        ),
+      ],
+    },
   },
   appType: "custom",
 });
@@ -46,7 +54,10 @@ for (const [route, file] of [
       // DerpyFront's page)
       const html = fs
         .readFileSync(path.join(ROOT, file), "utf8")
-        .replace("<head>", '<head>\n    <script type="module" src="/@vite/client"></script>');
+        .replace(
+          "<head>",
+          '<head>\n    <script type="module" src="/@vite/client"></script>',
+        );
       res.type("html").send(html);
     } catch (e) {
       next(e);
@@ -55,4 +66,6 @@ for (const [route, file] of [
 }
 app.use(vite.middlewares);
 attachDorpu(server, new DorpuRooms(dorpuAuth));
-server.listen(PORT, () => console.log(`Dorpu dev server on http://localhost:${PORT}/dorpu`));
+server.listen(PORT, () =>
+  console.log(`Dorpu dev server on http://localhost:${PORT}/dorpu`),
+);

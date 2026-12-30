@@ -115,7 +115,8 @@ export class DorpuRooms {
   /** For who's online: people in a room, by account. */
   playing(): Set<number> {
     const out = new Set<number>();
-    for (const r of this.rooms.values()) for (const m of r.members.values()) out.add(m.account);
+    for (const r of this.rooms.values())
+      for (const m of r.members.values()) out.add(m.account);
     return out;
   }
 
@@ -134,7 +135,10 @@ export class DorpuRooms {
       clock: this.now() - room.created,
       host: room.host,
       solo: room.solo,
-      members: [...room.members.values()].map((m) => ({ pid: m.pid, name: m.name })),
+      members: [...room.members.values()].map((m) => ({
+        pid: m.pid,
+        name: m.name,
+      })),
     };
   }
 
@@ -186,7 +190,10 @@ export class DorpuRooms {
       message: async (raw: string) => {
         if (closed) return;
         const t = this.now();
-        tokens = Math.min(DORPU_LIMITS.msgBurst, tokens + ((t - last) / 1000) * DORPU_LIMITS.msgPerSecond);
+        tokens = Math.min(
+          DORPU_LIMITS.msgBurst,
+          tokens + ((t - last) / 1000) * DORPU_LIMITS.msgPerSecond,
+        );
         last = t;
         if (--tokens < 0) {
           fail("too_fast");
@@ -215,12 +222,16 @@ export class DorpuRooms {
           let r: Room | undefined;
           if (msg.join === "new" || msg.solo) {
             if (this.rooms.size >= DORPU_LIMITS.maxRooms) this.sweep(true);
-            if (this.rooms.size >= DORPU_LIMITS.maxRooms) return fail("too_many_rooms");
+            if (this.rooms.size >= DORPU_LIMITS.maxRooms)
+              return fail("too_many_rooms");
             r = this.create(!!msg.solo);
           } else if (msg.join === "any") {
-            r = [...this.rooms.values()].find((x) => !x.solo && x.members.size > 0 && x.members.size < ROOM_MAX);
+            r = [...this.rooms.values()].find(
+              (x) => !x.solo && x.members.size > 0 && x.members.size < ROOM_MAX,
+            );
             if (!r) {
-              if (this.rooms.size >= DORPU_LIMITS.maxRooms) return fail("too_many_rooms");
+              if (this.rooms.size >= DORPU_LIMITS.maxRooms)
+                return fail("too_many_rooms");
               r = this.create(false);
             }
           } else {
@@ -243,7 +254,11 @@ export class DorpuRooms {
           r.members.set(me.pid, me);
           r.emptySince = null;
           conn.send({ t: "welcome", pid: me.pid, room: this.info(r) });
-          log.info("dorpu join", { room: r.code, pid: me.pid, n: r.members.size });
+          log.info("dorpu join", {
+            room: r.code,
+            pid: me.pid,
+            n: r.members.size,
+          });
           return;
         }
         if (msg.t === "rooms") {
@@ -267,7 +282,9 @@ export class DorpuRooms {
           case "ev": {
             const e = msg.e;
             if (e.k === "ride" || e.k === "takeParked" || e.k === "revive") {
-              const to = room.members.get(e.k === "takeParked" ? e.owner : e.to);
+              const to = room.members.get(
+                e.k === "takeParked" ? e.owner : e.to,
+              );
               to?.conn.send({ t: "ev", from: me.pid, e });
               return;
             }
@@ -278,7 +295,13 @@ export class DorpuRooms {
             const target = room.members.get(msg.to);
             if (!target || target === me) return;
             if (!this.hitOk(me, target, msg.ent, msg.w, msg.d, t)) return;
-            target.conn.send({ t: "hit", from: me.pid, ent: msg.ent, w: msg.w, d: msg.d });
+            target.conn.send({
+              t: "hit",
+              from: me.pid,
+              ent: msg.ent,
+              w: msg.w,
+              d: msg.d,
+            });
             return;
           }
         }
@@ -293,7 +316,14 @@ export class DorpuRooms {
   }
 
   /** A hit someone says they landed: possible, at all? */
-  private hitOk(me: Member, target: Member, ent: number, w: number, d: number, t: number): boolean {
+  private hitOk(
+    me: Member,
+    target: Member,
+    ent: number,
+    w: number,
+    d: number,
+    t: number,
+  ): boolean {
     const spec = WEAPONS[w];
     const a = me.state ? decodeState(me.state) : null;
     if (!spec || !a) return false;
@@ -336,14 +366,19 @@ export class DorpuRooms {
   }
 
   private broadcast(room: Room, msg: ServerMsg, except?: number): void {
-    for (const m of room.members.values()) if (m.pid !== except) m.conn.send(msg);
+    for (const m of room.members.values())
+      if (m.pid !== except) m.conn.send(msg);
   }
 
   /** Empty rooms past their grace go (all empty ones if `hard`). */
   private sweep(hard = false): void {
     const t = this.now();
     for (const [code, r] of this.rooms) {
-      if (r.members.size === 0 && r.emptySince !== null && (hard || t - r.emptySince > DORPU_LIMITS.emptyGraceMs)) {
+      if (
+        r.members.size === 0 &&
+        r.emptySince !== null &&
+        (hard || t - r.emptySince > DORPU_LIMITS.emptyGraceMs)
+      ) {
         this.rooms.delete(code);
       }
     }
@@ -376,7 +411,10 @@ export class DorpuRooms {
  * left to their own handlers (Conquest's closes anything unknown, except
  * this one and the watch rooms').
  */
-export function attachDorpu(server: http.Server, rooms: DorpuRooms): WebSocketServer {
+export function attachDorpu(
+  server: http.Server,
+  rooms: DorpuRooms,
+): WebSocketServer {
   const wss = new WebSocketServer({
     noServer: true,
     maxPayload: 16 * 1024,
@@ -413,11 +451,16 @@ export function attachDorpu(server: http.Server, rooms: DorpuRooms): WebSocketSe
     });
     ws.on("error", () => ws.terminate());
   });
-  server.on("upgrade", (req: http.IncomingMessage, socket: Duplex, head: Buffer) => {
-    const path = (req.url ?? "").split("?")[0];
-    if (path !== DORPU_WS_PATH) return;
-    wss.handleUpgrade(req, socket, head, (ws) => wss.emit("connection", ws, req));
-  });
+  server.on(
+    "upgrade",
+    (req: http.IncomingMessage, socket: Duplex, head: Buffer) => {
+      const path = (req.url ?? "").split("?")[0];
+      if (path !== DORPU_WS_PATH) return;
+      wss.handleUpgrade(req, socket, head, (ws) =>
+        wss.emit("connection", ws, req),
+      );
+    },
+  );
   rooms.start();
   return wss;
 }

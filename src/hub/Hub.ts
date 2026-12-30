@@ -18,8 +18,8 @@ import {
 } from "../derpland/Icons";
 import { HOME_NEWS, news } from "../derpland/News"; // NEWS (r25)
 import "./BasedCard"; // BASED (r19): Mr. Based, coming soon
-import "./DorpuCard"; // DTD: Derp Theft Dorpu, coming soon
 import "./ConquestGame"; // LEGACY (r21): a finished Conquest game's page
+import "./DorpuCard"; // DTD: Derp Theft Dorpu, coming soon
 import "./Dynasty"; // TREE (r25): a Conquest dynasty's page
 import { nationName, nf, timeAgo } from "./format";
 import "./Friends"; // FRIENDS (r25): who's on Derp Land now
