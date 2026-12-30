@@ -189,7 +189,10 @@ describe("province markets", () => {
     }
     for (let i = 1; i < takes.length; i++)
       expect(takes[i]).toBeLessThan(takes[i - 1]);
-    expect(takes[3]).toBeLessThan(takes[0] * 0.8);
+    // SHIPPING (cq-trade): a port's market is three times as deep as an
+    // inland town's of its size (it was 0.8 here before), so twenty loads
+    // sag it less.
+    expect(takes[3]).toBeLessThan(takes[0] * 0.9);
   });
 
   test("prices drift back as the town eats, makes and ships", () => {
