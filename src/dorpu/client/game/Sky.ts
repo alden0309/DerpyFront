@@ -36,6 +36,9 @@ function smooth(a: number, b: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
+const GOLD_SUN = new THREE.Color(1.0, 0.58, 0.32);
+const GOLD_SKY = new THREE.Color(0.78, 0.6, 0.66);
+
 export class SkyRig {
   readonly sky = new Sky();
   readonly sun = new THREE.DirectionalLight(0xffffff, 2.2);
@@ -251,6 +254,8 @@ export class SkyRig {
       0.4 + golden * 0.4,
       0.62 + day * 0.3 * (1 - golden),
     );
+    // warm evenings (and mornings): the low sun goes orange
+    this.sun.color.lerp(GOLD_SUN, golden * 0.65 * (1 - this.storm));
     // moonlight at night
     if (this.sunDir.y <= 0) this.sun.color.setRGB(0.55, 0.62, 0.85);
     this.hemi.intensity =
@@ -261,6 +266,9 @@ export class SkyRig {
       0.95 + 0.05 * day,
     );
     this.hemi.groundColor.setRGB(0.25 + 0.1 * day, 0.28 + 0.12 * day, 0.18);
+    // the sky's fill goes pink-gold too, and a little dimmer, so the sun leads
+    this.hemi.color.lerp(GOLD_SKY, golden * 0.55 * (1 - this.storm));
+    this.hemi.intensity *= 1 - golden * 0.22;
 
     const fogDay = new THREE.Color(0xc7d6e3);
     const fogGold = new THREE.Color(0xe9a37c);
@@ -280,7 +288,8 @@ export class SkyRig {
         new THREE.Color(0.3, 0.33, 0.37),
         this.storm * (0.8 - this.night * 0.5),
       );
-    this.fog.near = 260 - this.storm * 180;
+    // a haze in the evening light, a wall of grey in the storm
+    this.fog.near = 260 - this.storm * 180 - golden * 90;
     this.fog.far = 1500 - this.storm * 900 - this.night * 300;
 
     (this.stars.material as THREE.PointsMaterial).opacity =
