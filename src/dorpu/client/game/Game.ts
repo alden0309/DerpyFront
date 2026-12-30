@@ -47,7 +47,9 @@ import { buildCity, type City } from "./CityMesh";
 import { Crowd } from "./Crowd";
 import { Dialogue } from "./Dialogue";
 import { Effects } from "./Effects";
+import { clearCityEnv, setCityEnv } from "./Env";
 import { GolfGame } from "./GolfGame";
+import { tierConfig, type TierConfig } from "./Graphics";
 import { headline, type HeadlineCause } from "./Headlines";
 import { Hud, type Blip } from "./Hud";
 import { Input, type Controls } from "./Input";
@@ -55,6 +57,7 @@ import { buildLandmarks, type Landmarks } from "./Landmarks";
 import { Net, type RemoteEnt, type RemoteView } from "./Net";
 import { type PersonDraw } from "./People";
 import { Police, type Cop } from "./Police";
+import { Post } from "./Post";
 import { QuestNpcs, type Npc, type NpcKind } from "./QuestNpcs";
 import { Quests } from "./Quests";
 import { SaveSync } from "./Save";
@@ -169,6 +172,10 @@ class Game implements GameHandle {
   private acc = 0;
   private settings: Settings;
   private readonly shadows: boolean;
+  /** The graphics tier's switches (Settings.quality, or picked by the GPU). */
+  private readonly gfx: TierConfig;
+  /** Occlusion, bloom and the grade (none on Low). */
+  private post: Post | null = null;
 
   /** The room's clock (seconds). */
   clock = 0;
@@ -274,15 +281,20 @@ class Game implements GameHandle {
     private readonly opts: GameOptions,
   ) {
     this.settings = opts.settings;
-    this.shadows = this.settings.quality === "high";
     this.world = new World(opts.world);
+    // no antialiasing on the canvas: Medium and High multisample the scene
+    // in their own render target, Low does without
     this.renderer = new THREE.WebGLRenderer({
-      antialias: this.shadows,
+      antialias: false,
       powerPreference: "high-performance",
     });
+    this.gfx = tierConfig(this.settings.quality, this.renderer);
+    this.shadows = this.gfx.shadows;
     this.renderer.setPixelRatio(
-      Math.min(window.devicePixelRatio || 1, this.shadows ? 1.5 : 1),
+      Math.min(window.devicePixelRatio || 1, this.gfx.pixelRatio),
     );
+    // counted over the whole frame (all the passes), reset in render()
+    this.renderer.info.autoReset = false;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.95;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -300,7 +312,14 @@ class Game implements GameHandle {
 
   async init(): Promise<void> {
     await this.connect();
-    this.sky = new SkyRig(this.scene, this.shadows);
+    this.sky = new SkyRig(
+      this.scene,
+      this.shadows
+        ? { size: this.gfx.shadowSize, reach: this.gfx.shadowReach }
+        : null,
+    );
+    if (this.gfx.tier !== "low")
+      this.post = new Post(this.renderer, this.scene, this.camera, this.gfx);
     this.city = buildCity(this.world, { shadows: this.shadows });
     this.scene.add(this.city.root);
     this.landmarks = buildLandmarks(this.world, this.shadows);
@@ -469,6 +488,7 @@ class Game implements GameHandle {
     const w = this.host.clientWidth || window.innerWidth;
     const h = this.host.clientHeight || window.innerHeight;
     this.renderer.setSize(w, h);
+    this.post?.setSize(w, h, this.renderer.getPixelRatio());
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
   };
@@ -2419,7 +2439,10 @@ class Game implements GameHandle {
     const focus = toV3(me.x, me.y, me.z);
     this.updateCamera(dt);
     this.sky.update(this.clock + this.dayShift, focus, dt);
-    if (this.sky.updateEnv(this.renderer)) this.cars.setEnv(this.sky.envMap);
+    if (this.sky.updateEnv(this.renderer)) {
+      this.cars.setEnv(this.sky.envMap);
+      setCityEnv(this.sky.envMap);
+    }
     this.city.update(me.x, me.y);
     this.landmarks.update(this.clock, dt);
 
@@ -2464,7 +2487,8 @@ class Game implements GameHandle {
       if (r && r.s.car >= 0)
         this.people.add(this.seatAt(r.s, r.s.car, this.look, 1));
     }
-    const range = 170;
+    // fewer, nearer people on the lower tiers
+    const range = 170 * this.gfx.crowd;
     for (const p of this.peds.movers) {
       if (!p.visible) continue;
       const dx = p.x - me.x;
@@ -2538,7 +2562,7 @@ class Game implements GameHandle {
     // cars
     this.cars.begin(dt);
     this.drawRemotes();
-    const crange = 420;
+    const crange = 420 * this.gfx.crowd;
     for (const t of this.traffic.movers) {
       if (!t.visible) continue;
       const dx = t.x - me.x;
@@ -2607,7 +2631,11 @@ class Game implements GameHandle {
     this.people.end();
     this.drawPickups();
 
-    this.renderer.render(this.scene, this.camera);
+    this.renderer.info.reset();
+    if (this.post) {
+      this.post.setMood(this.sky.night, this.sky.golden, this.sky.storm);
+      this.post.render(dt);
+    } else this.renderer.render(this.scene, this.camera);
     this.drawHud(dt);
   }
 
@@ -3131,6 +3159,7 @@ class Game implements GameHandle {
         fps: Math.round(this.fps),
         calls: this.renderer.info.render.calls,
         tris: this.renderer.info.render.triangles,
+        tier: this.gfx.tier,
       }),
       world: this.world,
       hud: this.hud,
@@ -3156,6 +3185,8 @@ class Game implements GameHandle {
     this.cars.dispose();
     this.city.dispose();
     this.landmarks.dispose();
+    this.post?.dispose();
+    clearCityEnv();
     this.effects.dispose();
     this.audio.dispose();
     this.net?.close();

@@ -39,6 +39,11 @@ function smooth(a: number, b: number, x: number): number {
 const GOLD_SUN = new THREE.Color(1.0, 0.58, 0.32);
 const GOLD_SKY = new THREE.Color(0.78, 0.6, 0.66);
 
+const UP = new THREE.Vector3(0, 1, 0);
+const SNAP_R = new THREE.Vector3();
+const SNAP_U = new THREE.Vector3();
+const SNAP_F = new THREE.Vector3();
+
 export class SkyRig {
   readonly sky = new Sky();
   readonly sun = new THREE.DirectionalLight(0xffffff, 2.2);
@@ -48,6 +53,11 @@ export class SkyRig {
   private readonly sunDir = new THREE.Vector3();
   night = 0;
   storm = 0;
+  /** The golden hour, sunrise and sunset (0..1). */
+  golden = 0;
+  /** The shadow box: its half-width (m) and map size (texels). */
+  private readonly reach: number;
+  private readonly mapSize: number;
   hour = START_HOUR;
   /** The storm's clouds (a grey dome) and its rain (streaks round the camera). */
   private readonly clouds: THREE.Mesh;
@@ -68,7 +78,12 @@ export class SkyRig {
   private envKey = "";
   private readonly zenith = new THREE.Color();
 
-  constructor(scene: THREE.Scene, shadows: boolean) {
+  constructor(
+    scene: THREE.Scene,
+    shadows: { size: number; reach: number } | null,
+  ) {
+    this.reach = shadows?.reach ?? 90;
+    this.mapSize = shadows?.size ?? 2048;
     this.sky.scale.setScalar(3800);
     const u = this.sky.material.uniforms;
     u.turbidity.value = 6;
@@ -77,14 +92,14 @@ export class SkyRig {
     u.mieDirectionalG.value = 0.8;
     scene.add(this.sky);
     scene.fog = this.fog;
-    this.sun.castShadow = shadows;
+    this.sun.castShadow = !!shadows;
     if (shadows) {
-      this.sun.shadow.mapSize.set(2048, 2048);
+      this.sun.shadow.mapSize.set(this.mapSize, this.mapSize);
       const c = this.sun.shadow.camera;
-      c.left = -90;
-      c.right = 90;
-      c.top = 90;
-      c.bottom = -90;
+      c.left = -this.reach;
+      c.right = this.reach;
+      c.top = this.reach;
+      c.bottom = -this.reach;
       c.near = 1;
       c.far = 600;
       this.sun.shadow.bias = -0.0004;
@@ -230,6 +245,7 @@ export class SkyRig {
     const elevDeg = (Math.asin(this.sunDir.y) * 180) / Math.PI;
     this.night = 1 - smooth(-7, 5, elevDeg);
     const golden = smooth(-4, 3, elevDeg) * (1 - smooth(8, 22, elevDeg));
+    this.golden = golden;
     const u = this.sky.material.uniforms;
     u.turbidity.value = 5 + this.storm * 15;
     u.rayleigh.value = 1.4 + golden * 1.5 - this.storm * 1.0;
@@ -302,8 +318,18 @@ export class SkyRig {
       this.sunDir.y > 0.05
         ? this.sunDir
         : new THREE.Vector3(0.3, 0.8, 0.2).normalize();
-    this.sun.position.copy(focus).addScaledVector(sd, 300);
-    this.sun.target.position.copy(focus);
+    // moved a whole shadow texel at a time, so the edges don't crawl as you walk
+    const texel = (2 * this.reach) / this.mapSize;
+    const right = SNAP_R.crossVectors(UP, sd).normalize();
+    const up = SNAP_U.crossVectors(sd, right);
+    const a = Math.round(focus.dot(right) / texel) * texel;
+    const b = Math.round(focus.dot(up) / texel) * texel;
+    const snapped = SNAP_F.copy(sd)
+      .multiplyScalar(focus.dot(sd))
+      .addScaledVector(right, a)
+      .addScaledVector(up, b);
+    this.sun.position.copy(snapped).addScaledVector(sd, 300);
+    this.sun.target.position.copy(snapped);
 
     // the storm: a grey lid on the sky, rain falling round the camera
     const cm = this.clouds.material as THREE.MeshBasicMaterial;

@@ -24,6 +24,12 @@ uniform float uTime;
 varying vec3 vDpW;
 varying vec3 vDpN;
 float dpHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float dpNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(dpHash(i), dpHash(i + vec2(1.0, 0.0)), f.x), mix(dpHash(i + vec2(0.0, 1.0)), dpHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
 `;
 
 const WORLD_VARYINGS = `
@@ -49,6 +55,8 @@ function patch(
     afterColor?: string;
     afterRoughness?: string;
     afterEmissive?: string;
+    /** After the sky's reflection is gathered (iblIrradiance, radiance). */
+    afterLightsMaps?: string;
   },
 ): void {
   m.onBeforeCompile = (shader) => {
@@ -85,9 +93,36 @@ function patch(
         `#include <emissivemap_fragment>\n${fragment.afterEmissive}`,
       );
     }
+    if (fragment.afterLightsMaps) {
+      f = f.replace(
+        "#include <lights_fragment_maps>",
+        `#include <lights_fragment_maps>\n${fragment.afterLightsMaps}`,
+      );
+    }
     shader.fragmentShader = f;
   };
   m.customProgramCacheKey = () => key;
+}
+
+/**
+ * Materials that mirror the sky: windows, and the roads when they're wet.
+ * Only the shine is taken from it (walls keep their own light), so giving
+ * them the sky's reflection doesn't brighten the city.
+ */
+const mirrors = new Set<THREE.MeshStandardMaterial>();
+
+/** Forgets the city's materials (the game is closing). */
+export function clearCityEnv(): void {
+  mirrors.clear();
+}
+
+/** The sky's reflection (from SkyRig.envMap) for the windows and the roads. */
+export function setCityEnv(tex: THREE.Texture | null): void {
+  for (const m of mirrors) {
+    const had = !!m.envMap;
+    m.envMap = tex;
+    if (had !== !!tex) m.needsUpdate = true;
+  }
 }
 
 /**
@@ -146,8 +181,16 @@ export function buildingMaterial(): THREE.MeshStandardMaterial {
         "roughnessFactor = mix(roughnessFactor, vStyle > 7.5 ? 0.95 : 0.18, dpWin);",
       afterEmissive:
         "totalEmissiveRadiance += dpLit * uNight * vec3(1.0, 0.7, 0.36) * 0.75;",
+      // the sky in the glass (not on the walls), less where it's lit inside
+      afterLightsMaps: `
+        #ifdef USE_ENVMAP
+          iblIrradiance = vec3(0.0);
+          radiance *= dpWin * (vStyle > 7.5 ? 0.0 : 0.9) * (1.0 - dpLit * uNight * 0.8);
+        #endif
+      `,
     },
   );
+  mirrors.add(m);
   return m;
 }
 
@@ -205,9 +248,21 @@ export function roadMaterial(map: THREE.Texture): THREE.MeshStandardMaterial {
     {},
     {
       afterColor: "diffuseColor.rgb *= 1.0 - uWet * 0.35;",
-      afterRoughness: "roughnessFactor = mix(roughnessFactor, 0.25, uWet);",
+      // wet: glossy, in puddly patches, mirroring the storm sky
+      decl: "float dpPuddle;",
+      afterRoughness: `
+        dpPuddle = smoothstep(0.52, 0.68, dpNoise(vDpW.xz / 3.5) * 0.55 + dpNoise(vDpW.xz / 13.0) * 0.45);
+        roughnessFactor = mix(roughnessFactor, mix(0.38, 0.05, dpPuddle), uWet);
+      `,
+      afterLightsMaps: `
+        #ifdef USE_ENVMAP
+          iblIrradiance = vec3(0.0);
+          radiance *= uWet * (0.3 + dpPuddle * 0.8);
+        #endif
+      `,
     },
   );
+  mirrors.add(m);
   return m;
 }
 

@@ -261,7 +261,9 @@ export function settingsForm(
     <label class="dp-row">
       <span
         >Graphics<small
-          >Low turns off shadows and renders at a lower resolution.</small
+          >Auto picks one for your graphics card. Low drops shadows and
+          effects for speed; High adds contact shadows and sharper sun
+          shadows. Applies the next time you enter the city.</small
         ></span
       >
       <select
@@ -271,7 +273,11 @@ export function settingsForm(
             (e.target as HTMLSelectElement).value as Settings["quality"],
           )}
       >
+        <option value="auto" ?selected=${s.quality === "auto"}>Auto</option>
         <option value="high" ?selected=${s.quality === "high"}>High</option>
+        <option value="medium" ?selected=${s.quality === "medium"}>
+          Medium
+        </option>
         <option value="low" ?selected=${s.quality === "low"}>Low</option>
       </select>
     </label>
