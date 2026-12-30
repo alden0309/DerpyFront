@@ -41,12 +41,12 @@ import {
   chartersAt,
   hiresAboard,
   hostOfBoat,
+  lotCost,
+  lotSale,
   passageOf,
   seekerChar,
   seekersAt,
   townSeamen,
-  lotCost,
-  lotSale,
   VENTURE_GOODS,
   ventureCharter,
   ventureCost,
@@ -275,18 +275,27 @@ export function bestVenture(
   most = VENTURE_GOODS,
 ): VenturePick | null {
   const s = g.s;
-  if (!ventureCharter(s, g.w, b, GOODS.find((x) => soldHere(s, g.w, b.prov, x)) ?? "grain", to, 5))
+  if (
+    !ventureCharter(
+      s,
+      g.w,
+      b,
+      GOODS.find((x) => soldHere(s, g.w, b.prov, x)) ?? "grain",
+      to,
+      5,
+    )
+  )
     return null;
   const goods = GOODS.filter((x) => soldHere(s, g.w, b.prov, x));
   const lots = new Map<Good, number>();
   const gain = (good: Good, n: number) =>
     n <= 0
       ? 0
-      : lotSale(s, g.w, life, to, good, n) - lotCost(s, g.w, life, b.prov, good, n);
+      : lotSale(s, g.w, life, to, good, n) -
+        lotCost(s, g.w, life, b.prov, good, n);
   let room = BOATS[b.kind].loads;
-  let best: { good: Good; d: number } | null = null;
-  do {
-    best = null;
+  for (;;) {
+    let best: { good: Good; d: number } | null = null;
     for (const good of goods) {
       if (!lots.has(good) && lots.size >= most) continue;
       const n = lots.get(good) ?? 0;
@@ -295,12 +304,12 @@ export function bestVenture(
       const d = gain(good, n + k) - gain(good, n);
       if (!best || d > best.d) best = { good, d };
     }
-    if (best && (best.d > 0 || !lots.size)) {
-      const k = Math.min(5, room);
-      lots.set(best.good, (lots.get(best.good) ?? 0) + k);
-      room -= k;
-    } else break;
-  } while (room > 0 && best && best.d > 0);
+    if (!best || (best.d <= 0 && lots.size)) break;
+    const k = Math.min(5, room);
+    lots.set(best.good, (lots.get(best.good) ?? 0) + k);
+    room -= k;
+    if (room <= 0 || best.d <= 0) break;
+  }
   const list = [...lots.entries()].sort((a, z) => z[1] - a[1]);
   if (!list.length) return null;
   const [good, loads] = list[0];
@@ -361,7 +370,9 @@ export function shipVentures(o: RouteOpts): Trip[] {
     // Away from her, by letter to her captain (or in ballast, with none).
     const byLetter = cap >= 0;
     let pick =
-      here || o.aboard || byLetter ? bestVenture(g, life, b, to, o.single ? 1 : VENTURE_GOODS) : null;
+      here || o.aboard || byLetter
+        ? bestVenture(g, life, b, to, o.single ? 1 : VENTURE_GOODS)
+        : null;
     if (o.rove && (here || o.aboard || byLetter)) {
       let best = -Infinity;
       for (const name of o.rove) {

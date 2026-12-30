@@ -799,7 +799,14 @@ export const BOAT_WORK = {
      * coasting trade lost money every month.) A big hold isn't filled on
      * the coast, so it pays less a load than a small one.
      */
-    base: { canoe: 0, shallop: 3.2, sloop: 11, schooner: 17, brig: 28, ship: 47 },
+    base: {
+      canoe: 0,
+      shallop: 3.2,
+      sloop: 11,
+      schooner: 17,
+      brig: 28,
+      ship: 47,
+    },
     spread: [0.4, 1.2],
     /** Lost with her cargo. */
     lost: 0.012,

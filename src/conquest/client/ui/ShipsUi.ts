@@ -44,6 +44,8 @@ import {
   hireWithHer,
   hostOfBoat,
   ladingWords,
+  lotCost, // SHIPPING (cq-trade)
+  lotSale,
   menWithHer,
   nextStop,
   officer,
@@ -55,9 +57,7 @@ import {
   seekersAt,
   shipFx,
   shipProv,
-  townSeamen,
-  lotCost, // SHIPPING (cq-trade)
-  lotSale, // SHIPPING (cq-trade)
+  townSeamen, // SHIPPING (cq-trade)
   VENTURE_GOODS, // SHIPPING (cq-trade)
   ventureCharter,
   ventureCost,
@@ -755,7 +755,10 @@ function venturePart(
     const good = free.includes(want as (typeof goods)[number]) ? want : free[0];
     const n = Math.max(
       1,
-      Math.min(room, pick(`vl${i || ""}:${b.id}`, Math.min(20, room)) as number),
+      Math.min(
+        room,
+        pick(`vl${i || ""}:${b.id}`, Math.min(20, room)) as number,
+      ),
     );
     lots.push({ good, loads: n });
     room -= n;
@@ -842,9 +845,7 @@ function venturePart(
     <p class="cq-ship-sub">A venture of your own</p>
     ${lots.map(lotRow)}
     <div class="cq-btnrow">
-      ${lots.length < VENTURE_GOODS &&
-      room > 0 &&
-      goods.length > lots.length
+      ${lots.length < VENTURE_GOODS && room > 0 && goods.length > lots.length
         ? html`<button
             class="cq-btn small quiet"
             title="A mixed cargo: each good is bought and sold in its own market, so a big hold can carry what one market couldn't take"
@@ -875,10 +876,10 @@ function venturePart(
     <p class="small">
       ${c
         ? html`Costs ${coins(cost)} here; about ${coins(sale)} there at today's
-            prices (${sale >= cost ? "+" : "−"}${coins(Math.abs(sale - cost))}, if
-            she isn't lost and prices hold), before her keep, crew and officers
-            for the passage. A shipload is bought at the landings where the
-            country makes it, and dealt at half a stranger's commission.`
+          prices (${sale >= cost ? "+" : "−"}${coins(Math.abs(sale - cost))}, if
+          she isn't lost and prices hold), before her keep, crew and officers
+          for the passage. A shipload is bought at the landings where the
+          country makes it, and dealt at half a stranger's commission.`
         : "She can't reach that port."}
     </p>
     <div class="cq-btnrow">

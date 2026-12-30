@@ -254,11 +254,7 @@ export function wantOf(w: World, p: number, good: Good): number {
     if (good === "timber") return WANTS.tropics.timber;
   }
   if (def.lat >= WANTS.north.lat && good === "sugar") return WANTS.north.sugar;
-  if (
-    def.lat >= WANTS.fishery.lat &&
-    w.raw[p] === "fish" &&
-    good === "grain"
-  )
+  if (def.lat >= WANTS.fishery.lat && w.raw[p] === "fish" && good === "grain")
     return WANTS.fishery.grain;
   return 1;
 }

@@ -966,7 +966,8 @@ export function ventureCharter(
   more: { good: string; loads: number }[] = [],
 ): Charter | undefined {
   const sold = (g: string) =>
-    (GOODS as readonly string[]).includes(g) && soldHere(s, w, b.prov, g as Good);
+    (GOODS as readonly string[]).includes(g) &&
+    soldHere(s, w, b.prov, g as Good);
   if (!sold(good)) return undefined;
   if (!w.map.provinces[to]?.coastal || !hasMarket(s, w, to)) return undefined;
   const route = boatRoute(w.map, b.prov, to, b.kind);

@@ -17,8 +17,8 @@ import {
   MARKET_EASE_DAYS,
   netNow,
   quoteCut,
-  WANTS,
   wantOf,
+  WANTS,
 } from "../../src/conquest/engine/Markets";
 import {
   cargoLoads,
@@ -26,14 +26,18 @@ import {
   ladingWords,
   masterHand,
   passageChances,
-  shiploadCut,
   shipFx,
+  shiploadCut,
   ventureCharter,
   ventureCost,
   ventureLots,
   ventureSale,
 } from "../../src/conquest/engine/Ships";
-import { CHARTER, SHIP_ROLES, SHIPLOAD } from "../../src/conquest/engine/ShipsData";
+import {
+  CHARTER,
+  SHIP_ROLES,
+  SHIPLOAD,
+} from "../../src/conquest/engine/ShipsData";
 import type { GameState } from "../../src/conquest/engine/Types";
 import { map, prov } from "./LifeUtil";
 import {
@@ -103,8 +107,14 @@ describe("shipping that pays", { timeout: 120_000 }, () => {
     const c = ventureCharter(s, g.w, b, "fish", BARBADOS, 20)!;
     expect(c).toBeTruthy();
     const counter = quoteCut(s, g.w, BOSTON, "fish", 20, cutFor(s, life)).total;
-    const landing = quoteCut(s, g.w, BOSTON, "fish", 20, shiploadCut(s, life))
-      .total;
+    const landing = quoteCut(
+      s,
+      g.w,
+      BOSTON,
+      "fish",
+      20,
+      shiploadCut(s, life),
+    ).total;
     expect(ventureCost(s, g.w, life, c)).toBeCloseTo(
       landing * SHIPLOAD.landing,
       1,
@@ -126,7 +136,11 @@ describe("shipping that pays", { timeout: 120_000 }, () => {
       { good: "grain", loads: 10 },
     ];
     const c = ventureCharter(s, g.w, b, "fish", BARBADOS, 20, more)!;
-    expect(ventureLots(c).map((x) => x.good)).toEqual(["fish", "timber", "grain"]);
+    expect(ventureLots(c).map((x) => x.good)).toEqual([
+      "fish",
+      "timber",
+      "grain",
+    ]);
     expect(cargoLoads(c)).toBe(40);
     expect(ladingWords(map, c)).toMatch(
       /20 loads of fish, 10 of timber and 10 of grain of your own, to sell at Barbados/,
@@ -162,8 +176,10 @@ describe("shipping that pays", { timeout: 120_000 }, () => {
     expect(m.net.grain).toBeLessThan(-9);
     expect(life.purse).toBeLessThan(purse);
     for (let i = 0; i < 90 && (b.way || b.charter); i++) step(g, life);
-    if (!life.boats?.includes(b)) return; // lost at sea: a risk that remains
-    const sold = life.journal.find((j) => /sold her 20 loads of fish/.test(j.text));
+    expect(life.boats).toContain(b); // (on this seed she comes in)
+    const sold = life.journal.find((j) =>
+      /sold her 20 loads of fish/.test(j.text),
+    );
     expect(sold?.text).toMatch(/10 of timber and 10 of grain at Barbados/);
     const there = s.markets![BARBADOS]!;
     expect(there.net.fish).toBeGreaterThan(15);
@@ -248,9 +264,11 @@ describe("shipping that pays", { timeout: 120_000 }, () => {
     const l2 = g2.s.lives[0];
     const b2 = l2.boats!.find((x) => x.id === b.id)!;
     for (let i = 0; i < 90 && (b2.way || b2.charter); i++) step(g2, l2);
-    if (!l2.boats?.includes(b2)) return; // lost at sea
+    expect(l2.boats).toContain(b2); // (on this seed she comes in)
     expect(
-      l2.journal.some((j) => /sold her 30 loads of fish at Barbados/.test(j.text)),
+      l2.journal.some((j) =>
+        /sold her 30 loads of fish at Barbados/.test(j.text),
+      ),
     ).toBe(true);
   });
 });
