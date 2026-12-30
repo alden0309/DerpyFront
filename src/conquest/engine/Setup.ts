@@ -65,6 +65,7 @@ export function newGameState(map: MapDef, settings: GameSettings): GameState {
     endDay: dayOf(settings.endYear),
     rng: settings.seed | 0,
     nextId: 1,
+    acqFrom: 0, // PEOPLE (r27): acquaintances kept from the start
     provinces: [],
     nations: [],
     chars: {},

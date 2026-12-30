@@ -56,5 +56,6 @@ import "./tutorial.css"; // CQTUT (r26): the first life's lessons
 import "./war.css"; // WAR (r17): lost towns, claims, a town's ferment and its plot
 import "./watch.css"; // SITE (r19): watching a game from Derp Land
 import "./work21.css"; // WORK (r21): leaving your work, a business's staff, a new business both ways
+import "./people.css"; // PEOPLE (r27): faces that open their pages
 
 document.body.appendChild(document.createElement("conquest-app"));

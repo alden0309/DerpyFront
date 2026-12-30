@@ -6,7 +6,13 @@
 // station. In a scene the sitter stands cut out of their own background
 // (`bare`), turned toward whoever they're facing.
 
-import { html, svg, type SVGTemplateResult, type TemplateResult } from "lit";
+import {
+  html,
+  nothing,
+  svg,
+  type SVGTemplateResult,
+  type TemplateResult,
+} from "lit";
 import {
   CLOTH_COLORS,
   greyAt,
@@ -285,11 +291,39 @@ export function lookPicture(
 
 // ---------------------------------------------------------------- frames
 
-/** The portrait in its frame, sized by its class (or `size`). */
+/**
+ * PEOPLE (r27): a face that opens its sitter's page: what it says to a
+ * screen reader, and what it does (ui/Context.ts's `faceOpen` makes one).
+ */
+export interface FaceOpen {
+  label: string;
+  go: () => void;
+}
+
+/** Click, Enter or Space: the face's page, and nothing under it. */
+function faceHandlers(open: FaceOpen): {
+  click: (e: Event) => void;
+  key: (e: KeyboardEvent) => void;
+} {
+  const go = (e: Event) => {
+    e.preventDefault();
+    e.stopPropagation();
+    open.go();
+  };
+  return {
+    click: go,
+    key: (e: KeyboardEvent) => {
+      if (e.key === "Enter" || e.key === " ") go(e);
+    },
+  };
+}
+
+/** The portrait in its frame, sized by its class (or `size`); with `open`, a face that opens their page. */
 export function portrait(
   c: Character | undefined,
   o: PortraitOpts,
   cls = "",
+  open?: FaceOpen,
 ): TemplateResult {
   const size = o.size ? `size-${o.size}` : "";
   if (!c) return html`<span class="cq-portrait empty ${size} ${cls}"></span>`;
@@ -297,13 +331,19 @@ export function portrait(
   const look = c.look ?? lookOf(c, age);
   const s = sitterAt(look, age, c);
   const t = tuningOf(c.look ?? null, s, age, o);
+  const h = open ? faceHandlers(open) : null;
   return html`<span
     class="cq-portrait ${c.alive ? "" : "dead"} ${size} ${t.bare
       ? "bare"
-      : ""} ${o.expression ? `mood-${o.expression}` : ""} ${cls}"
-    role="img"
-    aria-label=${`Portrait of ${c.title ?? c.first}`}
+      : ""} ${o.expression ? `mood-${o.expression}` : ""} ${h
+      ? "cq-face"
+      : ""} ${cls}"
+    role=${h ? "button" : "img"}
+    tabindex=${h ? "0" : nothing}
+    aria-label=${open?.label ?? `Portrait of ${c.title ?? c.first}`}
     data-p=${s.id}
+    @click=${h?.click ?? nothing}
+    @keydown=${h?.key ?? nothing}
     >${picture(s, t, isSmall(o, cls))}</span
   >`;
 }

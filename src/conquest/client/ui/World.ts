@@ -22,6 +22,7 @@ import {
   GameUi,
   more,
   nationLink,
+  openPerson,
   provLink,
   section,
   token,
@@ -191,9 +192,9 @@ export function worldTab(ui: GameUi): TemplateResult {
                 <button
                   class="cq-folk-row"
                   ?disabled=${!c}
-                  @click=${() => c && ui.open({ k: "char", c: c.id })}
+                  @click=${() => c && openPerson(ui, c.id)}
                 >
-                  ${token(ui, c, "small")}
+                  ${token(ui, c, "small", false)}
                   <span class="cq-folk-text">
                     <b>${l.name}</b>
                     <span class="cq-muted small"

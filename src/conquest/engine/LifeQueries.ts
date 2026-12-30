@@ -49,7 +49,7 @@ import {
 import type { World } from "./Map";
 import { landHopDays, landHopDaysIn, seaHopDays } from "./Paths";
 import { propertyBudget } from "./Property";
-import { isKindness, softenKindness } from "./Regard"; // LIFE (r21)
+import { capFavours, friendWorth, historyOf, isFavour } from "./Regard"; // LIFE (r21), PEOPLE (r27)
 import { postSkillParts } from "./Retinue"; // LIFE (r21)
 import { iceBound, seasonPay } from "./Seasons"; // MAP (r12)
 import { canoeHopDays, passageHopDays } from "./SeaSpeed"; // SEA (r15)
@@ -956,8 +956,10 @@ export function opinionOf(s: GameState, c: Character, life: Life): Breakdown {
   )
     e.add("Your brother or sister", 25);
   const tie = life.ties[c.id];
-  if (tie === "friend") e.add("Friends", 25);
-  if (tie === "lover") e.add("Lovers", 30);
+  // PEOPLE (r27): how well you know each other (Regard.ts's history).
+  const hist = historyOf(s, c, life);
+  if (tie === "friend") e.add("Friends", friendWorth(hist)); // PEOPLE (r27): it deepens with the months
+  if (tie === "lover") e.add("Lovers", friendWorth(hist, true)); // PEOPLE (r27): it deepens too
   if (tie === "rival") e.add("Rivals", -40);
   if (life.patron === c.id) e.add("Your patron", 10);
   if (hasTrait(me, "charming")) e.add("You're charming", 10);
@@ -1010,14 +1012,16 @@ export function opinionOf(s: GameState, c: Character, life: Life): Breakdown {
     else if (mine && s.nations[m.against]?.ruler === c.id)
       e.add(`You stir up ${m.name}`, -20);
   }
-  let kind = 0; // LIFE (r21): kindnesses, all together, count half past 25
+  // PEOPLE (r27): favours, all together, count in full only as far as your
+  // history with them lets (they counted half past 25 in round 21).
+  let favours = 0;
   for (const m of c.memories) {
     if (m.of !== me.id) continue;
     if (m.until !== 0 && m.until <= s.day) continue;
     e.add(m.why, m.value);
-    if (m.value > 0 && isKindness(m.why)) kind += m.value;
+    if (m.value > 0 && isFavour(m.why)) favours += m.value;
   }
-  softenKindness(e, kind); // LIFE (r21)
+  capFavours(e, favours, hist); // PEOPLE (r27)
   r21Opinion(s, c, life, e); // LIFE (r21): a coward's name, the bawdy house's talk
   societyOpinion(s, c, life, e); // SOCIETY (r11)
   chamberOpinion(s, c, life, e); // CHAMBER (r16): what their factions remember of your votes

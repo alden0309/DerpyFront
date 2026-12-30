@@ -39,7 +39,7 @@ import {
 import { bondModal } from "./Bonds"; // ECON (r17)
 import { startBizModal } from "./Business"; // BUSINESS (r15)
 import { cardsModal } from "./CardsTable"; // EVENTS (r21)
-import { GameUi, Modal, token } from "./Context";
+import { GameUi, Modal, openPerson, token } from "./Context";
 import { diceModal } from "./DiceTable"; // DICE (r14)
 import { dynastyModal } from "./Dynasty"; // TREE (r25)
 import { familyTreeModal } from "./FamilyTree"; // HOME (r12)
@@ -1043,7 +1043,7 @@ function everyCharacter(results: ResultLine[], ui: GameUi): TemplateResult {
                         ${ui.s.chars[c.c]
                           ? html`<button
                               class="cq-link"
-                              @click=${() => ui.open({ k: "char", c: c.c })}
+                              @click=${() => openPerson(ui, c.c)}
                             >
                               ${c.name}
                             </button>`

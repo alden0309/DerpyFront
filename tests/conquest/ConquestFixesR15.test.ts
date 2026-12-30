@@ -226,6 +226,17 @@ describe("FIXES r15: friendships don't vanish without a word", () => {
     });
     expect(teachers.length).toBeGreaterThanOrEqual(2);
     const [a, b] = teachers;
+    // PEOPLE (r27): friendship waits on acquaintance: a year of it.
+    g.char(a.id).acq = [
+      {
+        of: me.id,
+        since: g.s.day - 400,
+        n: 12,
+        months: 12,
+        lastM: -1,
+        last: -1,
+      },
+    ];
     // Befriended, as the interaction does it.
     expect(doInteraction(g, life, a.id, "befriend")).toBeNull();
     expect(life.ties[a.id]).toBe("friend");

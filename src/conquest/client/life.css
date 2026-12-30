@@ -909,6 +909,13 @@ button.cq-folk-row:hover {
   font-size: 1.05rem;
   flex: 1;
 }
+/* PEOPLE (r27): how well you know them. */
+.cq-opinion-box .cq-known {
+  flex-basis: 100%;
+  font-size: 0.8rem;
+  opacity: 0.72;
+  font-style: italic;
+}
 .cq-person-acts {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));

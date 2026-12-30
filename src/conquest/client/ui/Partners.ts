@@ -46,6 +46,7 @@ import {
   foundingCost,
   holdChoices,
   lawyersHere,
+  leastShare,
   likelyPartners,
   routeTo,
   suggestTerms,
@@ -1030,6 +1031,8 @@ export function articlesModal(ui: GameUi, m: { c: number }): TemplateResult {
   const accept = other
     ? null
     : articlesAcceptance(s, t, c, life, undefined, ui.w);
+  // PEOPLE (r27): how far from fair they could be talked (ten points at most).
+  const bargain = other ? null : leastShare(s, t, c, life);
   // BUSINESS (r15): the presets, and the articles in plain words.
   const presets = presetsFor(s, ui.w, life, c);
   const cur = presetOf(t, life);
@@ -1254,8 +1257,24 @@ export function articlesModal(ui: GameUi, m: { c: number }): TemplateResult {
               >
             </div>
             <p class="cq-muted small">
-              Fair, by what each brings and who does the work: ${fair[0]} to
-              ${fair[1]}.
+              Fair, by what each brings and who does the work (the manager's
+              skill in the trade counts): ${fair[0]} to ${fair[1]}.
+              ${bargain
+                ? html`${num(
+                    bargain.least < fair[1]
+                      ? `${c.first} could be brought to ${100 - bargain.least} for you at most`
+                      : bargain.least > fair[1]
+                        ? `${c.first} wants ${bargain.least} from you at the least`
+                        : `${c.first} holds to a fair split`,
+                    () =>
+                      breakdownTip(
+                        "Off a fair split (ten points at most)",
+                        bargain.room,
+                      ),
+                    "cq-articles-room",
+                  )};
+                  past that ${c.female ? "she" : "he"} won't hear of it.`
+                : nothing}
             </p>
           </li>
           <li>
