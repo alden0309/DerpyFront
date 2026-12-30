@@ -5,6 +5,7 @@
 // three.js only draws the tiles in view, and far tiles drop their trees.
 
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { hash, rng } from "../../engine/Rng";
 import type { Edge, World } from "../../engine/World";
 import {
@@ -579,6 +580,11 @@ export function buildCity(
   const scl = new THREE.Vector3();
   const col = new THREE.Color();
 
+  /** Marks what can be merged across tiles (by kind). */
+  const tag = <T extends THREE.Object3D>(o: T, kind: string): T => {
+    o.userData.merge = kind;
+    return o;
+  };
   const finish = (mesh: THREE.InstancedMesh) => {
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -656,14 +662,14 @@ export function buildCity(
         units.push([i, ox, h, oz, 1.8, 1.1, 1.4, 0xcfd3d6]);
       }
     });
-    t.group.add(finish(cornice));
+    t.group.add(tag(finish(cornice), "cornice"));
     if (units.length) {
       const kit = new THREE.InstancedMesh(boxGeo, trimMat, units.length);
       units.forEach(([i, ox, oy, oz, sx, sy, sz, c], k) => {
         kit.setMatrixAt(k, place(i, ox, oy, oz, sx, sy, sz));
         kit.setColorAt(k, col.set(c));
       });
-      t.detail.add(finish(kit));
+      t.detail.add(tag(finish(kit), "kit"));
     }
     if (!shops.length) return;
     const awnings = new THREE.InstancedMesh(boxGeo, awningMat, shops.length);
@@ -720,7 +726,7 @@ export function buildCity(
       "aCell",
       new THREE.InstancedBufferAttribute(cells, 2),
     );
-    t.detail.add(finish(awnings), finish(signs));
+    t.detail.add(tag(finish(awnings), "awnings"), tag(finish(signs), "signs"));
     signs.castShadow = false;
   }
 
@@ -729,29 +735,30 @@ export function buildCity(
     if (tk?.kerbs) {
       const m = new THREE.Mesh(tk.kerbs, propMat);
       m.receiveShadow = opts.shadows;
-      t.group.add(m);
+      t.group.add(tag(m, "kerbs"));
     }
     if (tk?.paint) {
       const m = new THREE.Mesh(tk.paint, paintMat);
       m.receiveShadow = opts.shadows;
       m.renderOrder = 3;
-      t.group.add(m);
+      t.group.add(tag(m, "paint"));
     }
-    if (tk?.wires) t.detail.add(new THREE.LineSegments(tk.wires, wireMat));
+    if (tk?.wires)
+      t.detail.add(tag(new THREE.LineSegments(tk.wires, wireMat), "wires"));
     for (const [k, g] of t.roads) {
       const geo = g.build();
       if (!geo) continue;
       const mesh = new THREE.Mesh(geo, roadMats[k] ?? roadMats.st);
       mesh.receiveShadow = opts.shadows;
       mesh.renderOrder = k === "junction" ? 2 : k === "walk" ? 0 : 1;
-      t.group.add(mesh);
+      t.group.add(tag(mesh, `road:${k}`));
     }
     const wg = t.walls.build();
     if (wg) {
       const mesh = new THREE.Mesh(wg, concrete);
       mesh.castShadow = opts.shadows;
       mesh.receiveShadow = opts.shadows;
-      t.group.add(mesh);
+      t.group.add(tag(mesh, "walls"));
     }
     // buildings
     if (t.lots.length) {
@@ -802,7 +809,7 @@ export function buildCity(
         "aStyle",
         new THREE.InstancedBufferAttribute(style, 1),
       );
-      t.group.add(finish(mesh));
+      t.group.add(tag(finish(mesh), "buildings"));
       // pitched roofs: hipped or gabled, half and half
       for (const [geo, hip] of [
         [roofGeo, false],
@@ -827,7 +834,7 @@ export function buildCity(
             col.set(ROOF_COLORS[Math.floor(r() * ROOF_COLORS.length)]),
           );
         });
-        t.group.add(finish(roofs));
+        t.group.add(tag(finish(roofs), hip ? "roofs:hip" : "roofs:gable"));
       }
       if (flat.length) addRoofsAndFronts(t, flat);
     }
@@ -873,7 +880,11 @@ export function buildCity(
         arm.setMatrixAt(k, m4);
         head.setMatrixAt(k, m4);
       });
-      t.detail.add(finish(pole), finish(arm), finish(head));
+      t.detail.add(
+        tag(finish(pole), "lampPole"),
+        tag(finish(arm), "lampArm"),
+        tag(finish(head), "lampHead"),
+      );
       head.castShadow = false;
     }
     root.add(t.group);
@@ -941,6 +952,108 @@ export function buildCity(
   const groundMesh = new THREE.Mesh(plane, groundMat);
   groundMesh.receiveShadow = opts.shadows;
   root.add(groundMesh);
+
+  mergeTagged();
+
+  /**
+   * Fewer draw calls: the city was built tile by tile (so trees can be
+   * swapped near and far by tile); everything else that's cheap to draw
+   * whole (roads, kerbs, paint, wires, every building, roof, cornice,
+   * awning, sign and street lamp) is merged across the tiles into one mesh
+   * of each kind. Fog hides what's past the tiles' old reach anyway.
+   */
+  function mergeTagged(): void {
+    const groups = new Map<string, THREE.Object3D[]>();
+    root.traverse((o) => {
+      const k = o.userData.merge as string | undefined;
+      if (!k) return;
+      let l = groups.get(k);
+      if (!l) groups.set(k, (l = []));
+      l.push(o);
+    });
+    for (const [k, list] of groups) {
+      if (list.length < 2) continue;
+      const first = list[0];
+      let merged: THREE.Object3D | null = null;
+      if (first instanceof THREE.InstancedMesh) {
+        const meshes = list as THREE.InstancedMesh[];
+        const total = meshes.reduce((n, m) => n + m.count, 0);
+        const base = first.geometry;
+        const geo = new THREE.BufferGeometry();
+        for (const [name, a] of Object.entries(base.attributes)) {
+          if (a instanceof THREE.InstancedBufferAttribute) {
+            const arr = new Float32Array(total * a.itemSize);
+            let o = 0;
+            for (const m of meshes) {
+              const src = m.geometry.getAttribute(name).array as Float32Array;
+              arr.set(src.subarray(0, m.count * a.itemSize), o);
+              o += m.count * a.itemSize;
+            }
+            geo.setAttribute(
+              name,
+              new THREE.InstancedBufferAttribute(arr, a.itemSize),
+            );
+          } else geo.setAttribute(name, (a as THREE.BufferAttribute).clone());
+        }
+        if (base.index) geo.setIndex(base.index.clone());
+        const one = new THREE.InstancedMesh(geo, first.material, total);
+        let o = 0;
+        const colors = meshes.some((m) => m.instanceColor);
+        if (colors) one.setColorAt(0, new THREE.Color(1, 1, 1));
+        for (const m of meshes) {
+          one.instanceMatrix.array.set(
+            m.instanceMatrix.array.subarray(0, m.count * 16),
+            o * 16,
+          );
+          if (colors) {
+            const dst = one.instanceColor!.array as Float32Array;
+            if (m.instanceColor)
+              dst.set(
+                (m.instanceColor.array as Float32Array).subarray(
+                  0,
+                  m.count * 3,
+                ),
+                o * 3,
+              );
+            else dst.fill(1, o * 3, (o + m.count) * 3);
+          }
+          o += m.count;
+        }
+        one.instanceMatrix.needsUpdate = true;
+        if (one.instanceColor) one.instanceColor.needsUpdate = true;
+        one.computeBoundingSphere();
+        merged = one;
+      } else if (
+        first instanceof THREE.Mesh ||
+        first instanceof THREE.LineSegments
+      ) {
+        const geo = mergeGeometries(
+          (list as THREE.Mesh[]).map((m) => m.geometry),
+          false,
+        );
+        if (!geo) continue;
+        geo.computeBoundingSphere();
+        merged =
+          first instanceof THREE.LineSegments
+            ? new THREE.LineSegments(geo, first.material)
+            : new THREE.Mesh(geo, (first as THREE.Mesh).material);
+      }
+      if (!merged) continue;
+      // the small rooftop kit and the lamps' arms and heads cast no shadow
+      // (too small to see in it, and now drawn city-wide)
+      merged.castShadow =
+        first.castShadow && !["kit", "lampArm", "lampHead"].includes(k);
+      merged.receiveShadow = first.receiveShadow;
+      merged.renderOrder = first.renderOrder;
+      merged.name = k;
+      root.add(merged);
+      for (const o of list) {
+        o.removeFromParent();
+        const g = (o as THREE.Mesh).geometry;
+        if (!shared.includes(g)) g.dispose();
+      }
+    }
+  }
 
   const tileList = [...tiles.values()];
   return {

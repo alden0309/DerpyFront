@@ -177,6 +177,8 @@ class Game implements GameHandle {
   private readonly gfx: TierConfig;
   /** Occlusion, bloom and the grade (none on Low). */
   private post: Post | null = null;
+  /** This frame's controls (the brake lights read them). */
+  private lastControls: Controls | null = null;
 
   /** The room's clock (seconds). */
   clock = 0;
@@ -521,6 +523,7 @@ class Game implements GameHandle {
 
   private update(dt: number): void {
     const c = this.input.read();
+    this.lastControls = c;
     // talking, or a cutscene: the keys go to that, the player stands still
     if (this.dialogue.open || this.cut) {
       if (this.dialogue.open) {
@@ -2588,6 +2591,8 @@ class Game implements GameHandle {
         spin: (this.clock * t.speed) / 0.36,
         steer: 0,
         damage: wrecked ? 0.8 : 0,
+        // waiting at a light, in a queue, held up
+        brake: t.speed < 0.5,
       });
       if (dx * dx + dy * dy < 90 * 90)
         this.people.add(this.driverAt(t, t.model, t.id * 7919));
@@ -2633,6 +2638,11 @@ class Game implements GameHandle {
         steer: this.car.steer,
         damage: 1 - this.car.hp / 100,
         siren: this.carModel === 6,
+        // braking: pulling back against the way it's rolling, or the handbrake
+        brake:
+          !!this.lastControls &&
+          (this.lastControls.handbrake ||
+            this.lastControls.throttle * carSpeed(this.car) < -0.5),
       };
       this.cars.add(d);
     }

@@ -19,7 +19,11 @@ import { CARS, TRAFFIC_MODELS } from "./Physics";
 import { hash, rng, type Rand } from "./Rng";
 import {
   approachPhase,
+  cycleAt,
   goTime,
+  GREEN_END,
+  junctionRadius,
+  SIGNAL_CYCLE,
   signalNodes,
   stopBack,
   stopNodes,
@@ -41,12 +45,18 @@ export interface Step {
    */
   a0: number;
   a1: number;
+  /** Walkers: their side of the road (metres off its middle, + to the right going a to b). */
+  lat?: number;
+  /** Walkers crossing a junction: a straight walk from (x0, y0) to (x1, y1) instead. */
+  p?: [number, number, number, number];
 }
 
 /** Where a car stops before a junction, and until when (from when it gets there). */
 export interface StopRule {
   back: number;
   until: (t: number) => number;
+  /** A traffic light (on the room's clock), not a stop sign. */
+  light: boolean;
 }
 
 interface Cursor {
@@ -93,6 +103,11 @@ const TRIP_SECONDS = 150;
 const LANE_W = 3.3;
 const CATCH_UP = 0.35;
 
+/** How much faster than its timetable a late car goes (a share of its pace). */
+function catchUp(lag: number): number {
+  return CATCH_UP * (1 + Math.min(1.3, lag / 6));
+}
+
 export interface Blocker {
   x: number;
   y: number;
@@ -122,7 +137,13 @@ abstract class Timetable<M extends Mover> {
     return null;
   }
   protected abstract canUse(e: Edge): boolean;
-  protected abstract place(m: M, e: Edge, along: number, dir: 1 | -1): void;
+  protected abstract place(
+    m: M,
+    e: Edge,
+    along: number,
+    dir: 1 | -1,
+    step: Step,
+  ): void;
 
   /** A trip: random turns from (node, edge), filling TRIP_SECONDS. */
   protected makeTrip(
@@ -167,7 +188,7 @@ abstract class Timetable<M extends Mover> {
     return { trip, steps, i: 0, endNode: at, endEdge: came };
   }
 
-  private pickNext(r: Rand, node: number, came: number): number {
+  protected pickNext(r: Rand, node: number, came: number): number {
     const N = this.world.nodes[node];
     const opts = N.edges.filter(
       (e) => e !== came && this.canUse(this.world.edges[e]),
@@ -263,27 +284,64 @@ abstract class Timetable<M extends Mover> {
         // knocked out: up again, a little behind, and on their way
       }
       const far = near && Math.hypot(m.x - near.x, m.y - near.y) > near.r;
-      const blocked = !far && dt > 0 && this.isBlocked(m, blockers);
+      const blocked =
+        dt > 0 &&
+        ((!far && this.isBlocked(m, blockers)) || this.heldAtLight(i, t, dt));
+      // further behind, a little keener to catch up (a red light it had
+      // planned to make can cost a late car a whole cycle)
+      const keen = catchUp(m.lag);
       if (blocked) m.lag += dt;
-      else m.lag = Math.max(0, m.lag - CATCH_UP * dt);
+      else m.lag = Math.max(0, m.lag - keen * dt);
       const { step, frac } = this.seek(i, t - m.lag);
       const E = this.world.edges[step.e];
       const dist = step.a0 + frac * (step.a1 - step.a0);
       const along = step.dir === 1 ? dist : E.len - dist;
       const ox = m.x;
       const oy = m.y;
-      this.place(m, E, along, step.dir);
+      if (step.p) {
+        // across a junction, in a straight line
+        const [x0, y0, x1, y1] = step.p;
+        m.x = x0 + (x1 - x0) * frac;
+        m.y = y0 + (y1 - y0) * frac;
+        m.z = 0;
+        if (x1 !== x0 || y1 !== y0) m.heading = Math.atan2(y1 - y0, x1 - x0);
+      } else this.place(m, E, along, step.dir, step);
       m.speed =
         blocked || step.a1 === step.a0
           ? 0
           : ((step.a1 - step.a0) / (step.t1 - step.t0 || 1)) *
-            (m.lag > 0 ? 1 + CATCH_UP : 1);
+            (m.lag > 0 ? 1 + keen : 1);
       if (dt > 0 && Math.hypot(m.x - ox, m.y - oy) > 40) m.speed = 0; // a jump (new trip)
       m.visible = true;
     }
   }
 
   protected abstract isBlocked(m: M, blockers: Blocker[]): boolean;
+
+  /**
+   * A car running behind its timetable (held up by a player) planned its
+   * stops for the time it was due, not the time it is: so at a light it
+   * also waits for the real light. One on time never needs this.
+   */
+  private heldAtLight(i: number, t: number, dt: number): boolean {
+    const m = this.movers[i];
+    if (m.lag < 0.05) return false;
+    const st = this.cursors[i].steps[this.cursors[i].i];
+    const E = this.world.edges[st.e];
+    const node = st.dir === 1 ? E.b : E.a;
+    const rule = this.stopFor(E, node);
+    if (!rule || !rule.light) return false;
+    // how far along it is (where it was drawn last), and where the line is
+    const span = st.t1 - st.t0 || 1;
+    const frac = Math.max(0, Math.min(1, (t - dt - m.lag - st.t0) / span));
+    const dist = st.a0 + frac * (st.a1 - st.a0);
+    const line = E.len - rule.back;
+    // near enough that this frame's move could take it over (at the pace
+    // it'd go if it went: its timetable's, plus catching up)
+    const pace = ((st.a1 - st.a0) / span) * (1 + catchUp(m.lag));
+    const reach = 1 + pace * dt * 1.2;
+    return dist > line - reach && dist < line + 0.5 && rule.until(t) > t + 0.05;
+  }
 
   /**
    * Down (a shared event): it lies there until `until`, then gets up and
@@ -362,11 +420,16 @@ export class Traffic extends Timetable<TrafficCar> {
       return {
         back: stopBack(this.world, node),
         until: (t) => goTime(t, phase),
+        light: true,
       };
     }
     if (this.stops?.get(node)?.has(e.id))
       // a stop sign: a full stop, a look both ways
-      return { back: stopBack(this.world, node), until: (t) => t + 1.6 };
+      return {
+        back: stopBack(this.world, node),
+        until: (t) => t + 1.6,
+        light: false,
+      };
     return null;
   }
 
@@ -377,6 +440,7 @@ export class Traffic extends Timetable<TrafficCar> {
   }
 
   protected place(m: TrafficCar, e: Edge, along: number, dir: 1 | -1): void {
+    // (the step's extras are for walkers)
     const lanes = ROAD_SPEC[e.kind].lanes;
     const lane = Math.min(m.lane, lanes - 1);
     const lat = (lane + 0.5) * LANE_W;
@@ -404,8 +468,12 @@ export class Traffic extends Timetable<TrafficCar> {
 }
 
 export class Pedestrians extends Timetable<Walker> {
+  /** The signalled junctions (walkers cross there on the walk phase). */
+  private readonly walkLights: Map<number, Set<number>>;
+
   constructor(world: World, seed: number, count: number) {
     super(world, seed ^ 0x9ed);
+    this.walkLights = signalNodes(world);
     const usable = world.edges.filter((e) => this.canUse(e));
     const hint = idriveHint(world);
     const weights = usable.map((e) => e.len * zoneWeight(e, hint) ** 2);
@@ -438,13 +506,153 @@ export class Pedestrians extends Timetable<Walker> {
     return !e.raised && e.kind !== "hwy" && e.kind !== "ramp";
   }
 
+  /** How far back from a junction's middle walkers cross (the crosswalks' middle line). */
+  private cornerBack(node: number): number {
+    const N = this.world.nodes[node];
+    return N.edges.length >= 3
+      ? junctionRadius(this.world, node) + 0.8 + 1.5
+      : 0;
+  }
+
+  /**
+   * A walker's trip: down the sidewalk on one side, to the corner; across
+   * to the next street on the crosswalk (at a signalled junction, only
+   * while the traffic alongside has the green, and only if there's time to
+   * get across); and on down that one. It keeps to whichever side of the
+   * next street is nearer, so it crosses one road at a time, not the
+   * junction's middle.
+   */
+  protected makeTrip(
+    m: Walker,
+    trip: number,
+    node: number,
+    fromEdge: number,
+    t0: number,
+  ): Cursor {
+    const r = rng(hash(this.seed, m.id, trip, 0x7a1b));
+    const steps: Step[] = [];
+    const W = this.world;
+    let at = node;
+    let came = fromEdge;
+    let t = t0;
+    let end: { x: number; y: number } | null = null;
+    while (t < t0 + TRIP_SECONDS || steps.length === 0) {
+      const e = this.pickNext(r, at, came);
+      if (e < 0) break;
+      const E = W.edges[e];
+      const dir: 1 | -1 = E.a === at ? 1 : -1;
+      const next = dir === 1 ? E.b : E.a;
+      const v = this.speedOn(E, m);
+      let c0 = this.cornerBack(at);
+      let c1 = this.cornerBack(next);
+      if (E.len - c0 - c1 < 2) c0 = c1 = 0;
+      const alongOf = (d: number) => (dir === 1 ? d : E.len - d);
+      // which side: its own at first, then the one nearer where it is
+      const off = E.half + 1.6;
+      let lat = m.side * off * dir;
+      if (end) {
+        const a = W.pointOn(E, alongOf(c0), off);
+        const b = W.pointOn(E, alongOf(c0), -off);
+        lat =
+          Math.hypot(a.x - end.x, a.y - end.y) <=
+          Math.hypot(b.x - end.x, b.y - end.y)
+            ? off
+            : -off;
+      }
+      const start = W.pointOn(E, alongOf(c0), lat);
+      if (end) {
+        const L = Math.hypot(start.x - end.x, start.y - end.y);
+        if (L > 0.3) {
+          const dur = L / v;
+          let go = t;
+          const lights = this.walkLights.get(at);
+          if (lights && L > 4) {
+            // the walk signal: with the traffic running alongside
+            const crossed = this.crossedRoad(at, end, start);
+            if (crossed) {
+              const ph = (approachPhase(W, crossed, at) + 0.5) % 1;
+              go = goTime(t, ph);
+              const left = (GREEN_END - cycleAt(go, ph)) * SIGNAL_CYCLE;
+              if (left < dur) go += (1 - cycleAt(go, ph)) * SIGNAL_CYCLE;
+            }
+          }
+          if (go > t + 0.05) {
+            steps.push({
+              e: came >= 0 ? came : e,
+              dir,
+              t0: t,
+              t1: go,
+              a0: 0,
+              a1: 0,
+              p: [end.x, end.y, end.x, end.y],
+            });
+            t = go;
+          }
+          steps.push({
+            e,
+            dir,
+            t0: t,
+            t1: t + dur,
+            a0: 0,
+            a1: L,
+            p: [end.x, end.y, start.x, start.y],
+          });
+          t += dur;
+        }
+      }
+      const d = (E.len - c0 - c1) / v;
+      steps.push({ e, dir, t0: t, t1: t + d, a0: c0, a1: E.len - c1, lat });
+      t += d;
+      end = W.pointOn(E, alongOf(E.len - c1), lat);
+      at = next;
+      came = e;
+      if (steps.length > 600) break;
+    }
+    return { trip, steps, i: 0, endNode: at, endEdge: came };
+  }
+
+  /** The road a crossing from a to b at a junction goes over: the one most across its line. */
+  private crossedRoad(
+    node: number,
+    a: { x: number; y: number },
+    b: { x: number; y: number },
+  ): Edge | null {
+    const N = this.world.nodes[node];
+    const lx = b.x - a.x;
+    const ly = b.y - a.y;
+    const ll = Math.hypot(lx, ly) || 1;
+    let best: Edge | null = null;
+    let bestDot = 2;
+    for (const id of N.edges) {
+      const e = this.world.edges[id];
+      const p = this.world.pointOn(e, e.b === node ? e.len - 1 : 1, 0);
+      const d =
+        Math.abs(Math.cos(p.heading) * lx + Math.sin(p.heading) * ly) / ll;
+      if (d < bestDot) {
+        bestDot = d;
+        best = e;
+      }
+    }
+    return best;
+  }
+
   protected speedOn(_e: Edge, m: Walker): number {
     return 1.15 + ((m.look % 7) / 7) * 0.5;
   }
 
-  protected place(m: Walker, e: Edge, along: number, dir: 1 | -1): void {
+  protected place(
+    m: Walker,
+    e: Edge,
+    along: number,
+    dir: 1 | -1,
+    step: Step,
+  ): void {
     const lat = (e.half + 1.6) * m.side;
-    const p = this.world.pointOn(e, along, dir === 1 ? lat : -lat);
+    const p = this.world.pointOn(
+      e,
+      along,
+      step.lat ?? (dir === 1 ? lat : -lat),
+    );
     m.x = p.x;
     m.y = p.y;
     m.z = 0;

@@ -71,6 +71,8 @@ interface ModelMeshes {
   glass: THREE.InstancedMesh;
   fixed: THREE.InstancedMesh;
   lamps: THREE.InstancedMesh;
+  /** Per car: brake lights on (1) or not (0). */
+  brake: THREE.InstancedBufferAttribute;
   n: number;
 }
 
@@ -117,6 +119,29 @@ export class CarRenderer {
       metalness: 0.2,
     });
     const lampMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+    // the tail lamps (the red ones) flare up when the car's braking or stopped
+    lampMat.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader
+        .replace(
+          "#include <common>",
+          "#include <common>\nattribute float iBrake;\nvarying float vBrake;",
+        )
+        .replace(
+          "#include <begin_vertex>",
+          "#include <begin_vertex>\nvBrake = iBrake;",
+        );
+      sh.fragmentShader = sh.fragmentShader
+        .replace(
+          "#include <common>",
+          "#include <common>\nvarying float vBrake;",
+        )
+        .replace(
+          "#include <color_fragment>",
+          `#include <color_fragment>
+          if (vColor.r > 0.4 && vColor.g < 0.2) diffuseColor.rgb *= 1.0 + vBrake * 2.6;`,
+        );
+    };
+    lampMat.customProgramCacheKey = () => "dp-car-lamps";
     this.lampMat = lampMat;
     const wheelMat = new THREE.MeshStandardMaterial({
       vertexColors: true,
@@ -140,11 +165,18 @@ export class CarRenderer {
       const paint = dyn(new THREE.InstancedMesh(p, paintMat, perModel));
       paint.setColorAt(0, new THREE.Color());
       paint.instanceColor!.setUsage(THREE.DynamicDrawUsage);
+      const brake = new THREE.InstancedBufferAttribute(
+        new Float32Array(perModel),
+        1,
+      );
+      brake.setUsage(THREE.DynamicDrawUsage);
+      l.setAttribute("iBrake", brake);
       this.models.push({
         paint,
         glass: dyn(new THREE.InstancedMesh(gl, glassMat, perModel), false),
         fixed: dyn(new THREE.InstancedMesh(f, fixedMat, perModel)),
         lamps: dyn(new THREE.InstancedMesh(l, lampMat, perModel), false),
+        brake,
         n: 0,
       });
     }
@@ -225,6 +257,7 @@ export class CarRenderer {
     const dmg = c.damage ?? 0;
     this.col.set(c.color).multiplyScalar(1 - dmg * 0.45);
     M.paint.setColorAt(i, this.col);
+    M.brake.setX(i, c.brake && dmg < 0.7 ? 1 : 0);
     // wheels
     const wb = spec.wheelbase / 2;
     const tz = spec.wid / 2 - 0.14;
@@ -273,6 +306,7 @@ export class CarRenderer {
       M.fixed.instanceMatrix.needsUpdate = true;
       M.lamps.instanceMatrix.needsUpdate = true;
       if (M.paint.instanceColor) M.paint.instanceColor.needsUpdate = true;
+      M.brake.needsUpdate = true;
     }
     this.wheels.count = this.nWheels;
     this.wheels.instanceMatrix.needsUpdate = true;
