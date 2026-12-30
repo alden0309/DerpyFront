@@ -49,7 +49,7 @@ import {
 import type { World } from "./Map";
 import { landHopDays, landHopDaysIn, seaHopDays } from "./Paths";
 import { propertyBudget } from "./Property";
-import { isKindness, softenKindness } from "./Regard"; // LIFE (r21)
+import { capFavours, friendWorth, historyOf, isFavour } from "./Regard"; // LIFE (r21), PEOPLE (r27)
 import { postSkillParts } from "./Retinue"; // LIFE (r21)
 import { iceBound, seasonPay } from "./Seasons"; // MAP (r12)
 import { canoeHopDays, passageHopDays } from "./SeaSpeed"; // SEA (r15)
@@ -87,6 +87,7 @@ import {
   Life,
   Lifestyle,
   MapDef,
+  NationKind,
   PlaceKind,
   Seat,
   SEATS,
@@ -147,6 +148,48 @@ export function lifeIsNative(s: GameState, life: Life): boolean {
 export function ageOfLife(s: GameState, life: Life): number {
   const me = meOf(s, life);
   return me ? ageOf(s, me) : 0;
+}
+
+/**
+ * CQFAM (r27): every nation a player's character rules (governs, leads, or
+ * captains in a rising): their own nation first, then by when they came to it.
+ */
+export function ruledBy(s: GameState, life: Life): number[] {
+  const me = meOf(s, life);
+  if (!me || life.watching) return [];
+  return s.nations
+    .filter((n) => n.alive && n.kind !== "crown" && n.ruler === me.id)
+    .sort(
+      (a, b) =>
+        Number(b.id === me.nation) - Number(a.id === me.nation) || a.id - b.id,
+    )
+    .map((n) => n.id);
+}
+
+/**
+ * CQFAM (r27): the one a player governs now (of the kinds asked): the one
+ * chosen on the government pages, else their own nation, else the first they
+ * rule; -1 if none. Decisions apply to it.
+ */
+export function governing(
+  s: GameState,
+  life: Life,
+  kinds?: readonly NationKind[],
+): number {
+  const all = ruledBy(s, life).filter(
+    (n) => !kinds || kinds.includes(s.nations[n].kind),
+  );
+  if (life.govern !== undefined && all.includes(life.govern))
+    return life.govern;
+  return all[0] ?? -1;
+}
+
+/**
+ * CQFAM (r27): each colony's assembly sits on its own clock: your own
+ * nation's under the old key, any other colony you govern under its own.
+ */
+export function lawKey(s: GameState, life: Life, n: number): string {
+  return meOf(s, life)?.nation === n ? "gov:law" : `gov:law:${n}`;
 }
 
 /** Under 16: a child heir, who can't work, marry or hold office yet. */
@@ -939,7 +982,25 @@ export function heirOf(s: GameState, life: Life): number {
     .map((id) => s.chars[id])
     .filter(ok)
     .sort((a, b) => a.born - b.born);
-  return grand[0]?.id ?? -1;
+  if (grand[0]) return grand[0].id;
+  // CQFAM (r27): with no children of their own, a brother or sister (the
+  // nearest in age, the elder first between two as near), then a nephew or
+  // niece (the nearest sibling's eldest first).
+  const sibs = siblingsOf(s, me).sort(
+    (a, b) =>
+      Math.abs(a.born - me.born) - Math.abs(b.born - me.born) ||
+      a.born - b.born,
+  );
+  const sib = sibs.find(ok);
+  if (sib) return sib.id;
+  for (const x of sibs) {
+    const kid = x.children
+      .map((id) => s.chars[id])
+      .filter(ok)
+      .sort((a, b) => a.born - b.born)[0];
+    if (kid) return kid.id;
+  }
+  return -1;
 }
 
 /** How someone feels about a player's character, and why. */
@@ -956,8 +1017,10 @@ export function opinionOf(s: GameState, c: Character, life: Life): Breakdown {
   )
     e.add("Your brother or sister", 25);
   const tie = life.ties[c.id];
-  if (tie === "friend") e.add("Friends", 25);
-  if (tie === "lover") e.add("Lovers", 30);
+  // PEOPLE (r27): how well you know each other (Regard.ts's history).
+  const hist = historyOf(s, c, life);
+  if (tie === "friend") e.add("Friends", friendWorth(hist)); // PEOPLE (r27): it deepens with the months
+  if (tie === "lover") e.add("Lovers", friendWorth(hist, true)); // PEOPLE (r27): it deepens too
   if (tie === "rival") e.add("Rivals", -40);
   if (life.patron === c.id) e.add("Your patron", 10);
   if (hasTrait(me, "charming")) e.add("You're charming", 10);
@@ -1010,14 +1073,16 @@ export function opinionOf(s: GameState, c: Character, life: Life): Breakdown {
     else if (mine && s.nations[m.against]?.ruler === c.id)
       e.add(`You stir up ${m.name}`, -20);
   }
-  let kind = 0; // LIFE (r21): kindnesses, all together, count half past 25
+  // PEOPLE (r27): favours, all together, count in full only as far as your
+  // history with them lets (they counted half past 25 in round 21).
+  let favours = 0;
   for (const m of c.memories) {
     if (m.of !== me.id) continue;
     if (m.until !== 0 && m.until <= s.day) continue;
     e.add(m.why, m.value);
-    if (m.value > 0 && isKindness(m.why)) kind += m.value;
+    if (m.value > 0 && isFavour(m.why)) favours += m.value;
   }
-  softenKindness(e, kind); // LIFE (r21)
+  capFavours(e, favours, hist); // PEOPLE (r27)
   r21Opinion(s, c, life, e); // LIFE (r21): a coward's name, the bawdy house's talk
   societyOpinion(s, c, life, e); // SOCIETY (r11)
   chamberOpinion(s, c, life, e); // CHAMBER (r16): what their factions remember of your votes

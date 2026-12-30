@@ -34,6 +34,12 @@ export function dayOf(year: number, month = 0, dayOfMonth = 1): number {
   );
 }
 
+/** PEOPLE (r27): the month a day falls in, as one number (year × 12 + month). */
+export function monthKey(day: number): number {
+  const d = dateOf(day);
+  return d.year * 12 + d.month;
+}
+
 /** Whether `day` is the first of a month. */
 export function isMonthStart(day: number): boolean {
   return dateOf(day).day === 1;

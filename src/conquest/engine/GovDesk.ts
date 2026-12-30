@@ -11,12 +11,21 @@
 
 import { dateOf } from "./Calendar";
 import { isCampaign } from "./Campaign1776Core"; // DLC (r21)
+import { succession } from "./Characters";
 import { relate } from "./Council";
 import { economyCommand, tally } from "./Economy";
 import type { ConquestGame } from "./Game";
 import { hooks, raiseEvent } from "./Hooks";
 import { journal, milestone, remembers, touchLife } from "./LifeCore";
-import { Check, lifeOfSeat, meOf, no, yes } from "./LifeQueries";
+import {
+  Check,
+  governing,
+  lifeOfSeat,
+  meOf,
+  no,
+  ruledBy,
+  yes,
+} from "./LifeQueries";
 import type { World } from "./Map";
 import {
   atWar,
@@ -37,6 +46,7 @@ import type {
   ModFx,
   Nation,
 } from "./Types";
+import { SEATS } from "./Types";
 import { worldRng } from "./WorldRng";
 
 // ---------------------------------------------------------------- the desk
@@ -51,13 +61,12 @@ export function deskView(s: GameState, n: number): GovDesk {
   return s.nations[n]?.desk ?? {};
 }
 
-/** The colony a player governs (a crown colony or one of its own), or -1. */
+/**
+ * The colony a player governs (a crown colony or one of its own), or -1.
+ * CQFAM (r27): of several, the one chosen on the government pages.
+ */
 export function governedBy(s: GameState, life: Life): number {
-  const me = meOf(s, life);
-  if (!me || life.watching) return -1;
-  return s.nations.findIndex(
-    (n) => n.alive && n.kind === "power" && n.ruler === me.id,
-  );
+  return governing(s, life, ["power"]);
 }
 
 /** The track's own dice for the desk. */
@@ -730,6 +739,91 @@ export function deskCommand(
 
 hooks.command.push((g, life, c) =>
   c.k === "desk" ? deskCommand(g, life, c) : undefined,
+);
+
+// ---------------------------------------------------------------- CQFAM (r27): rulers lost track of
+
+/**
+ * A save from before every colony a founder ruled had its own succession: a
+ * colony whose ruler died (or left for Europe) still waits on them. One of
+ * the founder's own making, if the founder was of a player's line, is taken
+ * up again by whoever lives that line now. Returns the colonies mended.
+ * (Any other left so has its succession at the month's turn.)
+ */
+export function mendRulers(s: GameState): number[] {
+  const out: number[] = [];
+  for (const n of s.nations) {
+    if (!n.alive || n.kind !== "power" || !n.independent || n.ruler < 0)
+      continue;
+    const r = s.chars[n.ruler];
+    if (r?.alive && !r.abroad) continue;
+    const life = s.lives.find(
+      (l) =>
+        !l.watching && l.c >= 0 && l.c !== n.ruler && l.line.includes(n.ruler),
+    );
+    const now = life ? s.chars[life.c] : undefined;
+    if (!life || !now?.alive || now.abroad) continue;
+    n.ruler = now.id;
+    n.court = n.court.filter((id) => id !== now.id);
+    for (const seat of SEATS)
+      if (n.council[seat] === now.id) n.council[seat] = -1;
+    life.journal.push({
+      day: s.day,
+      text: `The government of ${n.name.replace(/^the /, "")} had waited on ${charName(r)} since ${r?.alive ? "they left" : "their death"}: it's yours now, with the rest of your colonies.`,
+      tone: "good",
+      c: life.c,
+    });
+    out.push(n.id);
+  }
+  return out;
+}
+
+// A colony an old save left waiting on a player's dead (or departed) founder,
+// with nobody of the line to take it up, has its succession at the month's
+// turn. (The computer's own nations are left as they are.)
+hooks.monthStart.push((g) => {
+  const s = g.s;
+  for (const n of s.nations) {
+    if (!n.alive || (n.kind !== "power" && n.kind !== "native")) continue;
+    const r = s.chars[n.ruler];
+    if (n.ruler < 0 || (r?.alive && !r.abroad)) continue;
+    if (!s.lives.some((l) => l.line.includes(n.ruler))) continue;
+    succession(g, n.id, r?.alive ? "after the governor left" : undefined);
+  }
+});
+
+/** "Roanoke" for "the Free Colony of Roanoke", "Virginia" for "the Colony of Virginia". */
+export function colonyWord(name: string): string {
+  return name.replace(/^the /i, "").replace(/^.* of /, "");
+}
+
+// CQFAM (r27): with more than one colony to govern, a matter for one of them
+// (an event that names its colony) says which in its title.
+hooks.eventFired.push((g, life) => {
+  const ev = life.events[life.events.length - 1];
+  const n = ev?.ctx.n;
+  if (!ev || n === undefined) return;
+  const all = ruledBy(g.s, life);
+  if (all.length < 2 || !all.includes(n)) return;
+  const word = colonyWord(g.s.nations[n].name);
+  if (!ev.title.startsWith(`${word}: `)) ev.title = `${word}: ${ev.title}`;
+});
+
+/** CQFAM (r27): which of the colonies you rule the government pages (and their decisions) are for. */
+export function chooseGoverned(
+  g: ConquestGame,
+  life: Life,
+  n: number,
+): string | null {
+  if (!meOf(g.s, life) || life.watching) return "You're watching.";
+  if (!ruledBy(g.s, life).includes(n)) return "You don't govern that.";
+  if (life.govern === n) return null;
+  touchLife(g, life).govern = n;
+  return null;
+}
+
+hooks.command.push((g, life, c) =>
+  c.k === "govern" ? chooseGoverned(g, life, Number(c.n)) : undefined,
 );
 
 /** For the page: a county's people of the colony, so a native neighbour's towns. */

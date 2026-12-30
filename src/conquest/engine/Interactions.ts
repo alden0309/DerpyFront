@@ -64,7 +64,16 @@ import {
 import { AMERICAS, World, worldOf } from "./Map";
 import { joinMovement, movementOf, recruitInto } from "./Movements";
 import { handOf, hireCheck, hireHand } from "./Property";
-import { giftWorth, REGARD, talksWith, warm } from "./Regard"; // LIFE (r21)
+import {
+  friendTimePart,
+  giftWorth,
+  HISTORY,
+  historyOf,
+  metInPerson,
+  REGARD,
+  talksWith,
+  warm,
+} from "./Regard"; // LIFE (r21), PEOPLE (r27)
 import { TEACH, teachRate, teachView, teachXp, type TeachView } from "./Teach"; // LIFE (r21)
 // SOCIETY (r11)
 import { isBound } from "./BondCore"; // LABOUR (r15)
@@ -811,6 +820,9 @@ function acceptanceOf(
       opinion(e);
       const shared = me.traits.filter((t) => c.traits.includes(t)).length;
       if (shared) e.add("Kindred spirits", Math.min(10, shared * 5));
+      // PEOPLE (r27): and long enough: a few weeks' talk isn't friendship.
+      const known = friendTimePart(historyOf(s, c, life));
+      if (known.value) e.add(known.label, known.value);
       const talks = talksWith(c, me.id, s.day);
       if (talks < REGARD.knowTalks)
         e.add(
@@ -1149,6 +1161,8 @@ export function doInteraction(
   touchLife(g, life);
   if (def.cooldown) setCooldown(g, life, `p:${act}:${cId}`, def.cooldown);
   meet(g, life, cId);
+  // PEOPLE (r27): face to face: a day more of your acquaintance (not behind their back).
+  if (act !== "pry" && act !== "rumour") metInPerson(g, life, cId);
   // SOCIETY (r11): every conversation teaches a little of their tongue.
   if (
     !lifeOfChar(s, cId) &&
@@ -1318,7 +1332,11 @@ export function doInteraction(
       }
       if (pass) {
         warm(g, life, c, "Courted me"); // LIFE (r21): it builds, more slowly
-        if (opinionOf(s, c, life).total >= 60) {
+        // PEOPLE (r27): fond enough (it was 60), and not on a month's acquaintance.
+        if (
+          opinionOf(s, c, life).total >= HISTORY.sweethearts &&
+          historyOf(s, c, life).weeks >= HISTORY.sweetWeeks
+        ) {
           setTie(g, life, cId, "lover");
           if (wouldBeAffair(s, life, c)) {
             startAffair(g, life, cId);

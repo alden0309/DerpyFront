@@ -41,6 +41,8 @@ import type {
 /** A bond's terms to choose from, in months (a year by default). */
 export const LOAN_TERMS = [6, 12, 24, 36];
 export const LOAN_TERM_DEFAULT = 12;
+/** PEOPLE (r27): what a loan is remembered for: at interest, and without; in person, and by post (it was 8 and 16). */
+export const LOAN_THANKS = { near: [3, 6], far: [2, 3] };
 /** Sums to lend or borrow. */
 export const LOAN_SUMS = [5, 10, 20, 40, 80, 150];
 /** Days before a bond falls due that the borrower is reminded. */

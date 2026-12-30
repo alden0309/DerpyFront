@@ -40,7 +40,12 @@ import {
   seatsOf,
   seatTitle,
 } from "../../engine/CouncilTitles";
-import { isPlayed, lifeIsNative, skillLevel } from "../../engine/LifeQueries";
+import {
+  governing, // CQFAM (r27)
+  isPlayed,
+  lifeIsNative,
+  skillLevel,
+} from "../../engine/LifeQueries";
 import { checkChance, SKILL_NAMES } from "../../engine/LifeRules";
 import { giveUpWarning } from "../../engine/OneOffice";
 import { charName, provincesOf } from "../../engine/Queries";
@@ -67,6 +72,7 @@ import {
   token,
 } from "./Context";
 import { crownSection } from "./Crown"; // CROWN (r18)
+import { governSwitch } from "./Govern"; // CQFAM (r27)
 import { howTo, pageHead } from "./Nav";
 import { price } from "./Price"; // LEDGER (r15)
 import { termMark } from "./Terms"; // CHAMBER (r16)
@@ -801,7 +807,9 @@ export function councilPage(ui: GameUi): TemplateResult {
   const s = ui.s;
   const life = ui.life!;
   const me = ui.me!;
-  const n = me.nation;
+  // CQFAM (r27): a governor's own council: of several colonies, the one chosen.
+  const gov = governing(s, life, ["power", "native"]);
+  const n = gov >= 0 ? gov : me.nation;
   const nation = s.nations[n];
   const native = lifeIsNative(s, life);
   if (!nation?.alive || (nation.kind !== "power" && nation.kind !== "native"))
@@ -815,6 +823,7 @@ export function councilPage(ui: GameUi): TemplateResult {
       ? "The leader and those who sit at the fire with them: the war chief, the speaker, the keeper of stores, the scout and the healer."
       : "The governor and eight seats, each with its portfolio. Councillors advise and vote, keep the governor's favour (or lose it), and are dismissed or disgraced. One office at a time: a seat here is your one office.",
   )}
+  ${governSwitch(ui) /* CQFAM (r27): every colony you govern */}
   ${chamber(ui, n)} ${seat ? yourSeat(ui, n, seat) : nothing}
   ${laterSection(ui, n)} ${matters(ui, n)} ${sessionSection(ui, n)}
   ${factionsSection(ui, n)}

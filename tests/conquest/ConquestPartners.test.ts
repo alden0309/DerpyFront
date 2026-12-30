@@ -200,7 +200,8 @@ describe("going into partnership with a computer character", () => {
     t.sides[0].cap = 0;
     const b = articlesAcceptance(g.s, t, c, life);
     expect(b.total).toBeLessThanOrEqual(0);
-    expect(b.parts.some((p) => /terms favour you/.test(p.label))).toBe(true);
+    // PEOPLE (r27): past what charm can move them, they won't hear of it.
+    expect(b.parts.some((p) => /^Absurd terms/.test(p.label))).toBe(true);
     const purse = life.purse;
     expect(
       g.lifeCommand("s1", { k: "partners", act: "propose", terms: t }),
@@ -208,7 +209,9 @@ describe("going into partnership with a computer character", () => {
     expect(firmsOf(g.s)).toHaveLength(0);
     expect(offersOf(g.s)[0].status).toBe("refused");
     expect(life.outcome?.ok).toBe(false);
-    expect(life.journal.some((j) => /won't sign/.test(j.text))).toBe(true);
+    expect(life.journal.some((j) => /won't hear of it/.test(j.text))).toBe(
+      true,
+    );
     expect(life.purse).toBe(purse);
   });
 
@@ -689,7 +692,8 @@ describe("matters put to the partners", () => {
         id: f.id,
         key: "admit",
         c: m.id,
-        arg: 20,
+        // PEOPLE (r27): a fair part for their 40 coins (20 was ten under).
+        arg: 30,
         cap: 40,
       }),
     ).toBeNull();
@@ -697,8 +701,8 @@ describe("matters put to the partners", () => {
     const o = offersOf(g.s).find((x) => x.firm === f.id)!;
     expect(o).toBeTruthy();
     expect(o.status).toBe("signed");
-    expect(partnerIn(f, m.id)?.share).toBe(20);
-    expect(me.share).toBe(48);
+    expect(partnerIn(f, m.id)?.share).toBe(30);
+    expect(me.share).toBe(42);
     expect(sumShares(f)).toBe(100);
     expect(f.chest).toBe(chest + 40);
   });

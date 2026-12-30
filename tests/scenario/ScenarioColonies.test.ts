@@ -1,29 +1,34 @@
 import {
   Difficulty,
+  GameMapSize,
   PlayerType,
   UnitType,
 } from "@openfront/engine-api/game/GameTypes";
+import { GameUpdateType } from "@openfront/engine-api/game/GameUpdates";
 import {
   SCENARIO_EDITION,
   scenarioEdition,
   scenarioReplayable,
 } from "@openfront/engine-api/game/Scenarios";
 import { GameConfig } from "@openfront/engine-api/Schemas";
+import { renderTroops } from "@openfront/engine-lib/Format";
 import { applyScenarioRules } from "@openfront/engine-lib/scenario/ScenarioConfig";
 import { scenarioData } from "@openfront/engine-lib/scenario/ScenarioData";
 import { TransportShipExecution } from "@openfront/engine/execution/TransportShipExecution";
 import { Execution, Game, Player } from "@openfront/engine/game/Game";
 import { PlayerImpl } from "@openfront/engine/game/PlayerImpl";
 import {
+  COLONIES_1776_LOYALIST_GARRISON,
   COLONIES_1776_LOYALISTS_FROM,
   COLONIES_1776_PLACES,
   COLONIES_1776_WAVES,
+  garrisonMark,
   SCENARIO_RULES,
   scenarioWinner,
 } from "@openfront/engine/scenario/ScenarioRules";
 import { waveMark } from "@openfront/engine/scenario/ScenarioWaves";
 import { describe, expect, it } from "vitest";
-import { scenarioGame } from "./ScenarioTestUtil";
+import { ScenarioGame, scenarioGame } from "./ScenarioTestUtil";
 
 /**
  * SCEN (r25, balance follow-up): a scenario's rule hooks that run as the game
@@ -46,6 +51,17 @@ function at(game: Game, ticks: number, news: News[]): Game {
     news.push({ message, params });
   };
   return view;
+}
+
+/** The tick the game's clock (the goals', the garrisons') starts from. */
+function clockStart(g: ScenarioGame): number {
+  while (g.game.inSpawnPhase()) g.step(1);
+  return g.game.ticks() - Math.round(g.game.elapsedGameSeconds() * 10);
+}
+
+/** Every Thirteen Colonies wave marked as done, so none lands in a test. */
+function skipWaves(game: Game): void {
+  for (const w of COLONIES_1776_WAVES) game.setScenarioMark(waveMark(w.id), 0);
 }
 
 /** Hands every tile of `from` near full-size pixel `xy` (within r) to `to`. */
@@ -276,23 +292,34 @@ describe("Thirteen Colonies 1776: France enters the war (SCEN3 r27)", () => {
 describe("Thirteen Colonies 1776: Loyalist colonies (idea C)", () => {
   // SCEN3 (r27): on in the scenario's own rule (edition 5).
   it("turn in the scenario's own rule: New York declares for the King when its capital falls", async () => {
-    const g = await scenarioGame("colonies1776");
+    const g = await scenarioGame("colonies1776", {
+      config: { difficulty: Difficulty.Hard },
+    });
     const { game } = g;
     expect(scenarioData("colonies1776")!.rule).toBe("colonies1776");
     const rule = SCENARIO_RULES.colonies1776;
     const britain = g.nation("great_britain");
     const newYork = g.nation("new_york");
+    const start = clockStart(g);
     const news: News[] = [];
-    rule.tick!(at(game, 60, news));
+    rule.tick!(at(game, start + 60, news));
     expect(newYork.team()).toBe("Patriots");
     expect(news).toEqual([]);
     takeCapital(game, newYork, britain);
-    rule.tick!(at(game, 70, news));
+    newYork.setTroops(0);
+    const cap = game.config().maxTroops(newYork);
+    rule.tick!(at(game, start + 70, news));
     expect(newYork.team()).toBe("British");
+    // Edition 6: its British garrison comes from minute 10, not now. The
+    // turn carries no troops and no cap raise; its news names the minute.
+    expect(newYork.troops()).toBe(0);
+    expect(game.config().maxTroops(newYork)).toBe(cap);
+    expect(rule.troopCapBonus!(game, newYork)).toBe(0);
+    expect(game.scenarioMark(garrisonMark("new_york"))).toBeUndefined();
     expect(news).toEqual([
       {
         message: "events_display.scenario_loyalists",
-        params: { name: newYork.displayName(), side: "British" },
+        params: { name: newYork.displayName(), side: "British", minute: 10 },
       },
     ]);
   }, 120_000);
@@ -384,6 +411,147 @@ describe("Thirteen Colonies 1776: Loyalist colonies (idea C)", () => {
   }, 120_000);
 });
 
+describe("Thirteen Colonies 1776: a Loyalist colony's British garrison (SCEN3 r27, edition 6)", () => {
+  const rule = SCENARIO_RULES.colonies1776;
+  const garrison = COLONIES_1776_LOYALIST_GARRISON;
+
+  it("is 0.6M troops, from minute 10", () => {
+    expect(garrison).toEqual({ troops: 600_000, minute: 10 });
+  });
+
+  it("lands in New York at minute 10 of the game's clock, once, raising its cap", async () => {
+    const g = await scenarioGame("colonies1776", {
+      config: { difficulty: Difficulty.Hard },
+    });
+    const { game } = g;
+    const newYork = g.nation("new_york");
+    const start = clockStart(g);
+    skipWaves(game);
+    takeCapital(game, newYork, g.nation("great_britain"));
+    const news: News[] = [];
+    rule.tick!(at(game, start + 70, news));
+    expect(newYork.team()).toBe("British");
+    expect(news.map((n) => n.message)).toEqual([
+      "events_display.scenario_loyalists",
+    ]);
+    newYork.setTroops(0);
+    const cap = game.config().maxTroops(newYork);
+    // 9:59: not yet.
+    rule.tick!(at(game, start + 10 * 600 - 10, news));
+    expect(news).toHaveLength(1);
+    expect(newYork.troops()).toBe(0);
+    expect(game.config().maxTroops(newYork)).toBe(cap);
+    expect(rule.troopCapBonus!(game, newYork)).toBe(0);
+    // 10:00: 0.6M as the data counts troops (6M in the engine), with the
+    // cap raised by as much, and everyone hears.
+    rule.tick!(at(game, start + 10 * 600, news));
+    expect(newYork.troops()).toBe(garrison.troops * 10);
+    expect(game.config().maxTroops(newYork)).toBe(cap + garrison.troops * 10);
+    expect(rule.troopCapBonus!(game, newYork)).toBe(garrison.troops);
+    expect(rule.troopCapBonus!(game, g.nation("georgia"))).toBe(0);
+    expect(news.slice(1)).toEqual([
+      {
+        message: "events_display.scenario_loyalist_garrison",
+        params: {
+          name: newYork.displayName(),
+          troops: renderTroops(garrison.troops * 10),
+        },
+      },
+    ]);
+    expect(game.scenarioMark(garrisonMark("new_york"))).toBe(start + 6000);
+    // Once: a later second lands nothing more, and the cap raise stays.
+    rule.tick!(at(game, start + 10 * 600 + 10, news));
+    rule.tick!(at(game, start + 20 * 600, news));
+    expect(news).toHaveLength(2);
+    expect(newYork.troops()).toBe(garrison.troops * 10);
+    expect(rule.troopCapBonus!(game, newYork)).toBe(garrison.troops);
+  }, 120_000);
+
+  it("lands as it turns for a colony that turns after minute 10", async () => {
+    const g = await scenarioGame("colonies1776", {
+      config: { difficulty: Difficulty.Hard },
+    });
+    const { game } = g;
+    const georgia = g.nation("georgia");
+    const start = clockStart(g);
+    skipWaves(game);
+    const news: News[] = [];
+    // Minute 11: its capital stands, so nothing.
+    rule.tick!(at(game, start + 11 * 600, news));
+    expect(news).toEqual([]);
+    takeCapital(game, georgia, g.nation("great_britain"));
+    georgia.setTroops(0);
+    const cap = game.config().maxTroops(georgia);
+    // Minute 12: it turns, and its garrison lands the same second.
+    rule.tick!(at(game, start + 12 * 600, news));
+    expect(georgia.team()).toBe("British");
+    expect(news.map((n) => n.message)).toEqual([
+      "events_display.scenario_loyalists",
+      "events_display.scenario_loyalist_garrison",
+    ]);
+    expect(georgia.troops()).toBe(garrison.troops * 10);
+    expect(game.config().maxTroops(georgia)).toBe(cap + garrison.troops * 10);
+  }, 120_000);
+
+  it("lands half the garrison at minute 5 on a Compact map", async () => {
+    const g = await scenarioGame("colonies1776", {
+      size: GameMapSize.Compact,
+      config: { difficulty: Difficulty.Hard },
+    });
+    const { game } = g;
+    const newYork = g.nation("new_york");
+    const start = clockStart(g);
+    skipWaves(game);
+    takeCapital(game, newYork, g.nation("great_britain"));
+    const news: News[] = [];
+    rule.tick!(at(game, start + 70, news));
+    expect(newYork.team()).toBe("British");
+    expect(news[0].params?.minute).toBe(5);
+    newYork.setTroops(0);
+    const cap = game.config().maxTroops(newYork);
+    rule.tick!(at(game, start + 5 * 600 - 10, news));
+    expect(news).toHaveLength(1);
+    expect(newYork.troops()).toBe(0);
+    expect(game.config().maxTroops(newYork)).toBe(cap);
+    rule.tick!(at(game, start + 5 * 600, news));
+    expect(news.map((n) => n.message)).toEqual([
+      "events_display.scenario_loyalists",
+      "events_display.scenario_loyalist_garrison",
+    ]);
+    const half = (garrison.troops * 10) / 2;
+    expect(newYork.troops()).toBe(half);
+    expect(news[1].params?.troops).toBe(renderTroops(half));
+    expect(game.config().maxTroops(newYork)).toBe(cap + half);
+  }, 120_000);
+
+  it("comes in play, by the game's own clock", async () => {
+    const g = await scenarioGame("colonies1776", { size: GameMapSize.Compact });
+    const { game } = g;
+    const newYork = g.nation("new_york");
+    const start = clockStart(g);
+    skipWaves(game);
+    takeCapital(game, newYork, g.nation("great_britain"));
+    // Move the game's start back to just before minute 5 (Compact), then
+    // play on.
+    const impl = game as unknown as { startTick: number };
+    impl.startTick = start - (5 * 600 - 30);
+    g.updates.length = 0;
+    g.step(60);
+    const events = g.updates
+      .flatMap((u) => u.updates[GameUpdateType.DisplayEvent])
+      .map((e) => e.message);
+    expect(newYork.team()).toBe("British");
+    expect(events).toContain("events_display.scenario_loyalists");
+    expect(
+      events.filter((m) => m === "events_display.scenario_loyalist_garrison"),
+    ).toHaveLength(1);
+    expect(game.scenarioMark(garrisonMark("new_york"))).toBeDefined();
+    expect(SCENARIO_RULES.colonies1776.troopCapBonus!(game, newYork)).toBe(
+      garrison.troops,
+    );
+  }, 120_000);
+});
+
 describe("a nation's gold income (goldIncome; idea F, the blockade)", () => {
   it("multiplies a scenario nation's trade, train and steady income, and nobody else's", async () => {
     const g = await scenarioGame("colonies1776");
@@ -453,8 +621,8 @@ describe("Thirteen Colonies 1776 as the owner picked it (idea E3)", () => {
   }, 120_000);
 
   it("refuses its old games' replays (SCEN3 r27: every scenario's)", () => {
-    // 5 (SCEN3 r27): the Loyalist colonies.
-    expect(scenarioEdition("colonies1776")).toBe(5);
+    // 5 (SCEN3 r27): the Loyalist colonies; 6: their British garrison.
+    expect(scenarioEdition("colonies1776")).toBe(6);
     expect(SCENARIO_EDITION).toBe(3);
     // Europe 1939 and Continental Army 1776 have their own editions since
     // their tuning went on (SCEN3 r27).
@@ -462,14 +630,19 @@ describe("Thirteen Colonies 1776 as the owner picked it (idea E3)", () => {
     expect(scenarioEdition("continental1776")).toBe(4);
     expect(scenarioEdition("italy1859")).toBe(4);
     expect(scenarioEdition("napoleon1812")).toBe(SCENARIO_EDITION);
-    // Edition 4's games had no Loyalist colonies.
-    for (const old of [2, 3, 4]) {
+    // Edition 4's games had no Loyalist colonies, edition 5's no garrison.
+    for (const old of [2, 3, 4, 5]) {
       expect(
         scenarioReplayable({ scenario: { id: "colonies1776", edition: old } }),
       ).toBe(false);
     }
     expect(
-      scenarioReplayable({ scenario: { id: "colonies1776", edition: 5 } }),
+      scenarioReplayable({
+        scenario: {
+          id: "colonies1776",
+          edition: scenarioEdition("colonies1776"),
+        },
+      }),
     ).toBe(true);
     // Round 25's games of the other scenarios (edition 2) are refused too:
     // the win rule changed for every scenario.
@@ -489,6 +662,6 @@ describe("Thirteen Colonies 1776 as the owner picked it (idea E3)", () => {
     const config: Partial<GameConfig> = applyScenarioRules({
       scenario: { id: "colonies1776" },
     });
-    expect(config.scenario!.edition).toBe(5);
+    expect(config.scenario!.edition).toBe(scenarioEdition("colonies1776"));
   });
 });

@@ -11,6 +11,7 @@ import {
   interactionMenu,
   INTERACTIONS,
 } from "../../engine/Interactions";
+import { kinWord } from "../../engine/Kin"; // CQFAM (r27)
 import {
   ageOfLife,
   familyAtHome,
@@ -41,6 +42,7 @@ import { owing } from "../../engine/LoanCore"; // ECON (r17)
 import { movementOf } from "../../engine/Movements";
 import { houseDefs, propertyOf } from "../../engine/Property";
 import { ageOf, charName, statOf } from "../../engine/Queries";
+import { historyOf, historyWords } from "../../engine/Regard"; // PEOPLE (r27)
 import { RELIGION_NAMES, TRAITS } from "../../engine/Rules";
 import type { Character, Good, WareId } from "../../engine/Types";
 import { STATS } from "../../engine/Types";
@@ -78,6 +80,7 @@ import { sittingPrompt } from "./Sitting";
 import { personSociety } from "./Society"; // SOCIETY (r11)
 import { steadySet } from "./Steady";
 import { term, termMark } from "./Terms";
+import { wardReportCard, wardSection } from "./Ward"; // CQFAM (r27)
 import { openStaffFor } from "./WorkR21"; // WORK (r21)
 
 export function traitChips(c: Character, life = false): TemplateResult {
@@ -182,7 +185,7 @@ export function youTab(ui: GameUi): TemplateResult {
   const child = isChildLife(s, life);
   const station = stationOf(s, life);
   return html`<header class="cq-sheet-top">
-      ${token(ui, me, "xl")}
+      ${token(ui, me, "xl", false)}
       <div class="cq-sheet-who">
         <p class="cq-kicker">${lifeTitle(s, life)}</p>
         <h2 class="cq-h1">${charName(me)}</h2>
@@ -230,6 +233,8 @@ export function youTab(ui: GameUi): TemplateResult {
         )}
       </div>
     </div>
+    ${wardReportCard(ui) /* CQFAM (r27): the account of the years */}
+    ${wardSection(ui) /* CQFAM (r27): your guardian, and skipping the years */}
     ${child ? nothing : glance(ui)}
     ${child
       ? nothing
@@ -293,12 +298,17 @@ export function youTab(ui: GameUi): TemplateResult {
           )}
         </ul>`,
     )}
-    ${child
+    ${child && !wardSectionShown(ui)
       ? html`<p class="cq-callout small">
           A child of ${ageOfLife(s, life)}: you can't work, marry or hold office
           until sixteen, but you can learn: study, pray, listen, and visit.
         </p>`
       : nothing}`;
+}
+
+/** CQFAM (r27): the guardian's part shows on Yourself (and says what a child may do). */
+function wardSectionShown(ui: GameUi): boolean {
+  return wardSection(ui) !== nothing;
 }
 
 /** Estate › Purse: how you live, and what it costs. */
@@ -413,8 +423,22 @@ export function familySection(ui: GameUi, me: Character): TemplateResult {
           ? html`<dt>Brothers and sisters</dt>
               <dd>
                 ${sibs.map(
-                  (c) => html`${charLink(ui, c)}${c.alive ? "" : " †"} `,
+                  (c) =>
+                    html`${charLink(ui, c)}${c.alive ? "" : " †"}${c.id === heir
+                      ? html` <span class="cq-chip good">heir</span>`
+                      : nothing} `,
                 )}
+              </dd>`
+          : nothing}
+        ${heir >= 0 &&
+        !kids.some((c) => c.id === heir) &&
+        !sibs.some((c) => c.id === heir)
+          ? html`<dt>Heir</dt>
+              <dd>
+                ${charLink(ui, s.chars[heir])}
+                <span class="cq-muted small"
+                  >${kinWord(s, life, s.chars[heir])?.toLowerCase() ?? ""}</span
+                >
               </dd>`
           : nothing}
         ${line.length
@@ -540,6 +564,17 @@ function where(ui: GameUi, c: Character): TemplateResult {
   </p>`;
 }
 
+/** PEOPLE (r27): how long you've known them, and how often you've met: what lets favours count. */
+function knownLine(ui: GameUi, c: Character): TemplateResult {
+  const h = historyOf(ui.s, c, ui.life!);
+  const words = historyWords(h);
+  return html`<span
+    class="cq-known"
+    title=${`${words[0].toUpperCase()}${words.slice(1)}. Favours (talk, flattery, gifts, loans, letters, dinners) count in full with ${c.first} up to ${Math.round(h.cap)}, and 1 in 5 past it: more for each month you meet in person, each day you meet, and what you go through together.`}
+    >${words[0].toUpperCase()}${words.slice(1)}</span
+  >`;
+}
+
 /** Anyone's page: who they are, what they think of you, and what you could do. */
 export function personPage(ui: GameUi, cId: number): TemplateResult {
   const s = ui.s;
@@ -563,7 +598,7 @@ export function personPage(ui: GameUi, cId: number): TemplateResult {
   // LABOUR2 (r21): someone held in bondage: where they live and work, their family; no free person's dealings.
   if (showBoundPage(c)) return boundPersonPage(ui, c);
   return html`<header class="cq-sheet-top">
-      ${token(ui, c, "xl")}
+      ${token(ui, c, "xl", false)}
       <div class="cq-sheet-who">
         <p class="cq-kicker">${offices[0]?.label ?? roleOf(ui, c)}</p>
         <h2 class="cq-h1">${charName(c)}</h2>
@@ -594,6 +629,10 @@ export function personPage(ui: GameUi, cId: number): TemplateResult {
                 >${mine.ties[c.id]}</span
               >`
             : nothing}
+          ${
+            /* PEOPLE (r27): how well you know each other, which sets what favours can come to. */
+            mine && !played ? knownLine(ui, c) : nothing
+          }
         </div>`
       : nothing}
     ${

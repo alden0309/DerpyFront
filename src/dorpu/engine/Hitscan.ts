@@ -94,18 +94,11 @@ export function rayCapsule(
   const D = d.x * w.x + d.y * w.y + d.z * w.z;
   const E = u.x * w.x + u.y * w.y + u.z * w.z;
   const den = A * C - B * B;
-  let s = 0;
-  let t = 0;
-  if (den > 1e-9) {
-    s = (B * E - C * D) / den;
-    t = (A * E - B * D) / den;
-  } else {
-    s = 0;
-    t = C > 0 ? E / C : 0;
-  }
+  // the segment's closest point to the ray (along it, 0 to 1)
+  let t = den > 1e-9 ? (A * E - B * D) / den : C > 0 ? E / C : 0;
   t = Math.max(0, Math.min(1, t));
-  // with t clamped, the best s again
-  s =
+  // with t clamped, the best s along the ray
+  const s =
     Math.max(
       0,
       (u.x * t - w.x) * d.x + (u.y * t - w.y) * d.y + (u.z * t - w.z) * d.z,

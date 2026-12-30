@@ -75,6 +75,7 @@ import {
   GameUi,
   nationLink,
   odds,
+  openPerson,
   section,
   token,
 } from "./Context";
@@ -551,8 +552,8 @@ export function personRow(ui: GameUi, c: Character): TemplateResult {
   const op = life && life.c >= 0 ? opinionOf(s, c, life) : null;
   const tie = life?.ties[c.id];
   return html`<li>
-    <button class="cq-folk-row" @click=${() => ui.open({ k: "char", c: c.id })}>
-      ${token(ui, c, "small")}
+    <button class="cq-folk-row" @click=${() => openPerson(ui, c.id)}>
+      ${token(ui, c, "small", false)}
       <span class="cq-folk-text">
         <b>${charName(c)}</b>
         <span class="cq-muted small"
@@ -920,11 +921,8 @@ function presentRow(
   const tag = KIND_TAG[x.kind];
   const gone = state === "leaving" || state === "folding";
   return html`<li class="cq-present-item ${state}" data-c=${c.id}>
-    <button
-      class="cq-present-row"
-      @click=${() => ui.open({ k: "char", c: c.id })}
-    >
-      ${token(ui, c, "small")}
+    <button class="cq-present-row" @click=${() => openPerson(ui, c.id)}>
+      ${token(ui, c, "small", false)}
       <span class="cq-folk-text">
         <span class="cq-present-name"
           ><b>${charName(c)}</b>${tie

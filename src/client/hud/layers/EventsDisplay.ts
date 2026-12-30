@@ -279,7 +279,9 @@ export class EventsDisplay extends LitElement implements Controller {
       params = diplomacyParams({ ...event, params });
     }
     // SCEN (r25): a neutral joining a side names the side in your language
-    // (SCEN3 r27: and a Loyalist colony declaring for the King).
+    // (SCEN3 r27: and a Loyalist colony declaring for the King, with the
+    // minute its garrison lands from; the garrison's landing,
+    // scenario_loyalist_garrison, names the colony as you see it, below).
     if (
       (event.message === "events_display.scenario_joined_side" ||
         event.message === "events_display.scenario_loyalists") &&

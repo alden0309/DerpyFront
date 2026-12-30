@@ -16,7 +16,7 @@ import { html, nothing, TemplateResult } from "lit";
 import { isCampaign } from "../../engine/Campaign1776Core"; // DLC (r21)
 import { myGatherings } from "../../engine/Gatherings";
 import { legendsOn, workCheck } from "../../engine/Legends"; // DLC (r21)
-import { promotionView } from "../../engine/LifeQueries";
+import { promotionView, ruledBy } from "../../engine/LifeQueries"; // CQFAM (r27): ruledBy
 import type { Life } from "../../engine/Types";
 import {
   EstateIcon,
@@ -297,9 +297,8 @@ export function badges(ui: GameUi): Map<string, number> {
   if (life.invite) add("society", "standing", 1);
   if (life.constitute && life.constitute.until > s.day)
     add("society", "colony", 1);
-  // POWER (r12): bills waiting on a governor's assent.
-  const govN = s.nations.findIndex((n) => n.alive && n.ruler === life.c);
-  if (govN >= 0)
+  // POWER (r12): bills waiting on a governor's assent (CQFAM r27: in every colony governed).
+  for (const govN of ruledBy(s, life))
     add(
       "society",
       "council",

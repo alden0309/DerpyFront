@@ -40,7 +40,7 @@ import type { World } from "./Map";
 import { holdsPost, postsOf, takingPost } from "./OneOffice"; // POWER (r12)
 import { swayOf } from "./PowerCore"; // POWER (r12)
 import { ageOf, charName, settlers, stat } from "./Queries";
-import { DAYS_PER_YEAR } from "./Rules";
+import { ADULT_AGE, DAYS_PER_YEAR } from "./Rules";
 import { rumour } from "./Rumours";
 import { dice, hash01, officesIn, society } from "./SocietyCore";
 import { addFavor, delivered } from "./Standing"; // POLLS (r16)
@@ -1273,6 +1273,33 @@ function seatBurgess(g: ConquestGame, o: LocalOffice): void {
 
 // ---------------------------------------------------------------- the months
 
+/**
+ * CQFAM (r27): a proprietorship held for a player's line goes to whoever
+ * lives the line now, once they're of age (and lapses if the line has ended).
+ */
+function inherit(g: ConquestGame, o: LocalOffice): void {
+  const s = g.s;
+  const life = s.lives.find((l) => l.seat === o.trust);
+  const heir = life && !life.watching ? s.chars[life.c] : undefined;
+  if (!life || !heir?.alive || heir.abroad) {
+    delete o.trust;
+    g.societyChanged(`o${o.prov}`);
+    return;
+  }
+  if (ageOf(s, heir) < ADULT_AGE) return;
+  o.holder = heir.id;
+  o.since = s.day;
+  o.duty = s.day;
+  delete o.trust;
+  g.societyChanged(`o${o.prov}`);
+  journal(
+    g,
+    life,
+    `The settlement at ${g.map.provinces[o.prov].name} is yours now, as it was your family's: you're its proprietor.`,
+    "good",
+  );
+}
+
 export function officesMonthly(g: ConquestGame): void {
   const s = g.s;
   // Counties where someone plays (or has played) get their offices.
@@ -1290,10 +1317,24 @@ export function officesMonthly(g: ConquestGame): void {
     for (const o of list) {
       const c = s.chars[o.holder];
       if (o.holder >= 0 && (!c?.alive || c.abroad)) {
+        // CQFAM (r27): a proprietor of a player's line passes the
+        // settlement down the line, like the rest of what they held.
+        const line =
+          o.key === "founder"
+            ? s.lives.find(
+                (l) =>
+                  !l.watching &&
+                  l.c >= 0 &&
+                  l.c !== o.holder &&
+                  l.line.includes(o.holder),
+              )
+            : undefined;
+        if (line) o.trust = line.seat;
         o.holder = -1;
         o.since = s.day;
         g.societyChanged(`o${p}`);
       }
+      if (o.key === "founder" && o.holder < 0 && o.trust) inherit(g, o);
       const def = OFFICES[o.key];
       if (def.how === "elected") {
         if (s.day >= o.election) holdPoll(g, o);

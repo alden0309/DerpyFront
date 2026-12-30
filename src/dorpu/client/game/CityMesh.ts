@@ -691,10 +691,9 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
     waterGeos.push(g);
   }
   const waterMat = waterMaterial();
-  let waterMesh: THREE.Mesh | null = null;
   if (waterGeos.length) {
     const merged = mergeSimple(waterGeos);
-    waterMesh = new THREE.Mesh(merged, waterMat);
+    const waterMesh = new THREE.Mesh(merged, waterMat);
     waterMesh.receiveShadow = opts.shadows;
     waterMesh.renderOrder = 3;
     root.add(waterMesh);

@@ -81,6 +81,7 @@ import type { World } from "./Map";
 import { ordinal } from "./Ordinal"; // LIFE (r21)
 import { wake } from "./Pace";
 import {
+  BARGAIN,
   bizCost,
   bizJobs,
   bizRoom,
@@ -103,6 +104,7 @@ import {
   partnersChanged,
   talksBetween,
   tidyPartners,
+  WORK_SHARE,
 } from "./PartnersCore";
 import {
   paperById,
@@ -132,6 +134,7 @@ import type {
   LifeCommand,
   MapDef,
   Part,
+  Skill,
 } from "./Types";
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -302,6 +305,8 @@ export function holdChoices(
 
 // ---------------------------------------------------------------- weighing the terms
 
+export { BARGAIN, WORK_SHARE }; // PEOPLE (r27): kept in PartnersCore, for the guide
+
 /** What a founding costs, paid from the chest at signing. */
 export function foundingCost(t: FirmTerms): number {
   if (t.hold === "company") return CO_SETUP; // BUSINESS (r15)
@@ -350,7 +355,28 @@ export function bizBrought(s: GameState, t: FirmTerms): number {
   return Math.max(set, Math.round(going * BROUGHT_MONTHS));
 }
 
-/** The shares that would be fair: what each brings, and something for the work. */
+/** The skill the work of a firm's manager wants. */
+export function workSkill(t: Pick<FirmTerms, "hold" | "job">): Skill {
+  return t.hold === "biz" && t.job ? JOBS[t.job].main : "trade";
+}
+
+/** What the managing partner's work is worth, as a share of all that's brought. */
+export function workWorth(s: GameState, t: FirmTerms): number {
+  const w =
+    t.hold === "venture" || t.hold === "company"
+      ? WORK_SHARE.cargo
+      : WORK_SHARE.biz;
+  const mgr = t.sides.find((x) => x.role === "managing");
+  const c = mgr ? s.chars[mgr.c] : undefined;
+  const sk = c ? charSkill(s, c, workSkill(t)) : 0;
+  return w.least + w.skilled * Math.min(1, sk / WORK_SHARE.master);
+}
+
+/**
+ * The shares that would be fair: what each brings (capital, a business or a
+ * paper at what it's worth going: the capital at stake, which bears the
+ * losses), and the work, to whichever side manages, by their skill in it.
+ */
 export function fairShares(
   s: GameState,
   t: FirmTerms,
@@ -358,12 +384,90 @@ export function fairShares(
 ): [number, number] {
   const [a, b] = contributions(s, t, firm);
   const total = Math.max(1, a + b);
-  const bonus =
-    total * (t.hold === "venture" || t.hold === "company" ? 0.1 : 0.2);
-  // The work is worth a share of its own, to whichever side manages.
+  const bonus = total * workWorth(s, t); // PEOPLE (r27): by the manager's skill
   const ma = t.sides[0].role === "managing" ? bonus : 0;
   const fa = Math.round(((a + ma) / (total + bonus)) * 100);
   return [fa, 100 - fa];
+}
+
+/** PEOPLE (r27): how far from a fair split someone could be talked, and why (`BARGAIN`). */
+export function bargainRoom(
+  s: GameState,
+  asker: Life,
+  npc: Character,
+): Breakdown {
+  const B = BARGAIN;
+  const e = new Explain();
+  const op = opinionOf(s, npc, asker).total;
+  const ofYou = Math.max(
+    -B.opinionMost,
+    Math.min(B.opinionMost, Math.trunc(op / B.opinionPer)),
+  );
+  e.add(`What ${npc.first} thinks of you (${op})`, ofYou);
+  e.add(
+    "Your way with words (Persuasion)",
+    Math.min(
+      B.persuasionMost,
+      Math.floor(skillLevel(s, asker, "persuasion") / B.persuasionPer),
+    ),
+  );
+  e.add(
+    "Your eye for a bargain (Trade)",
+    Math.min(
+      B.tradeMost,
+      Math.floor(skillLevel(s, asker, "trade") / B.tradePer),
+    ),
+  );
+  if (asker.ties[npc.id] === "friend") e.add("A friend's goodwill", B.friend);
+  if (hasTrait(npc, "greedy")) e.add("Greedy", B.greedy);
+  if (hasTrait(npc, "shrewd")) e.add("Shrewd", B.shrewd);
+  if (hasTrait(npc, "generous")) e.add("Generous", B.generous);
+  return e.done(0, -B.most, B.most);
+}
+
+/** What absurd terms weigh: no charm outweighs it. */
+const ABSURD = -100;
+
+/** Lower-case a reason's first letter only (names keep their capitals). */
+const lc = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+
+/**
+ * PEOPLE (r27): why someone not played won't hear of the terms at all, in
+ * their own words (in person, or by post), or null if they're not absurd.
+ */
+export function absurdWords(
+  s: GameState,
+  t: FirmTerms,
+  npc: Character,
+  asker: Life,
+  firm?: Firm,
+  post = false,
+): string | null {
+  const i = t.sides[0].c === npc.id ? 0 : 1;
+  const share = t.sides[i].share;
+  const { fair, least } = leastShare(s, t, npc, asker, firm);
+  if (share >= least) return null;
+  return post
+    ? `I have read your articles, and I wonder that you sent them: ${share} parts in a hundred for what I bring, when a fair division is ${fair}. I would go to ${least} for you, and not a part lower`
+    : `${npc.first} won't hear of it: ${share} in a hundred for what ${npc.female ? "she" : "he"} brings, when a fair split is ${fair}, and ${least} the least ${npc.female ? "she" : "he"}'d take from you. "Come back when you mean business."`;
+}
+
+/** The least share of the profit someone not played would sign for, and the fair one. */
+export function leastShare(
+  s: GameState,
+  t: FirmTerms,
+  npc: Character,
+  asker: Life,
+  firm?: Firm,
+): { fair: number; least: number; room: Breakdown } {
+  const i = t.sides[0].c === npc.id ? 0 : 1;
+  const fair = fairShares(s, t, firm)[i];
+  const room = bargainRoom(s, asker, npc);
+  return {
+    fair,
+    least: Math.max(5, Math.min(95, fair - room.total)),
+    room,
+  };
 }
 
 /** What the firm should make in a month once it's going (every hand it has room for). */
@@ -506,10 +610,16 @@ export function articlesAcceptance(
         Math.max(-30, Math.round(pm * 5)),
       );
   }
-  // The terms.
-  const fair = fairShares(s, t, firm)[i];
+  // The terms. PEOPLE (r27): by what each brings; charm and skill move them
+  // a few points (`bargainRoom`), and past that they won't hear of it.
+  const { fair, least } = leastShare(s, t, npc, asker, firm);
   const diff = mine.share - fair;
-  if (diff >= 0)
+  if (mine.share < least)
+    e.add(
+      `Absurd terms: ${mine.share} in a hundred for what ${npc.first} brings (fair is ${fair}${least > fair ? `; from you, ${least}` : least < fair ? `; ${least} at the very least` : ""})`,
+      ABSURD,
+    );
+  else if (diff >= 0)
     e.add(
       `Their share: ${mine.share} (fair is ${fair})`,
       Math.min(20, Math.round(diff * 0.8)),
@@ -518,7 +628,7 @@ export function articlesAcceptance(
   else
     e.add(
       `The terms favour you (${mine.share}; fair is ${fair})`,
-      Math.max(-45, Math.round(diff * 1.2)),
+      Math.round(diff * 1.2),
     );
   // Their means.
   const wealth = means?.wealth ?? 5;
@@ -1037,11 +1147,13 @@ function deliverHere(g: ConquestGame, life: Life, o: FirmOffer): string | null {
     .filter((p) => !p.mul && p.value < 0)
     .sort((x, y) => x.value - y.value)
     .slice(0, 2)
-    .map((p) => p.label.replace(/\.$/, "").toLowerCase());
+    .map((p) => lc(p.label.replace(/\.$/, ""))); // PEOPLE (r27): names keep their capitals
+  // PEOPLE (r27): terms past all reason get an answer of their own.
+  const absurd = absurdWords(s, o.terms, c, life, firm);
   journal(
     g,
     life,
-    `${name} won't sign: ${worst.join("; ") || "they'd rather not"}.`,
+    absurd ?? `${name} won't sign: ${worst.join("; ") || "they'd rather not"}.`,
     "bad",
   );
   outcomeMeta(g, life, { ok: false });
@@ -1209,9 +1321,15 @@ function articlesArrive(g: ConquestGame, writer: Life, l: Letter): boolean {
     const worst = [...b.parts]
       .filter((p) => !p.mul && p.value < 0)
       .sort((x, y) => x.value - y.value)[0];
+    // PEOPLE (r27): terms past all reason are answered as such.
+    const absurd = yesA
+      ? null
+      : absurdWords(s, o.terms, npc, writer, firm, true);
     const text = yesA
       ? `I have your articles, and I like them. Here they are, signed and witnessed: let us be ${o.terms.name}, and may we both do well by it.`
-      : `I have read your articles with care, and I must decline them: ${worst ? worst.label.toLowerCase() : "I would rather not"}.`;
+      : absurd
+        ? `${absurd}.`
+        : `I have read your articles with care, and I must decline them: ${worst ? lc(worst.label) : "I would rather not"}.`;
     const back = npcWrite(
       g,
       writer,

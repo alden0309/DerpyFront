@@ -1566,7 +1566,7 @@ function npcAnswered(
         life,
         g.char(c.id),
         yesA ? "Lent me money in need" : "Wouldn't help me",
-        yesA ? 20 : -8,
+        yesA ? 10 : -8, // PEOPLE (r27): a favour by post (it was 20)
         4,
       );
       // ECON (r17): a friend's loan, without interest: a bond, repaid by

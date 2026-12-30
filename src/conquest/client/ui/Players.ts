@@ -9,7 +9,7 @@ import { areaName, findIn } from "../../engine/Areas";
 import { lifeOfChar, meOf, opinionOf } from "../../engine/LifeQueries";
 import { ageOf, charName } from "../../engine/Queries";
 import type { Character, Life } from "../../engine/Types";
-import { GameUi, section, token } from "./Context";
+import { GameUi, openPerson, section, token } from "./Context";
 import { roleOf } from "./Here";
 import { sightOf } from "./WorldUi";
 
@@ -85,10 +85,10 @@ export function playersHere(ui: GameUi): TemplateResult | typeof nothing {
         @click=${async () => {
           if (at && at.area !== life.area)
             await ui.cmd({ k: "enter", area: at.area });
-          ui.open({ k: "char", c: c.id });
+          openPerson(ui, c.id);
         }}
       >
-        ${token(ui, c, "xs")}
+        ${token(ui, c, "xs", false)}
         <span
           ><b>${charName(c)}</b>
           <small
@@ -127,11 +127,8 @@ export function playersSection(ui: GameUi): TemplateResult | typeof nothing {
           const op = opinionOf(ui.s, c, life).total;
           const tie = life.ties[c.id];
           return html`<li>
-            <button
-              class="cq-folk-row"
-              @click=${() => ui.open({ k: "char", c: c.id })}
-            >
-              ${token(ui, c, "small")}
+            <button class="cq-folk-row" @click=${() => openPerson(ui, c.id)}>
+              ${token(ui, c, "small", false)}
               <span class="cq-folk-text">
                 <b>${charName(c)}</b>
                 <span class="cq-muted small"

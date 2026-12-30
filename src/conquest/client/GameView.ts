@@ -25,7 +25,7 @@ import {
   travelRoute,
 } from "../engine/LifeQueries";
 import { AMERICAS, worldOf } from "../engine/Map";
-import { SKIP_DAYS_PER_SECOND } from "../engine/Pace";
+import { inWard, skipRate } from "../engine/Pace"; // CQFAM (r27)
 import { strandEmbark } from "../engine/Parties"; // SHIPS (r21)
 import { findPath } from "../engine/Paths";
 import { armySpeed, charName } from "../engine/Queries";
@@ -92,6 +92,7 @@ import {
   TAB_DEFS,
   tabHead,
 } from "./ui/Nav";
+import { canUnpark, parkedName } from "./ui/Park"; // PEOPLE (r27)
 import { personPage } from "./ui/Sheet";
 import { forgetSteady, setSteadyRedraw, touched } from "./ui/Steady";
 import { tabPage } from "./ui/Tabs";
@@ -160,6 +161,13 @@ const LEDGER_PAGE: DrawerView = { k: "tab", tab: "estate", sub: "ledger" };
  * The words are the engine's own journal lines.
  */
 function whereFor(text: string): DrawerView | undefined {
+  // CQFAM (r27): a guardian's years, and their account, are on Yourself.
+  if (
+    /in the care of|your guardian|of age: your affairs|account of the years|taken charge of your affairs|take your affairs into your own hands/i.test(
+      text,
+    )
+  )
+    return { k: "tab", tab: "you", sub: "self" };
   if (
     /\(A lead, noted in your journal\.\)|working a lead|weren't alone at/.test(
       text,
@@ -243,6 +251,8 @@ export class GameView extends LitElement {
   @state() private tick = 0;
   @state() private stack: DrawerView[] = [];
   @state() private modalView: Modal | null = null;
+  /** PEOPLE (r27): a window set aside to look at someone's page, to go back to. */
+  @state() private parked: Modal | null = null;
   @state() private mode: MapMode = "nation";
   @state() private log: LogLine[] = [];
   @state() private logOpen = false;
@@ -1214,7 +1224,7 @@ export class GameView extends LitElement {
     if (this.paused || this.s.over) return this.s.day;
     const elapsed = (performance.now() - this.dayAt) / 1000;
     if (this.skipOn)
-      return this.s.day + Math.min(6, elapsed * SKIP_DAYS_PER_SECOND);
+      return this.s.day + Math.min(6, elapsed * skipRate(this.s)); // CQFAM (r27)
     return (
       this.s.day + Math.min(1.5, elapsed * SPEED_DAYS_PER_SECOND[this.speed])
     );
@@ -1742,6 +1752,29 @@ export class GameView extends LitElement {
     if (this.view) this.view.needsDraw = true;
   }
 
+  /**
+   * PEOPLE (r27): someone's page, from their face or name anywhere. A window
+   * that's open (a letter, a scene, the family tree, a table) steps aside,
+   * with a button in the drawer's bar to go back to it.
+   */
+  private person(c: number): void {
+    hideTip();
+    if (this.modalView) {
+      this.parked = this.modalView;
+      this.modalView = null;
+    }
+    this.open({ k: "char", c });
+  }
+
+  /** PEOPLE (r27): back to the window set aside, if it's still there to go back to. */
+  private unpark(): void {
+    const m = this.parked;
+    this.parked = null;
+    if (!canUnpark(m, this.life)) return;
+    hideTip();
+    this.modalView = m;
+  }
+
   private get ui(): GameUi {
     const life = this.life;
     const me = life ? (meOf(this.s, life) ?? null) : null;
@@ -1767,8 +1800,10 @@ export class GameView extends LitElement {
       modal: (m) => {
         hideTip();
         if (m?.k === "finder" && this.modalView?.k !== "finder") resetFinder();
+        if (m) this.parked = null; // PEOPLE (r27): another window now
         this.modalView = m;
       },
+      person: (c) => this.person(c), // PEOPLE (r27)
       focusProv: (p) => {
         this.selectedProv = p;
         this.view?.focus(p);
@@ -1789,6 +1824,10 @@ export class GameView extends LitElement {
       toast: (text, tone) => this.toast(text, tone ?? ""),
       redraw: () => this.requestRender(),
       watcher: this.watcher, // SITE (r19)
+      // CQFAM (r27): a guardian's years carry on with the ⏩.
+      skipOn: this.skipOn,
+      skipAsked: this.skipAsked.includes(this.you),
+      skip: () => this.toggleSkip(),
     };
   }
 
@@ -1853,14 +1892,27 @@ export class GameView extends LitElement {
         ${cur
           ? html`<aside class="cq-drawer" aria-label="Details">
               <div class="cq-drawer-bar">
-                ${this.stack.length > 1
-                  ? html`<button
-                      class="cq-btn quiet small"
-                      @click=${() => ui.back()}
-                    >
-                      ‹ Back
-                    </button>`
-                  : html`<span></span>`}
+                <span class="cq-drawer-backs">
+                  ${this.stack.length > 1
+                    ? html`<button
+                        class="cq-btn quiet small"
+                        @click=${() => ui.back()}
+                      >
+                        ‹ Back
+                      </button>`
+                    : nothing}
+                  ${
+                    // PEOPLE (r27): the window set aside for this page.
+                    this.parked && !this.modalView
+                      ? html`<button
+                          class="cq-btn small cq-unpark"
+                          @click=${() => this.unpark()}
+                        >
+                          ↩ Back to ${parkedName(this.parked)}
+                        </button>`
+                      : nothing
+                  }
+                </span>
                 <span class="cq-drawer-tools">
                   ${ui.life && !ui.life.watching
                     ? html`<button
@@ -2030,7 +2082,7 @@ export class GameView extends LitElement {
             class="cq-who"
             @click=${() => this.open({ k: "tab", tab: "you" })}
           >
-            ${token(ui, me, "banner-token")}
+            ${token(ui, me, "banner-token", false)}
             <span class="cq-who-text">
               <span class="cq-who-nation">${charName(me)}</span>
               <span class="cq-who-gov"
@@ -2197,9 +2249,11 @@ export class GameView extends LitElement {
   /** LIFE (r11): skip ahead through the quiet days, until something needs you. */
   private skipButton(): TemplateResult {
     const s = this.s;
-    const voters = this.seats.filter(
-      (x) => x.online && x.made && !x.watching,
-    ).length;
+    // CQFAM (r27): a child in a guardian's care has no say in it.
+    const voters = this.seats.filter((x) => {
+      const l = lifeOfSeat(s, x.id);
+      return x.online && x.made && !x.watching && !(l && inWard(l));
+    }).length;
     const asked = this.skipAsked.includes(this.you);
     const title = this.skipOn
       ? "Skipping ahead until something needs you. Click to stop (key 5)."

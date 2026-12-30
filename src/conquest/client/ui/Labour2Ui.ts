@@ -1106,7 +1106,7 @@ export function boundPersonPage(ui: GameUi, c: Character): TemplateResult {
             ? "at a trade, hired out in the town"
             : "not at work";
   return html`<header class="cq-sheet-top">
-      ${token(ui, c, "xl")}
+      ${token(ui, c, "xl", false)}
       <div class="cq-sheet-who">
         <p class="cq-kicker">
           ${m.status === "indenture"

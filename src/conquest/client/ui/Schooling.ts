@@ -50,7 +50,7 @@ import type {
   Letter,
 } from "../../engine/Types";
 import { play } from "../Sound";
-import { bar, charLink, GameUi, token } from "./Context";
+import { bar, charLink, GameUi, openPerson, token } from "./Context";
 import { price } from "./Price"; // LEDGER (r15)
 import { curly } from "./Scene";
 
@@ -256,7 +256,7 @@ function childCard(ui: GameUi, c: Character): TemplateResult {
       <div class="cq-sch-id">
         <button
           class="cq-link cq-sch-name-btn"
-          @click=${() => ui.open({ k: "char", c: c.id })}
+          @click=${() => openPerson(ui, c.id)}
         >
           <b>${c.first}</b><span class="cq-sch-age">, ${ageOf(s, c)}</span>
         </button>

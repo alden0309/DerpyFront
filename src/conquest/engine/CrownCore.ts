@@ -18,6 +18,7 @@ import { Explain } from "./Explain";
 import type { ConquestGame } from "./Game";
 import {
   Check,
+  governing,
   isChildLife,
   lifeIsNative,
   lifeOfChar,
@@ -1092,12 +1093,23 @@ export const squadronGuns = (ships: number): number => Math.floor(ships / 3);
 // ---------------------------------------------------------------- who can do what
 
 /** The governor of the colony, a player: can he begin a petition for this town now. */
+/**
+ * CQFAM (r27): the colony a governor petitions for: the crown's colony they
+ * govern (the one chosen, if several), else their own.
+ */
+export function petitionColony(s: GameState, life: Life): number {
+  const me = meOf(s, life);
+  if (!me) return -1;
+  const n = governing(s, life, ["power"]);
+  return n >= 0 && meansOf(s, n) ? n : me.nation;
+}
+
 export function beginCheck(s: GameState, life: Life, p: number): Check {
   const me = meOf(s, life);
   if (!me || life.watching) return no("You're watching.");
   if (isChildLife(s, life)) return no("Not until you're grown.");
   if (lifeIsNative(s, life)) return no("Your people answer to no crown.");
-  const n = me.nation;
+  const n = petitionColony(s, life);
   const nation = s.nations[n];
   if (!meansOf(s, n))
     return no("Only a crown's colony can ask its crown for regiments.");

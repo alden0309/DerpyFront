@@ -113,7 +113,7 @@ function rowToSave(r: {
 export function loadMissions(): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   const dir = path.join(STORY_DIR, "missions");
-  let files: string[] = [];
+  let files: string[];
   try {
     files = fs.readdirSync(dir).filter((f) => /^[a-z0-9_]+\.json$/.test(f));
   } catch {
