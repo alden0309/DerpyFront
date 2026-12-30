@@ -99,6 +99,7 @@ import {
   section,
 } from "./Context";
 import { postRow } from "./LifeR21"; // LIFE (r21)
+import { noticeBoard } from "./Notices"; // HIRING (cq-trade)
 import { boatUses, oddsLine, oddsPanel } from "./Odds"; // LEDGER (r15)
 import { price, priceWords } from "./Price"; // LEDGER (r15)
 import { menWithHer, moorWords, shipParts } from "./ShipsUi"; // SHIPS (r21)
@@ -1233,7 +1234,17 @@ export function peopleSection(ui: GameUi): TemplateResult {
               ),
             )}
           </div>`
-      : nothing}`,
+      : nothing}
+    ${
+      noticeBoard(
+        ui,
+        { kind: "people" },
+        {
+          title:
+            "A notice for one of your people (a clerk or factor, a mate, a tutor...)",
+        },
+      ) /* HIRING (cq-trade) */
+    }`,
   );
 }
 

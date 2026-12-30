@@ -71,6 +71,7 @@ import {
   WANTS,
 } from "../../engine/Markets";
 import { RISE_MEMBERS, RISE_SUPPORT } from "../../engine/Movements";
+import { NOTICE } from "../../engine/Notices"; // HIRING (cq-trade)
 import { OFFICES } from "../../engine/Offices";
 import { SHIPLOAD } from "../../engine/ShipsData";
 // POWER (r12): office powers, the council, bills, trials, the press.
@@ -1488,6 +1489,9 @@ Their card lists what you could do, each with its verdict before you try: **will
 A duel is played out as a run of scenes, from the seconds to the field at dawn ([[duels|Duels]]).
 
 And on everyone's card: **Write a letter** (wherever they are), **Ask them to join you** (into your service), and for lawmen **Arrest them**.
+
+## A notice for a place to fill
+You needn't sail from town to town to find a captain. On a ship's company, a business's staff, Your people (a clerk or factor, a mate, a guide, a tutor, a physician...) or the household's overseer, **put up a notice**: the place, the pay you offer and the least skill you'll take (${NOTICE.fee} coin to print it; ${NOTICE.most} up at once). Over the weeks letters come in from other towns and colonies, each saying who they are, what they can do, where they are and what they ask: more of them, and better people, for better pay and a better name (your renown, and a ship's own name on the waterfront); fewer if you ask for more than most have. **Send for** one and they set out to you, a passage or a road away, and are taken on when they arrive; **decline** the rest, or **take the notice down**. A letter nobody answers for ${NOTICE.wait} days goes elsewhere.
 
 ${OPINION_SECTION}
 

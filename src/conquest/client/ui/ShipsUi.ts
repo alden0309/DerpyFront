@@ -82,6 +82,7 @@ import type {
 import { GOODS } from "../../engine/Types";
 import { isWare, WARES } from "../../engine/Wares"; // SHIPPING (cq-trade)
 import { action, bar, charLink, type GameUi, provLink } from "./Context";
+import { noticeBoard } from "./Notices"; // HIRING (cq-trade)
 import { oddsLine, oddsPanel } from "./Odds";
 import { coins, price } from "./Price";
 import { term } from "./Terms";
@@ -289,6 +290,13 @@ function companyPart(ui: GameUi, owner: Life, b: Boat): TemplateResult {
         </ul>`
       : nothing}
     ${seekersPart(ui, owner, b)} ${offerPart(ui, owner, b)}
+    ${
+      noticeBoard(
+        ui,
+        { kind: "ship", id: b.id },
+        { title: "A notice for her company (answered from other ports)" },
+      ) /* HIRING (cq-trade) */
+    }
   </details>`;
 }
 

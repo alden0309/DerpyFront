@@ -88,6 +88,7 @@ import {
   type GameUi,
   provLink,
 } from "./Context";
+import { noticeBoard } from "./Notices"; // HIRING (cq-trade)
 import { coins, price } from "./Price";
 import { term } from "./Terms";
 
@@ -403,6 +404,13 @@ export function staffPart(ui: GameUi, pr: Property): TemplateResult {
         </ul>`
       : nothing}
     ${townPart(ui, pr)} ${playersPart(ui, pr)}
+    ${
+      noticeBoard(
+        ui,
+        { kind: "biz", id: pr.id },
+        { title: "A notice for its staff (answered from other towns)" },
+      ) /* HIRING (cq-trade) */
+    }
   </details>`;
 }
 

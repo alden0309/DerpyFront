@@ -455,6 +455,19 @@ const GOALS: Goal[] = [
     go: tab({ k: "tab", tab: "people", sub: "yours" }),
     guide: "followers",
   },
+  // HIRING (cq-trade)
+  {
+    id: "notice",
+    title: "Put up a notice for a place (a captain, a clerk, a tutor...)",
+    words:
+      "notice gazette advertise listing job post wanted hire captain mate clerk factor agent overseer tutor physician staff applicants letters other towns",
+    group: "People",
+    where:
+      "A ship's company (her page), a business's staff, People › Your people, or the household's overseer: the place, the pay and the least skill you'll take. Letters come in from other towns over the weeks; send for one and they travel to you.",
+    needs: (ui) => [adult(ui), coins(ui, 1, "to print it")],
+    go: tab({ k: "tab", tab: "people", sub: "yours" }),
+    guide: "people",
+  },
   {
     id: "company",
     title: "Raise a company",
