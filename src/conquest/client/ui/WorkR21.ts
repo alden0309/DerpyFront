@@ -264,7 +264,7 @@ export function companyMarkets(
   const drag = paceDrag(s, w, plan);
   if (drag.buy > 0.01 || drag.sell > 0.01)
     lines.push(
-      `At a cargo every ${plan.every === 1 ? "month" : `${plan.every} months`}, its own trade keeps them ${drag.buy > 0.01 ? `about ${Math.round(drag.buy * 100)} in a hundred dearer to buy` : ""}${drag.buy > 0.01 && drag.sell > 0.01 ? " and " : ""}${drag.sell > 0.01 ? `about ${Math.round(drag.sell * 100)} in a hundred cheaper to sell` : ""} (a market takes two or three months to ease back, a great port less).`,
+      `At a cargo every ${plan.every === 1 ? "month" : `${plan.every} months`}, its own trade keeps them ${drag.buy > 0.01 ? `about ${Math.round(drag.buy * 100)} in a hundred dearer to buy` : ""}${drag.buy > 0.01 && drag.sell > 0.01 ? " and " : ""}${drag.sell > 0.01 ? `about ${Math.round(drag.sell * 100)} in a hundred cheaper to sell` : ""} (a port's market takes two or three weeks to ease back, an inland one three months).`,
     );
   return html`<p class="cq-co-markets small cq-muted">
     <b>Its trade and the markets.</b> ${lines.join(" ")}

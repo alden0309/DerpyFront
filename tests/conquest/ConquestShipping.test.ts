@@ -65,11 +65,12 @@ describe("shipping that pays", { timeout: 120_000 }, () => {
     expect(wantOf(w, BOSTON, "fish")).toBe(1);
     // Fish is Boston's staple and the islands' want; sugar the other way.
     expect(basePrice(s, w, BARBADOS, "fish")).toBeGreaterThan(
-      basePrice(s, w, BOSTON, "fish") * 1.4,
+      basePrice(s, w, BOSTON, "fish") * 1.3,
     );
     expect(basePrice(s, w, BOSTON, "sugar")).toBeGreaterThan(
-      basePrice(s, w, BARBADOS, "sugar") * 1.3,
+      basePrice(s, w, BARBADOS, "sugar") * 1.25,
     );
+    expect(wantOf(w, prov("Charles Town"), "fish")).toBe(WANTS.south.fish);
     // A province's own staple is never "wanted" there.
     expect(w.raw[BARBADOS]).toBe("sugar");
   });
@@ -96,7 +97,7 @@ describe("shipping that pays", { timeout: 120_000 }, () => {
     );
   });
 
-  test("a shipload is dealt at half a stranger's cut, and bought at the landings where it's made", () => {
+  test("a shipload is dealt at a share of a stranger's cut, and bought at the landings where it's made", () => {
     const { g, life } = merchantWorld(5, 1700, "Massachusetts Bay");
     const s = g.s;
     expect(shiploadCut(s, life)).toBeCloseTo(

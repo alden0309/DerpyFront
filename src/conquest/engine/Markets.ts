@@ -54,9 +54,9 @@ export const MARKET_EASE_DAYS = 90;
 /**
  * SHIPPING (cq-trade): a port ships on what it can't use, so its gluts and
  * shortages ease quicker: MARKET_EASE_DAYS / (1 + this × its port's level),
- * 60 days at a harbour, 45 at a great port.
+ * about 22 days at a harbour, 13 at a great port (90 inland).
  */
-export const PORT_EASE = 0.5;
+export const PORT_EASE = 3;
 
 /** SHIPPING (cq-trade): days for a glut or a shortage here to ease back by about two thirds. */
 export function easeDays(s: GameState, p: number): number {
@@ -238,11 +238,13 @@ export const PORT_DEPTH = 2;
  */
 export const WANTS = {
   /** The sugar islands and the tropics (south of this latitude): provisions and lumber. */
-  tropics: { lat: 24, food: 1.6, timber: 1.8 },
+  tropics: { lat: 24, food: 1.35, timber: 1.55 },
   /** North of this latitude: sugar (and molasses for the stills). */
-  north: { lat: 30, sugar: 1.25 },
+  north: { lat: 30, sugar: 1.12 },
   /** The fishing country (its good is fish, north of this latitude): bread for the fishery. */
   fishery: { lat: 44, grain: 1.4 },
+  /** The plantation colonies (from the tropics to this latitude): salt fish for the quarters. */
+  south: { lat: 40, fish: 1.4 },
 };
 
 /** SHIPPING (cq-trade): what a colony's want of a good (not its own staple) does to its price there. */
@@ -254,6 +256,7 @@ export function wantOf(w: World, p: number, good: Good): number {
     if (good === "timber") return WANTS.tropics.timber;
   }
   if (def.lat >= WANTS.north.lat && good === "sugar") return WANTS.north.sugar;
+  if (def.lat < WANTS.south.lat && good === "fish") return WANTS.south.fish;
   if (def.lat >= WANTS.fishery.lat && w.raw[p] === "fish" && good === "grain")
     return WANTS.fishery.grain;
   return 1;

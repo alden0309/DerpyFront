@@ -122,8 +122,10 @@ import type {
   RefitKey,
   ShipJob,
   ShipWay,
+  TradeItem, // SHIPPING (cq-trade)
 } from "./Types";
 import { GOODS } from "./Types";
+import { isWare, WARES } from "./Wares"; // SHIPPING (cq-trade)
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
 const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -849,7 +851,7 @@ export function charterCheck(
 
 /**
  * SHIPPING (cq-trade): the commission on a shipload of your own, bought or
- * sold: half a stranger's (at least SHIPLOAD.least). Until this round a
+ * sold: a share of a stranger's (SHIPLOAD.cutShare, at least SHIPLOAD.least). Until this round a
  * venture paid the full over-the-counter cut on both sides, so with prices
  * alike from port to port hardly a cargo could pay.
  */
@@ -862,16 +864,19 @@ export function shiploadLanding(
   s: GameState,
   w: World,
   p: number,
-  good: Good,
+  good: TradeItem,
 ): number {
   return makes(s, w, p, good) ? SHIPLOAD.landing : 1;
 }
 
 /** SHIPPING (cq-trade): a venture's lots, its first good and any others (a mixed cargo). */
-export function ventureLots(c: Charter): { good: Good; loads: number }[] {
+export function ventureLots(c: Charter): { good: TradeItem; loads: number }[] {
   return [
-    { good: c.good as Good, loads: c.loads ?? 0 },
-    ...(c.more ?? []).map((x) => ({ good: x.good as Good, loads: x.loads })),
+    { good: c.good as TradeItem, loads: c.loads ?? 0 },
+    ...(c.more ?? []).map((x) => ({
+      good: x.good as TradeItem,
+      loads: x.loads,
+    })),
   ].filter((x) => x.loads > 0);
 }
 
@@ -883,8 +888,9 @@ export function cargoLoads(c: Charter): number {
 /** "40 loads of fish and 30 of timber". */
 export function lotsWords(c: Charter): string {
   const lots = ventureLots(c);
-  const one = (x: { good: string; loads: number }, i: number) =>
-    i ? `${x.loads} of ${x.good}` : `${x.loads} loads of ${x.good}`;
+  const name = (g: TradeItem) => (isWare(g) ? WARES[g].name.toLowerCase() : g);
+  const one = (x: { good: TradeItem; loads: number }, i: number) =>
+    i ? `${x.loads} of ${name(x.good)}` : `${x.loads} loads of ${name(x.good)}`;
   const ws = lots.map(one);
   return ws.length > 1
     ? `${ws.slice(0, -1).join(", ")} and ${ws[ws.length - 1]}`
@@ -897,7 +903,7 @@ export function lotCost(
   w: World,
   owner: Life,
   from: number,
-  good: Good,
+  good: TradeItem,
   loads: number,
 ): number {
   return r2(
@@ -912,7 +918,7 @@ export function lotSale(
   w: World,
   owner: Life,
   to: number,
-  good: Good,
+  good: TradeItem,
   loads: number,
 ): number {
   return quoteCut(s, w, to, good, -loads, shiploadCut(s, owner)).total;
@@ -965,6 +971,8 @@ export function ventureCharter(
   loads: number,
   more: { good: string; loads: number }[] = [],
 ): Charter | undefined {
+  // The ten common goods (each people's wares, priced for a pack's worth,
+  // would make a shipload a fortune: they're carried by hand).
   const sold = (g: string) =>
     (GOODS as readonly string[]).includes(g) &&
     soldHere(s, w, b.prov, g as Good);

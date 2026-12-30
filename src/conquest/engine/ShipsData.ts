@@ -210,12 +210,12 @@ export const CHARTER = {
 
 /**
  * SHIPPING (cq-trade): the terms a cargo of your own is bought and sold on.
- * Her owner deals by the shipload with the port's merchants, at half the
- * commission a stranger pays over the counter (never under `least`); and
+ * Her owner deals by the shipload with the port's merchants, at a quarter
+ * of the commission a stranger pays over the counter (never under `least`); and
  * where the country makes the goods she loads them at the landings, under
  * the market's price, as a trading company's factors do (Company.ts).
  */
-export const SHIPLOAD = { cutShare: 0.5, least: 0.02, landing: 0.8 };
+export const SHIPLOAD = { cutShare: 0.25, least: 0.02, landing: 0.8 };
 
 /** A passage's dangers with nobody of yours aboard (with you aboard, they come as scenes). */
 export const PASSAGE_RISK = {

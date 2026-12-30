@@ -33,7 +33,7 @@ import {
   prospectOf,
   roleOf,
 } from "../../../src/conquest/engine/Hiring";
-import { soldHere } from "../../../src/conquest/engine/Markets";
+import { ITEMS, soldHere } from "../../../src/conquest/engine/Markets";
 import { partners } from "../../../src/conquest/engine/PartnersCore";
 import {
   charterCheck,
@@ -57,10 +57,10 @@ import type {
   Boat,
   BoatKind,
   Firm,
-  Good,
   Life,
   LifeCommand,
   StartYear,
+  TradeItem,
 } from "../../../src/conquest/engine/Types";
 import { GOODS } from "../../../src/conquest/engine/Types";
 import { lifeOf, map, plan, prov, world } from "../LifeUtil";
@@ -254,10 +254,10 @@ class Books {
 // ---------------------------------------------------------------- a venture of your own
 
 export interface VenturePick {
-  good: Good;
+  good: TradeItem;
   loads: number;
   /** A mixed cargo's other goods. */
-  more: { good: Good; loads: number }[];
+  more: { good: TradeItem; loads: number }[];
   cost: number;
   sale: number;
 }
@@ -273,6 +273,7 @@ export function bestVenture(
   b: Boat,
   to: number,
   most = VENTURE_GOODS,
+  goodsOnly = true,
 ): VenturePick | null {
   const s = g.s;
   if (
@@ -280,22 +281,24 @@ export function bestVenture(
       s,
       g.w,
       b,
-      GOODS.find((x) => soldHere(s, g.w, b.prov, x)) ?? "grain",
+      ITEMS.find((x) => soldHere(s, g.w, b.prov, x)) ?? "grain",
       to,
       5,
     )
   )
     return null;
-  const goods = GOODS.filter((x) => soldHere(s, g.w, b.prov, x));
-  const lots = new Map<Good, number>();
-  const gain = (good: Good, n: number) =>
+  const goods = (goodsOnly ? GOODS : ITEMS).filter((x) =>
+    soldHere(s, g.w, b.prov, x),
+  );
+  const lots = new Map<TradeItem, number>();
+  const gain = (good: TradeItem, n: number) =>
     n <= 0
       ? 0
       : lotSale(s, g.w, life, to, good, n) -
         lotCost(s, g.w, life, b.prov, good, n);
   let room = BOATS[b.kind].loads;
   for (;;) {
-    let best: { good: Good; d: number } | null = null;
+    let best: { good: TradeItem; d: number } | null = null;
     for (const good of goods) {
       if (!lots.has(good) && lots.size >= most) continue;
       const n = lots.get(good) ?? 0;

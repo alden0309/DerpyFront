@@ -644,7 +644,7 @@ export function companyOdds(
       : "The laws of trade allow it.",
     `Its factors: ${factorsOf(plan)} at ${CO_FACTOR} a month each${landing(s, w, plan) < 1 ? `; where the country makes the goods they buy at the landings, ${Math.round((1 - CO_LANDING) * 100)} in a hundred under the market` : ""}.`,
     drag.buy + drag.sell >= 0.02
-      ? `The pace: ${plan.loads} loads every ${plan.every === 1 ? "month" : `${plan.every} months`}. Its own buying keeps ${placeName(s, w, plan.from, ref, day)}'s price about ${Math.round(drag.buy * 100)} in a hundred dearer${plan.to >= 0 ? `, and its selling ${placeName(s, w, plan.to, ref, day)}'s ${Math.round(drag.sell * 100)} cheaper` : ""}, once it's going (a market takes two or three months to ease back, a great port less): about ${steady >= 0 ? "+" : ""}${r1(steady)} a voyage then. Smaller cargoes, or less often, spare the markets.`
+      ? `The pace: ${plan.loads} loads every ${plan.every === 1 ? "month" : `${plan.every} months`}. Its own buying keeps ${placeName(s, w, plan.from, ref, day)}'s price about ${Math.round(drag.buy * 100)} in a hundred dearer${plan.to >= 0 ? `, and its selling ${placeName(s, w, plan.to, ref, day)}'s ${Math.round(drag.sell * 100)} cheaper` : ""}, once it's going (a port's market takes two or three weeks to ease back, an inland one three months): about ${steady >= 0 ? "+" : ""}${r1(steady)} a voyage then. Smaller cargoes, or less often, spare the markets.`
       : `The pace: ${plan.loads} loads every ${plan.every === 1 ? "month" : `${plan.every} months`} hardly moves the prices.`,
     `Its factors hold a cargo back while prices wouldn't pay (it costs only their wages).`,
     // ECON (r17): the return cargo's part in the month.

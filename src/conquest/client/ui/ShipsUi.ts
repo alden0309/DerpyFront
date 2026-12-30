@@ -72,8 +72,15 @@ import {
   SHIP_ROLES,
   STAY_DAYS,
 } from "../../engine/ShipsData";
-import type { Boat, Character, Good, Hire, Life } from "../../engine/Types";
+import type {
+  Boat,
+  Character,
+  Hire,
+  Life,
+  TradeItem,
+} from "../../engine/Types";
 import { GOODS } from "../../engine/Types";
+import { isWare, WARES } from "../../engine/Wares"; // SHIPPING (cq-trade)
 import { action, bar, charLink, type GameUi, provLink } from "./Context";
 import { oddsLine, oddsPanel } from "./Odds";
 import { coins, price } from "./Price";
@@ -721,6 +728,10 @@ function marketsFrom(ui: GameUi, b: Boat): number[] {
     .map((x) => x[0]);
 }
 
+/** A good's or a ware's name, for the venture's lists. */
+const itemName = (g: TradeItem) =>
+  isWare(g) ? WARES[g].name.toLowerCase() : g;
+
 /** A venture of your own: a good bought here, sold there (SHIPPING, cq-trade: or up to three, a mixed cargo). */
 function venturePart(
   ui: GameUi,
@@ -791,8 +802,8 @@ function venturePart(
         `vl${i || ""}:${b.id}`,
         Math.max(1, Math.min(x.loads + room, x.loads + d)),
       );
-    const lc = lotCost(s, ui.w, owner, b.prov, x.good as Good, x.loads);
-    const ls = lotSale(s, ui.w, owner, to, x.good as Good, x.loads);
+    const lc = lotCost(s, ui.w, owner, b.prov, x.good as TradeItem, x.loads);
+    const ls = lotSale(s, ui.w, owner, to, x.good as TradeItem, x.loads);
     return html`<div class="cq-btnrow">
       <select
         class="cq-select small"
@@ -806,7 +817,9 @@ function venturePart(
       >
         ${opts.map(
           (g) =>
-            html`<option value=${g} ?selected=${g === x.good}>${g}</option>`,
+            html`<option value=${g} ?selected=${g === x.good}>
+              ${itemName(g)}
+            </option>`,
         )}
       </select>
       <span class="cq-ship-pay">
@@ -879,7 +892,7 @@ function venturePart(
           prices (${sale >= cost ? "+" : "−"}${coins(Math.abs(sale - cost))}, if
           she isn't lost and prices hold), before her keep, crew and officers
           for the passage. A shipload is bought at the landings where the
-          country makes it, and dealt at half a stranger's commission.`
+          country makes it, and dealt at a quarter of a stranger's commission.`
         : "She can't reach that port."}
     </p>
     <div class="cq-btnrow">
