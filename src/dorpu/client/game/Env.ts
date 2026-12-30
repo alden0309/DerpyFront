@@ -44,22 +44,46 @@ function patch(
   m: THREE.Material,
   key: string,
   vertexExtra: { decl?: string; body?: string },
-  fragment: { decl?: string; afterColor?: string; afterRoughness?: string; afterEmissive?: string },
+  fragment: {
+    decl?: string;
+    afterColor?: string;
+    afterRoughness?: string;
+    afterEmissive?: string;
+  },
 ): void {
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uNight = env.uNight;
     shader.uniforms.uWet = env.uWet;
     shader.uniforms.uTime = env.uTime;
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", `#include <common>\n${COMMON}\n${vertexExtra.decl ?? ""}`)
-      .replace("#include <worldpos_vertex>", `#include <worldpos_vertex>\n${WORLD_VARYINGS}\n${vertexExtra.body ?? ""}`);
-    let f = shader.fragmentShader.replace("#include <common>", `#include <common>\n${COMMON}\n${fragment.decl ?? ""}`);
-    if (fragment.afterColor) f = f.replace("#include <color_fragment>", `#include <color_fragment>\n${fragment.afterColor}`);
+      .replace(
+        "#include <common>",
+        `#include <common>\n${COMMON}\n${vertexExtra.decl ?? ""}`,
+      )
+      .replace(
+        "#include <worldpos_vertex>",
+        `#include <worldpos_vertex>\n${WORLD_VARYINGS}\n${vertexExtra.body ?? ""}`,
+      );
+    let f = shader.fragmentShader.replace(
+      "#include <common>",
+      `#include <common>\n${COMMON}\n${fragment.decl ?? ""}`,
+    );
+    if (fragment.afterColor)
+      f = f.replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>\n${fragment.afterColor}`,
+      );
     if (fragment.afterRoughness) {
-      f = f.replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>\n${fragment.afterRoughness}`);
+      f = f.replace(
+        "#include <roughnessmap_fragment>",
+        `#include <roughnessmap_fragment>\n${fragment.afterRoughness}`,
+      );
     }
     if (fragment.afterEmissive) {
-      f = f.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n${fragment.afterEmissive}`);
+      f = f.replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>\n${fragment.afterEmissive}`,
+      );
     }
     shader.fragmentShader = f;
   };
@@ -116,16 +140,21 @@ export function buildingMaterial(): THREE.MeshStandardMaterial {
         }
       `,
       afterRoughness: "roughnessFactor = mix(roughnessFactor, 0.18, dpWin);",
-      afterEmissive: "totalEmissiveRadiance += dpLit * uNight * vec3(1.0, 0.7, 0.36) * 0.75;",
+      afterEmissive:
+        "totalEmissiveRadiance += dpLit * uNight * vec3(1.0, 0.7, 0.36) * 0.75;",
     },
   );
   return m;
 }
 
 /** The ground: its baked map, with grass-and-dirt detail up close. */
-export function groundMaterial(map: THREE.Texture, detail: THREE.Texture): THREE.MeshStandardMaterial {
+export function groundMaterial(
+  map: THREE.Texture,
+  detail: THREE.Texture,
+): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ map, roughness: 0.95 });
-  (m as unknown as { userData: Record<string, unknown> }).userData.detail = detail;
+  (m as unknown as { userData: Record<string, unknown> }).userData.detail =
+    detail;
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uDetail = { value: detail };
     shader.uniforms.uNight = env.uNight;
@@ -133,9 +162,15 @@ export function groundMaterial(map: THREE.Texture, detail: THREE.Texture): THREE
     shader.uniforms.uTime = env.uTime;
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", `#include <common>\n${COMMON}`)
-      .replace("#include <worldpos_vertex>", `#include <worldpos_vertex>\n${WORLD_VARYINGS}`);
+      .replace(
+        "#include <worldpos_vertex>",
+        `#include <worldpos_vertex>\n${WORLD_VARYINGS}`,
+      );
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>\n${COMMON}\nuniform sampler2D uDetail;`)
+      .replace(
+        "#include <common>",
+        `#include <common>\n${COMMON}\nuniform sampler2D uDetail;`,
+      )
       .replace(
         "#include <map_fragment>",
         `#include <map_fragment>
@@ -153,11 +188,22 @@ export function groundMaterial(map: THREE.Texture, detail: THREE.Texture): THREE
 
 /** Roads: their lane-line map; darker and shinier in the rain. */
 export function roadMaterial(map: THREE.Texture): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ map, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  patch(m, "dp-road", {}, {
-    afterColor: "diffuseColor.rgb *= 1.0 - uWet * 0.35;",
-    afterRoughness: "roughnessFactor = mix(roughnessFactor, 0.25, uWet);",
+  const m = new THREE.MeshStandardMaterial({
+    map,
+    roughness: 0.92,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
   });
+  patch(
+    m,
+    "dp-road",
+    {},
+    {
+      afterColor: "diffuseColor.rgb *= 1.0 - uWet * 0.35;",
+      afterRoughness: "roughnessFactor = mix(roughnessFactor, 0.25, uWet);",
+    },
+  );
   return m;
 }
 
@@ -179,7 +225,10 @@ export function waterMaterial(): THREE.MeshStandardMaterial {
     shader.uniforms.uWet = env.uWet;
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", `#include <common>\n${COMMON}`)
-      .replace("#include <worldpos_vertex>", `#include <worldpos_vertex>\n${WORLD_VARYINGS}`);
+      .replace(
+        "#include <worldpos_vertex>",
+        `#include <worldpos_vertex>\n${WORLD_VARYINGS}`,
+      );
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\n${COMMON}`)
       .replace(
@@ -202,7 +251,16 @@ export function waterMaterial(): THREE.MeshStandardMaterial {
 
 /** Street lamps' heads: dark by day, glowing at night. */
 export function lampMaterial(color = 0xffd9a0): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ color: 0x777777, emissive: color, emissiveIntensity: 1 });
-  patch(m, "dp-lamp", {}, { afterEmissive: "totalEmissiveRadiance *= uNight * 2.5;" });
+  const m = new THREE.MeshStandardMaterial({
+    color: 0x777777,
+    emissive: color,
+    emissiveIntensity: 1,
+  });
+  patch(
+    m,
+    "dp-lamp",
+    {},
+    { afterEmissive: "totalEmissiveRadiance *= uNight * 2.5;" },
+  );
   return m;
 }

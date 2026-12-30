@@ -71,7 +71,8 @@ export class Wanted {
     let s = Math.max(this.stars, r.atLeast);
     if (before >= r.atLeast) s = before + r.add;
     // being caught in the act on camera, so to speak, adds a little
-    if (copSaw && before > 0 && r.add === 0 && kind !== "carjack") this.crimes++;
+    if (copSaw && before > 0 && r.add === 0 && kind !== "carjack")
+      this.crimes++;
     if (this.crimes >= 6 && s < MAX_STARS) {
       s += 1;
       this.crimes = 0;

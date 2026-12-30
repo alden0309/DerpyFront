@@ -70,7 +70,12 @@ export class Net {
   handlers: NetHandlers | null = null;
 
   /** Opens the socket and joins (or makes) a room. */
-  connect(token: string, join: string, solo: boolean, timeoutMs = 8000): Promise<RoomInfo> {
+  connect(
+    token: string,
+    join: string,
+    solo: boolean,
+    timeoutMs = 8000,
+  ): Promise<RoomInfo> {
     return new Promise((resolve, reject) => {
       const proto = location.protocol === "https:" ? "wss:" : "ws:";
       const ws = new WebSocket(`${proto}//${location.host}${DORPU_WS_PATH}`);
@@ -80,7 +85,14 @@ export class Net {
         ws.close();
       }, timeoutMs);
       ws.onopen = () => {
-        ws.send(JSON.stringify({ t: "hello", token, join: solo ? "new" : join, solo }));
+        ws.send(
+          JSON.stringify({
+            t: "hello",
+            token,
+            join: solo ? "new" : join,
+            solo,
+          }),
+        );
       };
       ws.onmessage = (ev) => {
         let msg: ServerMsg;
@@ -152,7 +164,8 @@ export class Net {
           list.push({ c: msg.c, s });
           if (list.length > 20) list.shift();
         }
-        for (const pid of [...this.snaps.keys()]) if (!seen.has(pid) && !this.names.has(pid)) this.snaps.delete(pid);
+        for (const pid of [...this.snaps.keys()])
+          if (!seen.has(pid) && !this.names.has(pid)) this.snaps.delete(pid);
         this.entSnaps.push({ c: msg.c, e: msg.e });
         if (this.entSnaps.length > 12) this.entSnaps.shift();
         return;
@@ -179,7 +192,8 @@ export class Net {
         this.handlers?.chat(msg.from, msg.m);
         return;
       case "err":
-        if (msg.code === "too_fast" || msg.code === "bad_message") this.handlers?.closed("The room hung up.");
+        if (msg.code === "too_fast" || msg.code === "bad_message")
+          this.handlers?.closed("The room hung up.");
         return;
     }
   }
@@ -227,7 +241,11 @@ export class Net {
       }
       const span = b.c - a.c;
       const k = span > 0 ? Math.max(0, Math.min(1, (t - a.c) / span)) : 1;
-      out.push({ pid, name: this.names.get(pid) ?? "", s: lerpState(a.s, b.s, k) });
+      out.push({
+        pid,
+        name: this.names.get(pid) ?? "",
+        s: lerpState(a.s, b.s, k),
+      });
     }
     return out;
   }

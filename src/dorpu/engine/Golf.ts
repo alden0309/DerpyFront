@@ -106,7 +106,8 @@ export function buildHole(def: HoleDef): Hole {
     right.push([x + ty * half * miter, y - tx * half * miter]);
   }
   const walls: Seg[] = [];
-  const add = (a: [number, number], b: [number, number]) => walls.push({ ax: a[0], ay: a[1], bx: b[0], by: b[1] });
+  const add = (a: [number, number], b: [number, number]) =>
+    walls.push({ ax: a[0], ay: a[1], bx: b[0], by: b[1] });
   for (let i = 1; i < n; i++) {
     add(left[i - 1], left[i]);
     add(right[i - 1], right[i]);
@@ -129,7 +130,15 @@ function inset(p: number[], i: number, d: number): { x: number; y: number } {
 }
 
 export function newBall(h: Hole): Ball {
-  return { x: h.tee.x, y: h.tee.y, vx: 0, vy: 0, restX: h.tee.x, restY: h.tee.y, inCup: false };
+  return {
+    x: h.tee.x,
+    y: h.tee.y,
+    vx: 0,
+    vy: 0,
+    restX: h.tee.x,
+    restY: h.tee.y,
+    inCup: false,
+  };
 }
 
 export function moving(b: Ball): boolean {
@@ -232,7 +241,10 @@ function bounceSeg(b: Ball, w: Seg): boolean {
   const ex = w.bx - w.ax;
   const ey = w.by - w.ay;
   const L2 = ex * ex + ey * ey || 1;
-  const t = Math.max(0, Math.min(1, ((b.x - w.ax) * ex + (b.y - w.ay) * ey) / L2));
+  const t = Math.max(
+    0,
+    Math.min(1, ((b.x - w.ax) * ex + (b.y - w.ay) * ey) / L2),
+  );
   const px = w.ax + ex * t;
   const py = w.ay + ey * t;
   const dx = b.x - px;
@@ -269,13 +281,23 @@ export type GolfMode = "solo" | "coop" | "versus";
  * A round's scores. Versus: each player's own total. Co-op ("best ball"):
  * everyone putts, the team keeps the best score on each hole.
  */
-export function roundScores(mode: GolfMode, cards: Map<number, number[]>): { total: Map<number, number>; team: number[] } {
+export function roundScores(
+  mode: GolfMode,
+  cards: Map<number, number[]>,
+): { total: Map<number, number>; team: number[] } {
   const total = new Map<number, number>();
-  for (const [pid, holes] of cards) total.set(pid, holes.reduce((a, b) => a + b, 0));
+  for (const [pid, holes] of cards)
+    total.set(
+      pid,
+      holes.reduce((a, b) => a + b, 0),
+    );
   const team: number[] = [];
   if (mode === "coop") {
     const n = Math.max(0, ...[...cards.values()].map((h) => h.length));
-    for (let i = 0; i < n; i++) team.push(Math.min(...[...cards.values()].map((h) => h[i] ?? MAX_STROKES)));
+    for (let i = 0; i < n; i++)
+      team.push(
+        Math.min(...[...cards.values()].map((h) => h[i] ?? MAX_STROKES)),
+      );
   }
   return { total, team };
 }

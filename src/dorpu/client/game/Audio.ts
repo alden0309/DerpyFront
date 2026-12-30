@@ -7,9 +7,22 @@ export class Audio {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private noise: AudioBuffer | null = null;
-  private engine: { osc: OscillatorNode; osc2: OscillatorNode; gain: GainNode; filter: BiquadFilterNode } | null = null;
-  private siren: { osc: OscillatorNode; gain: GainNode; lfo: OscillatorNode } | null = null;
-  private horn: { osc: OscillatorNode; osc2: OscillatorNode; gain: GainNode } | null = null;
+  private engine: {
+    osc: OscillatorNode;
+    osc2: OscillatorNode;
+    gain: GainNode;
+    filter: BiquadFilterNode;
+  } | null = null;
+  private siren: {
+    osc: OscillatorNode;
+    gain: GainNode;
+    lfo: OscillatorNode;
+  } | null = null;
+  private horn: {
+    osc: OscillatorNode;
+    osc2: OscillatorNode;
+    gain: GainNode;
+  } | null = null;
   volume = 0.7;
 
   /** Starts the sound once the player has clicked (or pressed a key). */
@@ -37,7 +50,13 @@ export class Audio {
     if (this.master) this.master.gain.value = v;
   }
 
-  private burst(dur: number, freq: number, q: number, gain: number, type: BiquadFilterType = "lowpass"): void {
+  private burst(
+    dur: number,
+    freq: number,
+    q: number,
+    gain: number,
+    type: BiquadFilterType = "lowpass",
+  ): void {
     const c = this.ctx;
     if (!c || !this.noise || !this.master || gain < 0.005) return;
     const src = c.createBufferSource();
@@ -134,7 +153,11 @@ export class Audio {
     const t = c.currentTime;
     const base = cart ? 120 : 42;
     e.osc.frequency.setTargetAtTime(base + revs * (cart ? 160 : 120), t, 0.05);
-    e.osc2.frequency.setTargetAtTime((base + revs * (cart ? 160 : 120)) * 0.502, t, 0.05);
+    e.osc2.frequency.setTargetAtTime(
+      (base + revs * (cart ? 160 : 120)) * 0.502,
+      t,
+      0.05,
+    );
     e.filter.frequency.setTargetAtTime(300 + revs * 1400, t, 0.05);
     e.gain.gain.setTargetAtTime(cart ? 0.05 : 0.09 + revs * 0.05, t, 0.08);
   }
@@ -184,7 +207,11 @@ export class Audio {
       lfo.start();
       this.siren = { osc, gain, lfo };
     }
-    this.siren.gain.gain.setTargetAtTime(Math.min(0.08, level * 0.08), c.currentTime, 0.1);
+    this.siren.gain.gain.setTargetAtTime(
+      Math.min(0.08, level * 0.08),
+      c.currentTime,
+      0.1,
+    );
   }
 
   dispose(): void {

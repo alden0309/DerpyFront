@@ -15,16 +15,16 @@ import {
   sendCheckin,
 } from "./ClusterCheckin";
 import { attachConquest } from "./conquest/ConquestRooms";
-import { attachDorpu, DorpuRooms } from "./dorpu/DorpuRooms"; // DTD
-import { dorpuAuth } from "./derpy/DorpuAccess"; // DTD
 import { adminPage } from "./derpy/admin/AdminPage"; // ADMIN (r26)
 import { setAdminSources } from "./derpy/admin/AdminSources"; // ADMIN (r26)
 import { derpyApiRouter } from "./derpy/DerpyApi";
+import { dorpuAuth } from "./derpy/DorpuAccess"; // DTD
 import { setLiveSources } from "./derpy/LiveGames";
 import { ensurePassSecret, setFrontLocks } from "./derpy/LobbyLock"; // FRIENDS (r25)
 import { presence } from "./derpy/Presence"; // FRIENDS (r25)
 import { attachReplayRooms } from "./derpy/ReplayRooms"; // DFX (r26)
 import { getDescriptor } from "./DesktopRelease";
+import { attachDorpu, DorpuRooms } from "./dorpu/DorpuRooms"; // DTD
 import {
   coordinatorUrl,
   LobbyCoordinatorClient,

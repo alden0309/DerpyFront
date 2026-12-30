@@ -5,8 +5,16 @@
 // In a room, friends see the quest's objective and its lines, and vote on
 // its choices.
 
+import {
+  available,
+  MissionRun,
+  tally,
+  type Command,
+  type Facts,
+  type MissionDef,
+  type Place,
+} from "../../engine/Mission";
 import type { DorpuEvent } from "../../engine/Protocol";
-import { available, MissionRun, tally, type Command, type Facts, type MissionDef, type Place } from "../../engine/Mission";
 import type { World } from "../../engine/World";
 import type { GiverDef } from "../Api";
 import type { Dialogue } from "./Dialogue";
@@ -23,12 +31,34 @@ export interface QuestHost {
   stars(): number;
   /** Friends in the room: where they are, and the quest car they're in (riding with us). */
   friends(): { x: number; y: number; car: string | null; air: number }[];
-  spawnQuestCar(id: string, model: number, color: number, x: number, y: number, heading: number): void;
-  questCars(): Record<string, { x: number; y: number; wrecked: boolean; stopped: boolean }>;
+  spawnQuestCar(
+    id: string,
+    model: number,
+    color: number,
+    x: number,
+    y: number,
+    heading: number,
+  ): void;
+  questCars(): Record<
+    string,
+    { x: number; y: number; wrecked: boolean; stopped: boolean }
+  >;
   clearQuestCars(): void;
   pay(money: number): void;
   setTarget(m: { x: number; y: number; r: number } | null): void;
-  cutscene(shots: { x: number; y: number; z: number; lx: number; ly: number; lz: number; seconds: number; caption?: string }[], done: () => void): void;
+  cutscene(
+    shots: {
+      x: number;
+      y: number;
+      z: number;
+      lx: number;
+      ly: number;
+      lz: number;
+      seconds: number;
+      caption?: string;
+    }[],
+    done: () => void,
+  ): void;
   send(e: DorpuEvent): void;
   /** Others in the room (their pids), and ours. */
   others(): number[];
@@ -86,14 +116,21 @@ export class Quests {
   };
 
   private rotOf(p: Place): number {
-    return "poi" in p ? (this.host.world.data.pois.find((x) => x.id === p.poi)?.rot ?? 0) : 0;
+    return "poi" in p
+      ? (this.host.world.data.pois.find((x) => x.id === p.poi)?.rot ?? 0)
+      : 0;
   }
 
   /** The givers, for drawing (and the minimap). */
   giverSpots(): { g: GiverDef; x: number; y: number; has: boolean }[] {
     return this.givers.map((g) => {
       const at = this.place(g.at);
-      return { g, x: at.x, y: at.y, has: !!available(this.defs, this.done, g.id) };
+      return {
+        g,
+        x: at.x,
+        y: at.y,
+        has: !!available(this.defs, this.done, g.id),
+      };
     });
   }
 
@@ -115,7 +152,9 @@ export class Quests {
   nearGiver(): { g: GiverDef; has: boolean } | null {
     const me = this.host.me();
     if (!me.onFoot) return null;
-    for (const s of this.giverSpots()) if (Math.hypot(s.x - me.x, s.y - me.y) < 3.2) return { g: s.g, has: s.has };
+    for (const s of this.giverSpots())
+      if (Math.hypot(s.x - me.x, s.y - me.y) < 3.2)
+        return { g: s.g, has: s.has };
     return null;
   }
 
@@ -128,7 +167,16 @@ export class Quests {
     if (spot) this.host.faceTalk(spot.x, spot.y);
     const next = available(this.defs, this.done, near.g.id);
     if (!next) {
-      this.host.dialogue.say([{ who: near.g.name, say: "Nothing right now, kid. Go cause some trouble. Come back later." }], [], null);
+      this.host.dialogue.say(
+        [
+          {
+            who: near.g.name,
+            say: "Nothing right now, kid. Go cause some trouble. Come back later.",
+          },
+        ],
+        [],
+        null,
+      );
       return;
     }
     this.offering = next;
@@ -147,7 +195,10 @@ export class Quests {
     const me = this.host.me();
     const car = this.host.myCar();
     return {
-      players: [{ x: me.x, y: me.y, car: car?.questId ?? null, air: car?.air ?? 0 }, ...this.host.friends()],
+      players: [
+        { x: me.x, y: me.y, car: car?.questId ?? null, air: car?.air ?? 0 },
+        ...this.host.friends(),
+      ],
       cars: this.host.questCars(),
       standing: {},
       stars: this.host.stars(),
@@ -167,17 +218,36 @@ export class Quests {
     for (const c of cs) {
       switch (c.c) {
         case "say":
-          this.say(c.lines, c.choices.map((x) => x.text), (i) => this.run && this.apply(this.run.advance(this.facts(), i)));
+          this.say(
+            c.lines,
+            c.choices.map((x) => x.text),
+            (i) => this.run && this.apply(this.run.advance(this.facts(), i)),
+          );
           break;
         case "objective":
           this.objective = c.text;
           this.timer = c.timer;
           this.host.setTarget(c.marker);
-          this.host.send({ k: "qobj", id: run.def.id, text: c.text.slice(0, 200), ...(c.marker ? { x: c.marker.x, y: c.marker.y, r: c.marker.r } : {}), ...(c.timer ? { t: c.timer } : {}) });
+          this.host.send({
+            k: "qobj",
+            id: run.def.id,
+            text: c.text.slice(0, 200),
+            ...(c.marker
+              ? { x: c.marker.x, y: c.marker.y, r: c.marker.r }
+              : {}),
+            ...(c.timer ? { t: c.timer } : {}),
+          });
           break;
         case "spawnCar": {
           const at = this.place(c.def.at);
-          this.host.spawnQuestCar(c.def.id, c.def.model, c.def.color ?? 0xffffff, at.x, at.y, (c.def.heading ?? 0) + this.rotOf(c.def.at));
+          this.host.spawnQuestCar(
+            c.def.id,
+            c.def.model,
+            c.def.color ?? 0xffffff,
+            at.x,
+            at.y,
+            (c.def.heading ?? 0) + this.rotOf(c.def.at),
+          );
           break;
         }
         case "ramp":
@@ -187,11 +257,23 @@ export class Quests {
           const shots = c.def.shots.map((s) => {
             const a = this.place(s.at);
             const l = this.place(s.look);
-            return { x: a.x, y: a.y, z: s.height ?? 3, lx: l.x, ly: l.y, lz: 1.5, seconds: s.seconds, caption: s.caption };
+            return {
+              x: a.x,
+              y: a.y,
+              z: s.height ?? 3,
+              lx: l.x,
+              ly: l.y,
+              lz: 1.5,
+              seconds: s.seconds,
+              caption: s.caption,
+            };
           });
           this.objective = "";
           this.host.setTarget(null);
-          this.host.cutscene(shots, () => this.run && this.apply(this.run.advance(this.facts())));
+          this.host.cutscene(
+            shots,
+            () => this.run && this.apply(this.run.advance(this.facts())),
+          );
           break;
         }
         case "passed":
@@ -210,12 +292,27 @@ export class Quests {
   }
 
   /** Lines for everyone; the choice for us (with the room's votes). */
-  private say(lines: { who: string; say: string }[], choices: string[], done: (i: number) => void): void {
-    for (const l of lines) this.host.send({ k: "qsay", who: l.who.slice(0, 60), say: l.say.slice(0, 400), choices: [] });
+  private say(
+    lines: { who: string; say: string }[],
+    choices: string[],
+    done: (i: number) => void,
+  ): void {
+    for (const l of lines)
+      this.host.send({
+        k: "qsay",
+        who: l.who.slice(0, 60),
+        say: l.say.slice(0, 400),
+        choices: [],
+      });
     const others = this.host.others();
     const d = this.host.dialogue;
     if (choices.length && others.length) {
-      this.host.send({ k: "qsay", who: "", say: "", choices: choices.map((c) => c.slice(0, 120)) });
+      this.host.send({
+        k: "qsay",
+        who: "",
+        say: "",
+        choices: choices.map((c) => c.slice(0, 120)),
+      });
       d.voting = true;
       d.me = this.host.pid();
       d.onPick = (i) => this.host.send({ k: "qvote", i });
@@ -242,10 +339,20 @@ export class Quests {
     this.host.clearQuestCars();
     if (!def) return;
     this.banner(ok, def.title, sub, headline);
-    this.host.send({ k: "qdone", title: def.title.slice(0, 80), ok, text: (headline ?? sub).slice(0, 240) });
+    this.host.send({
+      k: "qdone",
+      title: def.title.slice(0, 80),
+      ok,
+      text: (headline ?? sub).slice(0, 240),
+    });
   }
 
-  private banner(ok: boolean, title: string, sub: string, headline: string | null): void {
+  private banner(
+    ok: boolean,
+    title: string,
+    sub: string,
+    headline: string | null,
+  ): void {
     const el = document.createElement("div");
     el.className = `dp-quest-end ${ok ? "ok" : "fail"}`;
     el.innerHTML = `<div class="dp-quest-end-title">${ok ? "Quest complete" : "Quest failed"}</div><div class="dp-quest-end-name">${esc(title)}</div><div class="dp-quest-end-sub">${esc(sub)}</div>${headline ? `<blockquote>${esc(headline)}</blockquote>` : ""}`;
@@ -259,8 +366,16 @@ export class Quests {
     const d = this.host.dialogue;
     switch (e.k) {
       case "qobj":
-        this.friendObjective = { text: `${name}'s quest: ${e.text}`, until: performance.now() + 60_000 };
-        if (!this.run) this.host.setTarget(e.x !== undefined && e.y !== undefined ? { x: e.x, y: e.y, r: e.r ?? 10 } : null);
+        this.friendObjective = {
+          text: `${name}'s quest: ${e.text}`,
+          until: performance.now() + 60_000,
+        };
+        if (!this.run)
+          this.host.setTarget(
+            e.x !== undefined && e.y !== undefined
+              ? { x: e.x, y: e.y, r: e.r ?? 10 }
+              : null,
+          );
         return;
       case "qsay":
         if (this.run) return;
@@ -269,9 +384,15 @@ export class Quests {
           d.voting = true;
           d.me = this.host.pid();
           d.onPick = (i) => this.host.send({ k: "qvote", i });
-          d.say([{ who: name, say: "What do we do?" }], e.choices.map((text) => ({ text })), null, false);
+          d.say(
+            [{ who: name, say: "What do we do?" }],
+            e.choices.map((text) => ({ text })),
+            null,
+            false,
+          );
           d.voteLeft = 12;
-        } else if (e.say) d.say([{ who: e.who, say: e.say }], [], () => {}, true);
+        } else if (e.say)
+          d.say([{ who: e.who, say: e.say }], [], () => {}, true);
         return;
       case "qvote":
         if (this.run && d.open && d.voting) d.vote(from, e.i);
@@ -312,8 +433,14 @@ export class Quests {
     // the objective line
     let text = "";
     if (this.run && this.objective) {
-      text = this.objective + (this.timer !== null ? ` <b>${fmt(this.timer)}</b>` : "");
-    } else if (!this.run && this.friendObjective && this.friendObjective.until > performance.now()) {
+      text =
+        this.objective +
+        (this.timer !== null ? ` <b>${fmt(this.timer)}</b>` : "");
+    } else if (
+      !this.run &&
+      this.friendObjective &&
+      this.friendObjective.until > performance.now()
+    ) {
       text = esc(this.friendObjective.text);
     }
     if (this.objectiveEl.innerHTML !== text) this.objectiveEl.innerHTML = text;
@@ -344,7 +471,9 @@ function load(): string[] {
   try {
     const raw = localStorage.getItem(DONE_KEY);
     const v = raw ? (JSON.parse(raw) as unknown) : [];
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+    return Array.isArray(v)
+      ? v.filter((x): x is string => typeof x === "string")
+      : [];
   } catch {
     return [];
   }

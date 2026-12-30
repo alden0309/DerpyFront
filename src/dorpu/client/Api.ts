@@ -25,12 +25,22 @@ export interface GiverDef {
   name: string;
   short: string;
   at: { poi: string; dx?: number; dy?: number };
-  look: { skin: number; shirt: number; pants: number; hair: number; style: number; height: number; build: number };
+  look: {
+    skin: number;
+    shirt: number;
+    pants: number;
+    hair: number;
+    style: number;
+    height: number;
+    build: number;
+  };
   hello: string;
 }
 
 export const missions = () =>
-  api<{ missions: Record<string, unknown>; givers: GiverDef[] }>("/dorpu/missions");
+  api<{ missions: Record<string, unknown>; givers: GiverDef[] }>(
+    "/dorpu/missions",
+  );
 
 // Bongo River Golf: the course, the best-score board, a finished round.
 export const golfCourse = () => api<CourseDef>("/dorpu/golf");
@@ -43,4 +53,7 @@ export interface GolfBoard {
 export const golfBoard = () => api<GolfBoard>("/dorpu/golf/board");
 
 export const golfScore = (strokes: number, mode: GolfMode) =>
-  api<{ best: number }>("/dorpu/golf/score", { method: "POST", body: JSON.stringify({ strokes, holes: 18, mode }) });
+  api<{ best: number }>("/dorpu/golf/score", {
+    method: "POST",
+    body: JSON.stringify({ strokes, holes: 18, mode }),
+  });

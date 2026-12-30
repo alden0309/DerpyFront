@@ -4,10 +4,16 @@
 // Coming Soon never fetches it.
 
 import * as THREE from "three";
-import { personCapsule, rayCapsule, rayWorld, type Vec } from "../../engine/Hitscan";
+import type { GolfMode } from "../../engine/Golf";
 import {
-  CARS,
+  personCapsule,
+  rayCapsule,
+  rayWorld,
+  type Vec,
+} from "../../engine/Hitscan";
+import {
   carCircles,
+  CARS,
   carSpeed,
   newCar,
   newWalker,
@@ -17,30 +23,37 @@ import {
   type CarState,
   type WalkerState,
 } from "../../engine/Physics";
-import { Anim, EntKind, FLAG, Mode as NetMode, type DorpuEvent, type NetEnt, type NetState } from "../../engine/Protocol";
+import {
+  Anim,
+  EntKind,
+  FLAG,
+  Mode as NetMode,
+  type DorpuEvent,
+  type NetEnt,
+  type NetState,
+} from "../../engine/Protocol";
 import { planRoute, type RoutePlan } from "../../engine/Route";
 import { Pedestrians, Traffic } from "../../engine/Traffic";
 import { Wanted, type Crime } from "../../engine/Wanted";
 import { BODY_SECONDS, MAX_HP, WEAPONS } from "../../engine/Weapons";
 import { World } from "../../engine/World";
 import type { WorldData } from "../../engine/WorldData";
+import * as Api from "../Api";
 import type { Settings } from "../Settings";
 import { Audio } from "./Audio";
 import { CarRenderer, type CarDraw } from "./Cars";
 import { buildCity, type City } from "./CityMesh";
+import { Dialogue } from "./Dialogue";
 import { Effects } from "./Effects";
+import { GolfGame } from "./GolfGame";
 import { headline, type HeadlineCause } from "./Headlines";
 import { Hud, type Blip } from "./Hud";
 import { Input, type Controls } from "./Input";
-import { Net, type RemoteEnt, type RemoteView } from "./Net";
-import { Dialogue } from "./Dialogue";
-import { Quests } from "./Quests";
-import { GolfGame } from "./GolfGame";
-import type { GolfMode } from "../../engine/Golf";
-import * as Api from "../Api";
 import { buildLandmarks, type Landmarks } from "./Landmarks";
+import { Net, type RemoteEnt, type RemoteView } from "./Net";
 import { PeopleRenderer, type PersonDraw } from "./People";
 import { Police, type Cop } from "./Police";
+import { Quests } from "./Quests";
 import { clockText, SkyRig } from "./Sky";
 import { toV3 } from "./Three";
 
@@ -58,7 +71,10 @@ export interface GameHandle {
   dispose(): void;
 }
 
-export async function startGame(host: HTMLElement, opts: GameOptions): Promise<GameHandle> {
+export async function startGame(
+  host: HTMLElement,
+  opts: GameOptions,
+): Promise<GameHandle> {
   const g = new Game(host, opts);
   await g.init();
   return g;
@@ -113,7 +129,11 @@ const GOLF_BALL_ID = 4000;
 
 /** Entities that are cars (the rest are people and golf balls). */
 function carEnt(kind: number): boolean {
-  return kind === EntKind.CopCar || kind === EntKind.Parked || kind === EntKind.QuestCar;
+  return (
+    kind === EntKind.CopCar ||
+    kind === EntKind.Parked ||
+    kind === EntKind.QuestCar
+  );
 }
 
 class Game implements GameHandle {
@@ -164,7 +184,22 @@ class Game implements GameHandle {
   private carQuestId: string | null = null;
   private target: { x: number; y: number; r: number } | null = null;
   private beacon: THREE.Mesh | null = null;
-  private cut: { shots: { x: number; y: number; z: number; lx: number; ly: number; lz: number; seconds: number; caption?: string }[]; i: number; t: number; done: () => void; el: HTMLDivElement } | null = null;
+  private cut: {
+    shots: {
+      x: number;
+      y: number;
+      z: number;
+      lx: number;
+      ly: number;
+      lz: number;
+      seconds: number;
+      caption?: string;
+    }[];
+    i: number;
+    t: number;
+    done: () => void;
+    el: HTMLDivElement;
+  } | null = null;
   private chatInput: HTMLInputElement | null = null;
 
   // the player
@@ -227,8 +262,13 @@ class Game implements GameHandle {
     this.settings = opts.settings;
     this.shadows = this.settings.quality === "high";
     this.world = new World(opts.world);
-    this.renderer = new THREE.WebGLRenderer({ antialias: this.shadows, powerPreference: "high-performance" });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.shadows ? 1.5 : 1));
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: this.shadows,
+      powerPreference: "high-performance",
+    });
+    this.renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio || 1, this.shadows ? 1.5 : 1),
+    );
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.95;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -263,7 +303,12 @@ class Game implements GameHandle {
     this.dialogue = new Dialogue(this.host);
     try {
       const m = await Api.missions();
-      this.quests = new Quests(this.questHost(), this.host, m.missions ?? {}, m.givers ?? []);
+      this.quests = new Quests(
+        this.questHost(),
+        this.host,
+        m.missions ?? {},
+        m.givers ?? [],
+      );
     } catch {
       this.quests = null;
     }
@@ -281,7 +326,10 @@ class Game implements GameHandle {
     this.onResize();
     // test hooks for the dev server's screenshots, never in a production build
     if (process.env.GAME_ENV !== "prod") this.debugHooks();
-    this.hud.toast("Welcome to Orlando. WASD walk · Shift run · F take a car · Right mouse aim, left fire · 1-5 weapons · M map", 8);
+    this.hud.toast(
+      "Welcome to Orlando. WASD walk · Shift run · F take a car · Right mouse aim, left fire · 1-5 weapons · M map",
+      8,
+    );
     this.last = performance.now();
     this.raf = requestAnimationFrame(this.frame);
   }
@@ -327,9 +375,18 @@ class Game implements GameHandle {
     const g = this.golf!;
     const friends = this.remotes.length > 0;
     const modes: GolfMode[] = friends ? ["solo", "versus", "coop"] : ["solo"];
-    const labels: Record<GolfMode, string> = { solo: "Play a round on my own ($8)", versus: "Versus: start a round, friends can join ($8)", coop: "Co-op best ball: friends can join ($8)" };
+    const labels: Record<GolfMode, string> = {
+      solo: "Play a round on my own ($8)",
+      versus: "Versus: start a round, friends can join ($8)",
+      coop: "Co-op best ball: friends can join ($8)",
+    };
     this.dialogue.say(
-      [{ who: "Bongo River Golf", say: "Eighteen holes of explorer-themed putting. Mind the waterfalls, the rope bridge and the cave. The baby gators are not part of the course. Please stop asking." }],
+      [
+        {
+          who: "Bongo River Golf",
+          say: "Eighteen holes of explorer-themed putting. Mind the waterfalls, the rope bridge and the cave. The baby gators are not part of the course. Please stop asking.",
+        },
+      ],
       [...modes.map((m) => ({ text: labels[m] })), { text: "Not now" }],
       (i) => {
         this.dialogue.close();
@@ -339,7 +396,8 @@ class Game implements GameHandle {
   }
 
   private spawn(poi: string): void {
-    const p = this.world.data.pois.find((x) => x.id === poi) ?? this.world.data.pois[0];
+    const p =
+      this.world.data.pois.find((x) => x.id === poi) ?? this.world.data.pois[0];
     const near = this.world.nearestRoad(p.x, p.y, 300);
     let x = p.x;
     let y = p.y;
@@ -387,7 +445,13 @@ class Game implements GameHandle {
   };
 
   private onLockChange = () => {
-    if (!this.input.locked && !this.paused && !this.hud.bigOpen && !this.disposed) this.pause(true);
+    if (
+      !this.input.locked &&
+      !this.paused &&
+      !this.hud.bigOpen &&
+      !this.disposed
+    )
+      this.pause(true);
   };
 
   private frame = (now: number) => {
@@ -409,7 +473,8 @@ class Game implements GameHandle {
       if (this.dialogue.open) {
         if (c.next) this.dialogue.next();
         if (c.weaponSlot) this.dialogue.pick(c.weaponSlot - 1);
-      } else if (c.next && this.cut) this.cut.t = this.cut.shots[this.cut.i].seconds;
+      } else if (c.next && this.cut)
+        this.cut.t = this.cut.shots[this.cut.i].seconds;
       c.moveX = c.moveY = c.throttle = c.steer = 0;
       c.fire = c.aim = c.jump = c.enter = c.interact = c.chat = false;
       c.handbrake = true;
@@ -476,10 +541,27 @@ class Game implements GameHandle {
     }
     const me = this.position();
     // the city around the player
-    const scared = this.scare && this.scare.until > this.clock ? this.scare : null;
-    this.traffic.update(this.clock, this.blockers(), { x: me.x, y: me.y, r: 450 });
-    this.peds.update(this.clock, this.blockers(scared), { x: me.x, y: me.y, r: 250 });
-    this.parked.forEach((p) => stepCar(this.world, CARS[p.model], p.s, { throttle: 0, steer: 0, handbrake: true }, dt));
+    const scared =
+      this.scare && this.scare.until > this.clock ? this.scare : null;
+    this.traffic.update(this.clock, this.blockers(), {
+      x: me.x,
+      y: me.y,
+      r: 450,
+    });
+    this.peds.update(this.clock, this.blockers(scared), {
+      x: me.x,
+      y: me.y,
+      r: 250,
+    });
+    this.parked.forEach((p) =>
+      stepCar(
+        this.world,
+        CARS[p.model],
+        p.s,
+        { throttle: 0, steer: 0, handbrake: true },
+        dt,
+      ),
+    );
     // the police
     const cam = new THREE.Vector3();
     this.camera.getWorldDirection(cam);
@@ -487,11 +569,20 @@ class Game implements GameHandle {
       live ? dt : 0,
       this.clock,
       this.wanted.stars,
-      { x: me.x, y: me.y, z: me.z, driving: this.mode === "drive", speed: this.speed(), helpless: this.life !== "ok" },
+      {
+        x: me.x,
+        y: me.y,
+        z: me.z,
+        driving: this.mode === "drive",
+        speed: this.speed(),
+        helpless: this.life !== "ok",
+      },
       { x: me.x, y: me.y, dirX: cam.x, dirY: -cam.z },
     );
-    for (const s of frame.shots) this.copShot(s.from, s.to, s.hit, s.weapon, s.damage);
-    if (frame.cuffing && this.life === "ok" && this.wanted.stars > 0) this.goOut("busted", "busted");
+    for (const s of frame.shots)
+      this.copShot(s.from, s.to, s.hit, s.weapon, s.damage);
+    if (frame.cuffing && this.life === "ok" && this.wanted.stars > 0)
+      this.goOut("busted", "busted");
     if (this.wanted.update(live ? dt : 0, frame.sees)) {
       this.police.standDown();
       this.hud.toast("You lost them.");
@@ -499,7 +590,14 @@ class Game implements GameHandle {
     this.audio.setSiren(frame.nearestSiren);
     if (this.mode === "drive" && this.car) {
       const sp = Math.abs(carSpeed(this.car));
-      this.audio.setEngine(true, Math.min(1, sp / CARS[this.carModel].maxSpeed + Math.abs(c.throttle) * 0.15), CARS[this.carModel].kind === "cart");
+      this.audio.setEngine(
+        true,
+        Math.min(
+          1,
+          sp / CARS[this.carModel].maxSpeed + Math.abs(c.throttle) * 0.15,
+        ),
+        CARS[this.carModel].kind === "cart",
+      );
     } else this.audio.setEngine(false, 0);
     this.updatePickups(dt);
     this.effects.update(dt);
@@ -516,14 +614,23 @@ class Game implements GameHandle {
         this.route = null;
         this.hud.toast("You've arrived.");
       } else if (this.routeAge > 2) {
-        this.route = planRoute(this.world, me.x, me.y, this.waypoint.x, this.waypoint.y);
+        this.route = planRoute(
+          this.world,
+          me.x,
+          me.y,
+          this.waypoint.x,
+          this.waypoint.y,
+        );
         this.routeAge = 0;
       }
     }
     this.placeTimer -= dt;
     if (this.placeTimer <= 0) {
       this.placeTimer = 0.5;
-      this.hud.place(this.world.districtAt(me.x, me.y), this.world.streetAt(me.x, me.y));
+      this.hud.place(
+        this.world.districtAt(me.x, me.y),
+        this.world.streetAt(me.x, me.y),
+      );
     }
   }
 
@@ -536,16 +643,27 @@ class Game implements GameHandle {
     if (this.mode === "drive" && this.car) {
       const spec = CARS[this.carModel];
       const hpBefore = this.car.hp;
-      const r = stepCar(this.world, spec, this.car, this.life === "ok" ? { throttle: c.throttle, steer: c.steer, handbrake: c.handbrake } : { throttle: 0, steer: 0, handbrake: true }, dt);
+      const r = stepCar(
+        this.world,
+        spec,
+        this.car,
+        this.life === "ok"
+          ? { throttle: c.throttle, steer: c.steer, handbrake: c.handbrake }
+          : { throttle: 0, steer: 0, handbrake: true },
+        dt,
+      );
       this.carSpin += (carSpeed(this.car) * dt) / 0.36;
       if (r.impact > 6) this.audio.crash(r.impact);
       if (r.impact > 18) this.hurt((r.impact - 18) * 2.5, "car");
       this.collideCar(spec, this.car);
       if (this.car.sunk && this.car.hp > 0) {
         this.car.hp = 0;
-        this.hud.toast("Your car's in the lake. Press F to swim out (and mind the gators).");
+        this.hud.toast(
+          "Your car's in the lake. Press F to swim out (and mind the gators).",
+        );
       }
-      if (hpBefore > 0 && this.car.hp <= 0 && !this.car.sunk) this.hud.toast("That car's done for.");
+      if (hpBefore > 0 && this.car.hp <= 0 && !this.car.sunk)
+        this.hud.toast("That car's done for.");
       return;
     }
     if (this.mode === "ride") {
@@ -562,8 +680,19 @@ class Game implements GameHandle {
     const mx = fx * f + fy * r;
     const my = fy * f - fx * r;
     const wasAir = !this.walker.onGround;
-    if (!this.walker.onGround) this.airVz = Math.min(this.airVz, this.walker.vz);
-    stepWalker(this.world, this.walker, { mx, my, run: c.run && this.life === "ok" && !this.aiming, jump: c.jump && this.life === "ok" }, dt);
+    if (!this.walker.onGround)
+      this.airVz = Math.min(this.airVz, this.walker.vz);
+    stepWalker(
+      this.world,
+      this.walker,
+      {
+        mx,
+        my,
+        run: c.run && this.life === "ok" && !this.aiming,
+        jump: c.jump && this.life === "ok",
+      },
+      dt,
+    );
     // a bad fall
     if (wasAir && this.walker.onGround) {
       if (this.airVz < -12) this.hurt((-this.airVz - 12) * 9, "fall");
@@ -583,7 +712,8 @@ class Game implements GameHandle {
       if (!t.visible) continue;
       const dx = s.x - t.x;
       const dy = s.y - t.y;
-      if (Math.abs(dx) > 8 || Math.abs(dy) > 8 || Math.abs(s.z - t.z) > 2) continue;
+      if (Math.abs(dx) > 8 || Math.abs(dy) > 8 || Math.abs(s.z - t.z) > 2)
+        continue;
       const d = Math.hypot(dx, dy);
       const min = spec.wid / 2 + CARS[t.model].wid / 2 + 0.6;
       if (d < min && d > 0.01) this.bounce(s, dx / d, dy / d, min - d, 1.4);
@@ -607,9 +737,16 @@ class Game implements GameHandle {
       for (const p of this.peds.movers) {
         if (!p.visible || this.peds.isDown(p.id)) continue;
         if (Math.abs(p.x - s.x) > 6 || Math.abs(p.y - s.y) > 6) continue;
-        if (circles.some((c) => Math.hypot(c.x - p.x, c.y - p.y) < c.r + 0.35)) {
+        if (
+          circles.some((c) => Math.hypot(c.x - p.x, c.y - p.y) < c.r + 0.35)
+        ) {
           const hard = Math.abs(sp) > 10;
-          this.downPed(p.id, hard ? "down" : "ko", Math.cos(s.heading) * Math.sign(sp), Math.sin(s.heading) * Math.sign(sp));
+          this.downPed(
+            p.id,
+            hard ? "down" : "ko",
+            Math.cos(s.heading) * Math.sign(sp),
+            Math.sin(s.heading) * Math.sign(sp),
+          );
           if (hard) this.effects.roadSplat(p.x, p.y, p.z);
           this.audio.punch();
           this.crime(hard ? "downed" : "runOver", false);
@@ -617,14 +754,30 @@ class Game implements GameHandle {
       }
       for (const cop of this.police.cops) {
         if (cop.state !== "foot") continue;
-        if (circles.some((c) => Math.hypot(c.x - cop.w.x, c.y - cop.w.y) < c.r + 0.35)) {
-          this.hurtCop(cop, Math.abs(sp) > 10 ? 200 : 100, Math.abs(sp) > 10, Math.cos(s.heading), Math.sin(s.heading));
+        if (
+          circles.some(
+            (c) => Math.hypot(c.x - cop.w.x, c.y - cop.w.y) < c.r + 0.35,
+          )
+        ) {
+          this.hurtCop(
+            cop,
+            Math.abs(sp) > 10 ? 200 : 100,
+            Math.abs(sp) > 10,
+            Math.cos(s.heading),
+            Math.sin(s.heading),
+          );
         }
       }
     }
   }
 
-  private bounce(s: CarState, nx: number, ny: number, push: number, k: number): number {
+  private bounce(
+    s: CarState,
+    nx: number,
+    ny: number,
+    push: number,
+    k: number,
+  ): number {
     s.x += nx * push;
     s.y += ny * push;
     const vn = s.vx * nx + s.vy * ny;
@@ -638,44 +791,88 @@ class Game implements GameHandle {
     return 0;
   }
 
-  private blockers(scared?: { x: number; y: number } | null): { x: number; y: number; r: number }[] {
+  private blockers(
+    scared?: { x: number; y: number } | null,
+  ): { x: number; y: number; r: number }[] {
     const me = this.position();
     const out = [{ x: me.x, y: me.y, r: this.mode === "drive" ? 2.2 : 0.6 }];
     for (const p of this.parked) out.push({ x: p.s.x, y: p.s.y, r: 2.2 });
     for (const c of this.police.cars) out.push({ x: c.s.x, y: c.s.y, r: 2.2 });
-    for (const r of this.remotes) out.push({ x: r.s.x, y: r.s.y, r: r.s.mode === NetMode.Drive ? 2.2 : 0.6 });
-    for (const e of this.remoteEnts) if (carEnt(e.kind)) out.push({ x: e.x, y: e.y, r: 2.2 });
+    for (const r of this.remotes)
+      out.push({
+        x: r.s.x,
+        y: r.s.y,
+        r: r.s.mode === NetMode.Drive ? 2.2 : 0.6,
+      });
+    for (const e of this.remoteEnts)
+      if (carEnt(e.kind)) out.push({ x: e.x, y: e.y, r: 2.2 });
     // wrecked traffic stays where it stopped: others wait behind it
-    for (const t of this.traffic.movers) if (t.visible && this.traffic.isDown(t.id)) out.push({ x: t.x, y: t.y, r: 2.2 });
+    for (const t of this.traffic.movers)
+      if (t.visible && this.traffic.isDown(t.id))
+        out.push({ x: t.x, y: t.y, r: 2.2 });
     // a gunfight: everyone near freezes (a ring of blockers)
     if (scared) {
-      for (let a = 0; a < 8; a++) out.push({ x: scared.x + Math.cos(a) * 12, y: scared.y + Math.sin(a) * 12, r: 30 });
+      for (let a = 0; a < 8; a++)
+        out.push({
+          x: scared.x + Math.cos(a) * 12,
+          y: scared.y + Math.sin(a) * 12,
+          r: 30,
+        });
     }
     return out;
   }
 
   private position(): { x: number; y: number; z: number; heading: number } {
-    if (this.mode === "drive" && this.car) return { x: this.car.x, y: this.car.y, z: this.car.z, heading: this.car.heading };
+    if (this.mode === "drive" && this.car)
+      return {
+        x: this.car.x,
+        y: this.car.y,
+        z: this.car.z,
+        heading: this.car.heading,
+      };
     if (this.mode === "ride") {
       const r = this.remote(this.rideWith);
       if (r) return { x: r.s.x, y: r.s.y, z: r.s.z, heading: r.s.h };
     }
-    return { x: this.walker.x, y: this.walker.y, z: this.walker.z, heading: this.walker.heading };
+    return {
+      x: this.walker.x,
+      y: this.walker.y,
+      z: this.walker.z,
+      heading: this.walker.heading,
+    };
   }
 
   // ---------------------------------------------------------- cars
 
-  private nearestCar(): { kind: "traffic" | "parked" | "cop"; id: number; d: number } | null {
+  private nearestCar(): {
+    kind: "traffic" | "parked" | "cop";
+    id: number;
+    d: number;
+  } | null {
     const me = this.walker;
-    let best: { kind: "traffic" | "parked" | "cop"; id: number; d: number } | null = null;
-    const consider = (kind: "traffic" | "parked" | "cop", id: number, x: number, y: number, z: number) => {
+    let best: {
+      kind: "traffic" | "parked" | "cop";
+      id: number;
+      d: number;
+    } | null = null;
+    const consider = (
+      kind: "traffic" | "parked" | "cop",
+      id: number,
+      x: number,
+      y: number,
+      z: number,
+    ) => {
       const d = Math.hypot(x - me.x, y - me.y);
-      if (d < 4.5 && Math.abs(z - me.z) < 2 && (!best || d < best.d)) best = { kind, id, d };
+      if (d < 4.5 && Math.abs(z - me.z) < 2 && (!best || d < best.d))
+        best = { kind, id, d };
     };
-    for (const t of this.traffic.movers) if (t.visible) consider("traffic", t.id, t.x, t.y, t.z);
+    for (const t of this.traffic.movers)
+      if (t.visible) consider("traffic", t.id, t.x, t.y, t.z);
     for (const p of this.parked) consider("parked", p.id, p.s.x, p.s.y, p.s.z);
     for (const c of this.police.cars) {
-      const crewIn = this.police.cops.some((p) => p.car === c.id && p.state === "car");
+      const crewIn = this.police.cops.some(
+        (p) => p.car === c.id && p.state === "car",
+      );
       if (!crewIn) consider("cop", c.id, c.s.x, c.s.y, c.s.z);
     }
     return best;
@@ -688,7 +885,11 @@ class Game implements GameHandle {
     }
     // a friend's car: hop in and ride along
     if (this.mode === "foot") {
-      const friend = this.remotes.find((r) => r.s.mode === NetMode.Drive && Math.hypot(r.s.x - this.walker.x, r.s.y - this.walker.y) < 4.5);
+      const friend = this.remotes.find(
+        (r) =>
+          r.s.mode === NetMode.Drive &&
+          Math.hypot(r.s.x - this.walker.x, r.s.y - this.walker.y) < 4.5,
+      );
       if (friend) {
         this.mode = "ride";
         this.rideWith = friend.pid;
@@ -707,9 +908,21 @@ class Game implements GameHandle {
       const lx = -Math.sin(c.heading);
       const ly = Math.cos(c.heading);
       const spec = CARS[this.carModel];
-      this.walker = newWalker(c.x + lx * (spec.wid / 2 + 0.7), c.y + ly * (spec.wid / 2 + 0.7), c.z, c.heading);
+      this.walker = newWalker(
+        c.x + lx * (spec.wid / 2 + 0.7),
+        c.y + ly * (spec.wid / 2 + 0.7),
+        c.z,
+        c.heading,
+      );
       if (!c.sunk || this.carQuestId) {
-        this.parked.push({ id: this.nextParkedId++, model: this.carModel, color: this.carColor, s: c, spin: this.carSpin, questId: this.carQuestId ?? undefined });
+        this.parked.push({
+          id: this.nextParkedId++,
+          model: this.carModel,
+          color: this.carColor,
+          s: c,
+          spin: this.carSpin,
+          questId: this.carQuestId ?? undefined,
+        });
         this.trimParked();
       }
       this.car = null;
@@ -734,7 +947,9 @@ class Game implements GameHandle {
       this.carColor = t.color;
       this.carQuestId = null;
       // a carjacking, if an officer's looking
-      const copNear = this.police.cops.some((p) => Math.hypot(p.w.x - t.x, p.w.y - t.y) < 50 && p.state !== "down");
+      const copNear = this.police.cops.some(
+        (p) => Math.hypot(p.w.x - t.x, p.w.y - t.y) < 50 && p.state !== "down",
+      );
       this.crime("carjack", copNear);
     } else if (near.kind === "parked") {
       const i = this.parked.findIndex((p) => p.id === near.id);
@@ -763,7 +978,8 @@ class Game implements GameHandle {
     const g = this.golf;
     if (!g || g.active || this.mode !== "foot") return false;
     const w = this.walker;
-    const inv = g.invite && g.invite.until > performance.now() ? g.invite : null;
+    const inv =
+      g.invite && g.invite.until > performance.now() ? g.invite : null;
     if (inv && (g.nearStart(w.x, w.y) || g.nearPond(w.x, w.y))) {
       g.start(inv.mode, inv.from);
       return true;
@@ -783,12 +999,15 @@ class Game implements GameHandle {
   private golfPrompt(): string {
     const g = this.golf;
     if (!g) return "";
-    if (g.active) return `<kbd>LMB</kbd>Hold to putt · <kbd>E</kbd>Quit the round`;
+    if (g.active)
+      return `<kbd>LMB</kbd>Hold to putt · <kbd>E</kbd>Quit the round`;
     if (this.mode !== "foot") return "";
     const w = this.walker;
-    const inv = g.invite && g.invite.until > performance.now() ? g.invite : null;
+    const inv =
+      g.invite && g.invite.until > performance.now() ? g.invite : null;
     const near = g.nearStart(w.x, w.y);
-    if (inv && (near || g.nearPond(w.x, w.y))) return `<kbd>E</kbd>Join ${this.net?.names.get(inv.from) ?? "a friend"}'s round (${inv.mode === "coop" ? "co-op" : "versus"}, $8)`;
+    if (inv && (near || g.nearPond(w.x, w.y)))
+      return `<kbd>E</kbd>Join ${this.net?.names.get(inv.from) ?? "a friend"}'s round (${inv.mode === "coop" ? "co-op" : "versus"}, $8)`;
     if (near) return `<kbd>E</kbd>Play Bongo River Golf`;
     if (g.nearPond(w.x, w.y)) return `<kbd>E</kbd>Feed the baby gators ($1)`;
     return "";
@@ -818,7 +1037,12 @@ class Game implements GameHandle {
   /** E: pick up a downed friend. */
   private interact(): void {
     if (this.mode !== "foot") return;
-    const f = this.remotes.find((r) => r.s.mode === NetMode.Down && (r.s.flags & FLAG.bleeding) !== 0 && Math.hypot(r.s.x - this.walker.x, r.s.y - this.walker.y) < 2.5);
+    const f = this.remotes.find(
+      (r) =>
+        r.s.mode === NetMode.Down &&
+        (r.s.flags & FLAG.bleeding) !== 0 &&
+        Math.hypot(r.s.x - this.walker.x, r.s.y - this.walker.y) < 2.5,
+    );
     if (f) {
       this.sendEvent({ k: "revive", to: f.pid });
       this.hud.toast(`You pick ${f.name} up.`, 3);
@@ -853,16 +1077,21 @@ class Game implements GameHandle {
     const owned = this.owned();
     const downed = this.life === "downed";
     if (!downed) {
-      if (c.weaponSlot && owned.includes(c.weaponSlot - 1)) this.weapon = c.weaponSlot - 1;
+      if (c.weaponSlot && owned.includes(c.weaponSlot - 1))
+        this.weapon = c.weaponSlot - 1;
       if (c.weaponNext || c.weaponPrev) {
         const i = owned.indexOf(this.weapon);
-        this.weapon = owned[(i + (c.weaponNext ? 1 : owned.length - 1)) % owned.length];
+        this.weapon =
+          owned[(i + (c.weaponNext ? 1 : owned.length - 1)) % owned.length];
         this.reloadT = 0;
       }
     } else if (this.weapon !== 2 && owned.includes(2)) this.weapon = 2;
     const w = WEAPONS[this.weapon];
     const a = this.ammo.get(this.weapon)!;
-    this.aiming = (this.mode === "foot" || this.mode === "ride") && (c.aim || this.forceAim || (downed && c.fire)) && !w.melee;
+    this.aiming =
+      (this.mode === "foot" || this.mode === "ride") &&
+      (c.aim || this.forceAim || (downed && c.fire)) &&
+      !w.melee;
     if (this.mode === "drive") return;
     if (this.mode === "ride" && w.melee) return;
     if (downed && (w.melee || this.weapon !== 2)) return;
@@ -927,11 +1156,18 @@ class Game implements GameHandle {
   /** A gunshot from the player, through the crosshair. */
   private fire(weapon: number): void {
     const w = WEAPONS[weapon];
-    const me = this.mode === "ride" ? { ...this.position(), heading: this.camYaw } : this.walker;
+    const me =
+      this.mode === "ride"
+        ? { ...this.position(), heading: this.camYaw }
+        : this.walker;
     const origin = this.toGame(this.camera.position);
     const look = new THREE.Vector3();
     this.camera.getWorldDirection(look);
-    const muzzleV = toV3(me.x + Math.cos(me.heading) * 0.6 - Math.sin(me.heading) * -0.25, me.y + Math.sin(me.heading) * 0.6 + Math.cos(me.heading) * -0.25, me.z + (this.life === "downed" ? 0.4 : 1.42));
+    const muzzleV = toV3(
+      me.x + Math.cos(me.heading) * 0.6 - Math.sin(me.heading) * -0.25,
+      me.y + Math.sin(me.heading) * 0.6 + Math.cos(me.heading) * -0.25,
+      me.z + (this.life === "downed" ? 0.4 : 1.42),
+    );
     const skip = this.camera.position.distanceTo(toV3(me.x, me.y, me.z + 1.4));
     const spreadK = this.aiming ? 1 : 2.5;
     this.audio.gunshot(weapon);
@@ -944,9 +1180,25 @@ class Game implements GameHandle {
       const dir = { x: d.x, y: -d.z, z: d.y };
       const max = w.range + skip;
       const hit = this.shootRay(origin, dir, max, skip);
-      const end = hit ? hit.point : { x: origin.x + dir.x * max, y: origin.y + dir.y * max, z: origin.z + dir.z * max };
+      const end = hit
+        ? hit.point
+        : {
+            x: origin.x + dir.x * max,
+            y: origin.y + dir.y * max,
+            z: origin.z + dir.z * max,
+          };
       this.effects.shot(muzzleV, toV3(end.x, end.y, end.z), k === 0);
-      if (k === 0) this.sendEvent({ k: "shot", w: weapon, x: me.x, y: me.y, z: me.z + 1.4, tx: end.x, ty: end.y, tz: end.z });
+      if (k === 0)
+        this.sendEvent({
+          k: "shot",
+          w: weapon,
+          x: me.x,
+          y: me.y,
+          z: me.z + 1.4,
+          tx: end.x,
+          ty: end.y,
+          tz: end.z,
+        });
       if (hit) this.applyHit(hit, dir, w.damage, weapon);
     }
     this.scare = { x: me.x, y: me.y, until: this.clock + 8 };
@@ -958,38 +1210,71 @@ class Game implements GameHandle {
   }
 
   /** The first thing a ray hits: a person (city, police), a car, a wall. */
-  private shootRay(
-    o: Vec,
-    d: Vec,
-    max: number,
-    skip: number,
-  ): RayHit | null {
+  private shootRay(o: Vec, d: Vec, max: number, skip: number): RayHit | null {
     let best: RayHit | null = null;
-    const at = (t: number): Vec => ({ x: o.x + d.x * t, y: o.y + d.y * t, z: o.z + d.z * t });
+    const at = (t: number): Vec => ({
+      x: o.x + d.x * t,
+      y: o.y + d.y * t,
+      z: o.z + d.z * t,
+    });
     const wh = rayWorld(this.world, o, d, max);
-    if (wh && wh.dist > skip) best = { kind: "world", dist: wh.dist, point: wh.point, normal: wh.normal, ground: wh.ground };
+    if (wh && wh.dist > skip)
+      best = {
+        kind: "world",
+        dist: wh.dist,
+        point: wh.point,
+        normal: wh.normal,
+        ground: wh.ground,
+      };
     const limit = () => best?.dist ?? max;
     for (const p of this.peds.movers) {
       if (!p.visible) continue;
       if (Math.abs(p.x - o.x) > max || Math.abs(p.y - o.y) > max) continue;
-      const [a, b, r] = personCapsule(p.x, p.y, p.z, this.peds.isDown(p.id), p.heading);
+      const [a, b, r] = personCapsule(
+        p.x,
+        p.y,
+        p.z,
+        this.peds.isDown(p.id),
+        p.heading,
+      );
       const t = rayCapsule(o, d, a, b, r);
-      if (t !== null && t > skip && t < limit()) best = { kind: "ped", id: p.id, dist: t, point: at(t + 0.15) };
+      if (t !== null && t > skip && t < limit())
+        best = { kind: "ped", id: p.id, dist: t, point: at(t + 0.15) };
     }
     const cop = this.police.raycast(o, d, limit());
-    if (cop && cop.dist > skip) best = { kind: "cop", cop: cop.cop, dist: cop.dist, point: at(cop.dist + 0.15) };
+    if (cop && cop.dist > skip)
+      best = {
+        kind: "cop",
+        cop: cop.cop,
+        dist: cop.dist,
+        point: at(cop.dist + 0.15),
+      };
     // the others in the room, and the police they run
     for (const r of this.remotes) {
       if (r.s.mode === NetMode.Drive || r.s.mode === NetMode.Ride) continue;
-      const [a, b, rad] = personCapsule(r.s.x, r.s.y, r.s.z, r.s.mode === NetMode.Down, r.s.h);
+      const [a, b, rad] = personCapsule(
+        r.s.x,
+        r.s.y,
+        r.s.z,
+        r.s.mode === NetMode.Down,
+        r.s.h,
+      );
       const t = rayCapsule(o, d, a, b, rad);
-      if (t !== null && t > skip && t < limit()) best = { kind: "player", pid: r.pid, dist: t, point: at(t + 0.15) };
+      if (t !== null && t > skip && t < limit())
+        best = { kind: "player", pid: r.pid, dist: t, point: at(t + 0.15) };
     }
     for (const e of this.remoteEnts) {
       if (e.kind !== EntKind.CopFoot || e.hp <= 0) continue;
       const [a, b, rad] = personCapsule(e.x, e.y, e.z, false, e.h);
       const t = rayCapsule(o, d, a, b, rad);
-      if (t !== null && t > skip && t < limit()) best = { kind: "rent", owner: e.owner, id: e.id, dist: t, point: at(t + 0.15) };
+      if (t !== null && t > skip && t < limit())
+        best = {
+          kind: "rent",
+          owner: e.owner,
+          id: e.id,
+          dist: t,
+          point: at(t + 0.15),
+        };
     }
     // cars, as a sphere each (good enough for sparks)
     const carsAt: { x: number; y: number; z: number }[] = [
@@ -1001,8 +1286,15 @@ class Game implements GameHandle {
     ];
     for (const c of carsAt) {
       if (Math.abs(c.x - o.x) > max || Math.abs(c.y - o.y) > max) continue;
-      const t = rayCapsule(o, d, { x: c.x, y: c.y, z: c.z + 0.6 }, { x: c.x, y: c.y, z: c.z + 1.0 }, 1.5);
-      if (t !== null && t > skip && t < limit()) best = { kind: "car", x: c.x, y: c.y, dist: t, point: at(t) };
+      const t = rayCapsule(
+        o,
+        d,
+        { x: c.x, y: c.y, z: c.z + 0.6 },
+        { x: c.x, y: c.y, z: c.z + 1.0 },
+        1.5,
+      );
+      if (t !== null && t > skip && t < limit())
+        best = { kind: "car", x: c.x, y: c.y, dist: t, point: at(t) };
     }
     return best;
   }
@@ -1016,7 +1308,10 @@ class Game implements GameHandle {
     const p3 = toV3(hit.point.x, hit.point.y, hit.point.z);
     const d3 = new THREE.Vector3(dir.x, dir.z, -dir.y);
     if (hit.kind === "world") {
-      this.effects.impact(p3, new THREE.Vector3(hit.normal.x, hit.normal.z, -hit.normal.y));
+      this.effects.impact(
+        p3,
+        new THREE.Vector3(hit.normal.x, hit.normal.z, -hit.normal.y),
+      );
       return;
     }
     if (hit.kind === "car") {
@@ -1025,7 +1320,13 @@ class Game implements GameHandle {
     }
     // a person: blood (or dust), on the ground and the wall behind
     const behind = rayWorld(this.world, hit.point, dir, 3);
-    const wall = behind && !behind.ground ? { p: toV3(behind.point.x, behind.point.y, behind.point.z), n: new THREE.Vector3(behind.normal.x, 0, -behind.normal.y) } : null;
+    const wall =
+      behind && !behind.ground
+        ? {
+            p: toV3(behind.point.x, behind.point.y, behind.point.z),
+            n: new THREE.Vector3(behind.normal.x, 0, -behind.normal.y),
+          }
+        : null;
     const groundY = this.world.surface(hit.point.x, hit.point.y, hit.point.z).h;
     if (WEAPONS[weapon].bleeds) this.effects.hitPerson(p3, d3, groundY, wall);
     if (hit.kind === "player") {
@@ -1050,24 +1351,39 @@ class Game implements GameHandle {
   }
 
   /** Someone in the city goes down: knocked out (gets up) or for good. */
-  private downPed(id: number, how: "ko" | "down", dx: number, dy: number): void {
+  private downPed(
+    id: number,
+    how: "ko" | "down",
+    dx: number,
+    dy: number,
+  ): void {
     const until = this.clock + (how === "ko" ? 22 : BODY_SECONDS);
     this.peds.knock(id, until, how === "ko");
     const p = this.peds.movers[id];
     // which way they fall: away from the hit
-    const back = Math.cos(p.heading) * dx + Math.sin(p.heading) * dy > 0 ? -1 : 1;
+    const back =
+      Math.cos(p.heading) * dx + Math.sin(p.heading) * dy > 0 ? -1 : 1;
     this.pedFall.set(id, { t0: this.clock, dir: back });
     if (how === "down") setTimeout(() => this.effects.pool(p.x, p.y, p.z), 600);
     this.pedHp.delete(id);
     this.sendEvent({ k: "npcDown", who: "ped", id, until, up: how === "ko" });
   }
 
-  private hurtCop(cop: Cop, damage: number, gun: boolean, dx: number, dy: number): void {
+  private hurtCop(
+    cop: Cop,
+    damage: number,
+    gun: boolean,
+    dx: number,
+    dy: number,
+  ): void {
     if (cop.state === "down") return;
     cop.hp -= damage;
     this.crime("hitCop", true);
     if (cop.hp <= 0) {
-      const back = Math.cos(cop.w.heading) * dx + Math.sin(cop.w.heading) * dy > 0 ? -1 : 1;
+      const back =
+        Math.cos(cop.w.heading) * dx + Math.sin(cop.w.heading) * dy > 0
+          ? -1
+          : 1;
       cop.fallDir = back;
       cop.downAt = this.clock;
       if (gun) {
@@ -1082,18 +1398,37 @@ class Game implements GameHandle {
   }
 
   /** An officer's shot (or swing, or taser) at the player. */
-  private copShot(from: Vec, to: Vec, hit: boolean, weapon: number, damage: number): void {
+  private copShot(
+    from: Vec,
+    to: Vec,
+    hit: boolean,
+    weapon: number,
+    damage: number,
+  ): void {
     const me = this.position();
     const dist = Math.hypot(from.x - me.x, from.y - me.y);
     if (weapon !== 0) {
       this.audio.gunshot(weapon, dist);
-      if (weapon !== 5) this.effects.shot(toV3(from.x, from.y, from.z), toV3(to.x, to.y, to.z), true);
+      if (weapon !== 5)
+        this.effects.shot(
+          toV3(from.x, from.y, from.z),
+          toV3(to.x, to.y, to.z),
+          true,
+        );
     } else this.audio.punch(dist);
     if (!hit) {
       if (weapon !== 0 && weapon !== 5) {
-        const dir = norm({ x: to.x - from.x, y: to.y - from.y, z: to.z - from.z });
+        const dir = norm({
+          x: to.x - from.x,
+          y: to.y - from.y,
+          z: to.z - from.z,
+        });
         const wh = rayWorld(this.world, to, dir, 15);
-        if (wh) this.effects.impact(toV3(wh.point.x, wh.point.y, wh.point.z), new THREE.Vector3(wh.normal.x, wh.normal.z, -wh.normal.y));
+        if (wh)
+          this.effects.impact(
+            toV3(wh.point.x, wh.point.y, wh.point.z),
+            new THREE.Vector3(wh.normal.x, wh.normal.z, -wh.normal.y),
+          );
       }
       return;
     }
@@ -1113,21 +1448,31 @@ class Game implements GameHandle {
     }
     const dir = norm({ x: to.x - from.x, y: to.y - from.y, z: to.z - from.z });
     const p3 = toV3(me.x, me.y, me.z + 1.2);
-    this.effects.hitPerson(p3, new THREE.Vector3(dir.x, dir.z, -dir.y), me.z, null);
-    this.fallDir = Math.cos(me.heading) * dir.x + Math.sin(me.heading) * dir.y > 0 ? -1 : 1;
+    this.effects.hitPerson(
+      p3,
+      new THREE.Vector3(dir.x, dir.z, -dir.y),
+      me.z,
+      null,
+    );
+    this.fallDir =
+      Math.cos(me.heading) * dir.x + Math.sin(me.heading) * dir.y > 0 ? -1 : 1;
     this.hurt(damage, "gun");
   }
 
   private crime(kind: Crime, copSaw: boolean): void {
     const before = this.wanted.stars;
     const after = this.wanted.crime(kind, copSaw);
-    if (after > before && before === 0) this.hud.toast("The police are after you.", 3);
+    if (after > before && before === 0)
+      this.hud.toast("The police are after you.", 3);
   }
 
   // ---------------------------------------------------------- life
 
   /** Damage to the player, and what it does. */
-  private hurt(damage: number, kind: "gun" | "melee" | "taser" | "car" | "fall"): void {
+  private hurt(
+    damage: number,
+    kind: "gun" | "melee" | "taser" | "car" | "fall",
+  ): void {
     if (this.life === "out" || this.life === "ko") return;
     if (this.life === "downed") {
       if (kind === "gun" || kind === "car") {
@@ -1146,7 +1491,11 @@ class Game implements GameHandle {
       this.life = "downed";
       this.lifeT = BLEED_SECONDS;
       this.downDamage = 0;
-      if (this.settings.blood) setTimeout(() => this.effects.pool(this.walker.x, this.walker.y, this.walker.z), 500);
+      if (this.settings.blood)
+        setTimeout(
+          () => this.effects.pool(this.walker.x, this.walker.y, this.walker.z),
+          500,
+        );
     } else if (kind === "taser" && this.wanted.stars > 0) {
       this.life = "ko";
       this.lifeT = 2;
@@ -1163,8 +1512,20 @@ class Game implements GameHandle {
   private enterOrExitForce(): void {
     if (!this.car) return;
     const c = this.car;
-    this.walker = newWalker(c.x - Math.sin(c.heading) * 1.8, c.y + Math.cos(c.heading) * 1.8, c.z, c.heading);
-    this.parked.push({ id: this.nextParkedId++, model: this.carModel, color: this.carColor, s: c, spin: this.carSpin, questId: this.carQuestId ?? undefined });
+    this.walker = newWalker(
+      c.x - Math.sin(c.heading) * 1.8,
+      c.y + Math.cos(c.heading) * 1.8,
+      c.z,
+      c.heading,
+    );
+    this.parked.push({
+      id: this.nextParkedId++,
+      model: this.carModel,
+      color: this.carColor,
+      s: c,
+      spin: this.carSpin,
+      questId: this.carQuestId ?? undefined,
+    });
     this.trimParked();
     this.car = null;
     this.carQuestId = null;
@@ -1175,27 +1536,48 @@ class Game implements GameHandle {
     if (this.life === "ok") {
       this.hud.center("");
       // slowly back up to full when nobody's after you
-      if (this.wanted.stars === 0 && this.hp < MAX_HP) this.hp = Math.min(MAX_HP, this.hp + dt * 0.8);
+      if (this.wanted.stars === 0 && this.hp < MAX_HP)
+        this.hp = Math.min(MAX_HP, this.hp + dt * 0.8);
       return;
     }
     this.lifeT -= dt;
     if (this.life === "ko") {
-      this.hud.center(`<h2>Knocked out</h2><p>${Math.max(0, Math.ceil(this.lifeT))}</p>`);
+      this.hud.center(
+        `<h2>Knocked out</h2><p>${Math.max(0, Math.ceil(this.lifeT))}</p>`,
+      );
       if (this.lifeT <= 0) {
-        if (this.goOutLater === "busted" || (this.wanted.stars > 0 && this.police.cops.some((p) => p.state === "foot" && Math.hypot(p.w.x - this.walker.x, p.w.y - this.walker.y) < 12))) {
+        if (
+          this.goOutLater === "busted" ||
+          (this.wanted.stars > 0 &&
+            this.police.cops.some(
+              (p) =>
+                p.state === "foot" &&
+                Math.hypot(p.w.x - this.walker.x, p.w.y - this.walker.y) < 12,
+            ))
+        ) {
           this.goOutLater = null;
           this.goOut("busted", "busted");
           return;
         }
         // you come to where you fell, a little lighter
-        const lifted = Math.min(this.money, 20 + Math.floor(Math.random() * 100));
+        const lifted = Math.min(
+          this.money,
+          20 + Math.floor(Math.random() * 100),
+        );
         this.money -= lifted;
         this.life = "ok";
         this.hp = 35;
-        this.hud.toast(lifted > 0 ? `You come to. Someone lifted $${lifted} from your pockets.` : "You come to.", 5);
+        this.hud.toast(
+          lifted > 0
+            ? `You come to. Someone lifted $${lifted} from your pockets.`
+            : "You come to.",
+          5,
+        );
       }
     } else if (this.life === "downed") {
-      this.hud.center(`<h2>Down</h2><p>Bleeding out in ${Math.max(0, Math.ceil(this.lifeT))}s · a friend can pick you up · G to give up</p>`);
+      this.hud.center(
+        `<h2>Down</h2><p>Bleeding out in ${Math.max(0, Math.ceil(this.lifeT))}s · a friend can pick you up · G to give up</p>`,
+      );
       if (this.lifeT <= 0) this.goOut("hospital", "bled");
     }
   }
@@ -1208,14 +1590,28 @@ class Game implements GameHandle {
       this.cut.el.remove();
       this.cut = null;
     }
-    this.quests?.abandon(where === "hospital" ? "You ended up in hospital." : "You got busted.");
+    this.quests?.abandon(
+      where === "hospital" ? "You ended up in hospital." : "You got busted.",
+    );
     const me = this.position();
-    const ctx = { place: this.world.districtAt(me.x, me.y), car: this.mode === "drive" ? CARS[this.carModel].name : null, money: 0, stars: this.wanted.stars };
+    const ctx = {
+      place: this.world.districtAt(me.x, me.y),
+      car: this.mode === "drive" ? CARS[this.carModel].name : null,
+      money: 0,
+      stars: this.wanted.stars,
+    };
     // some cash, not all of it: a fee and a tenth of what you carry
-    const fee = Math.min(this.money, Math.round((where === "hospital" ? 200 : 150) + this.money * 0.1));
+    const fee = Math.min(
+      this.money,
+      Math.round((where === "hospital" ? 200 : 150) + this.money * 0.1),
+    );
     this.money -= fee;
-    const title = where === "hospital" ? "Mostly Regional Medical Center" : "Busted";
-    const sub = where === "hospital" ? `The deductible: $${fee}` : `Bail: $${fee}. They kept the guns.`;
+    const title =
+      where === "hospital" ? "Mostly Regional Medical Center" : "Busted";
+    const sub =
+      where === "hospital"
+        ? `The deductible: $${fee}`
+        : `Bail: $${fee}. They kept the guns.`;
     const news = headline(cause, ctx);
     if (this.mode === "drive") this.enterOrExitForce();
     this.fadeEl?.remove();
@@ -1228,7 +1624,8 @@ class Game implements GameHandle {
       this.wanted.clear();
       this.police.clear();
       if (where === "busted") {
-        for (const id of [...this.ammo.keys()]) if (id > 1) this.ammo.delete(id);
+        for (const id of [...this.ammo.keys()])
+          if (id > 1) this.ammo.delete(id);
         this.weapon = 0;
       }
       this.spawn(where === "hospital" ? "hospital" : "police_hq");
@@ -1257,17 +1654,26 @@ class Game implements GameHandle {
       p.back = 90;
       if (p.give < 0) {
         this.hp = MAX_HP;
-        this.hud.toast("A Two-Hand Sub from Grove Market. You feel whole again.", 3);
+        this.hud.toast(
+          "A Two-Hand Sub from Grove Market. You feel whole again.",
+          3,
+        );
         continue;
       }
       const w = WEAPONS[p.give];
       const a = this.ammo.get(p.give);
       if (a) a.spare += p.ammo;
-      else this.ammo.set(p.give, { mag: Math.min(w.mag, p.ammo), spare: Math.max(0, p.ammo - w.mag) });
-      this.hud.toast(w.mag ? `Picked up: ${w.name} (+${p.ammo})` : `Picked up: ${w.name}`, 3);
+      else
+        this.ammo.set(p.give, {
+          mag: Math.min(w.mag, p.ammo),
+          spare: Math.max(0, p.ammo - w.mag),
+        });
+      this.hud.toast(
+        w.mag ? `Picked up: ${w.name} (+${p.ammo})` : `Picked up: ${w.name}`,
+        3,
+      );
     }
   }
-
 
   // ---------------------------------------------------------- the room
 
@@ -1276,7 +1682,11 @@ class Game implements GameHandle {
     const solo = this.opts.join === "solo";
     const net = new Net();
     try {
-      const room = await net.connect(this.opts.token, solo ? "new" : this.opts.join, solo);
+      const room = await net.connect(
+        this.opts.token,
+        solo ? "new" : this.opts.join,
+        solo,
+      );
       this.net = net;
       this.seed = room.seed;
       this.clock = net.clock();
@@ -1294,7 +1704,14 @@ class Game implements GameHandle {
       };
       if (!room.solo) {
         history.replaceState(null, "", `/dorpu?room=${room.code}`);
-        setTimeout(() => this.hud.toast(`Room ${room.code}: friends join with this code (or this page's link).`, 8), 8500);
+        setTimeout(
+          () =>
+            this.hud.toast(
+              `Room ${room.code}: friends join with this code (or this page's link).`,
+              8,
+            ),
+          8500,
+        );
       }
     } catch (e) {
       net.close();
@@ -1344,7 +1761,10 @@ class Game implements GameHandle {
         if (this.life === "downed") {
           this.life = "ok";
           this.hp = 35;
-          this.hud.toast(`${this.net?.names.get(from) ?? "A friend"} picked you up.`, 4);
+          this.hud.toast(
+            `${this.net?.names.get(from) ?? "A friend"} picked you up.`,
+            4,
+          );
         }
         return;
       default:
@@ -1359,7 +1779,12 @@ class Game implements GameHandle {
     if (ent < 0) {
       if (spec.bleeds && this.mode === "foot") {
         const me = this.walker;
-        this.effects.hitPerson(toV3(me.x, me.y, me.z + 1.2), new THREE.Vector3(0, 0.2, 0), me.z, null);
+        this.effects.hitPerson(
+          toV3(me.x, me.y, me.z + 1.2),
+          new THREE.Vector3(0, 0.2, 0),
+          me.z,
+          null,
+        );
       }
       this.hurt(d, spec.melee ? "melee" : "gun");
       return;
@@ -1398,7 +1823,14 @@ class Game implements GameHandle {
       h: me.heading,
       vx: driving ? this.car!.vx : w.vx,
       vy: driving ? this.car!.vy : w.vy,
-      mode: this.life === "ko" || this.life === "downed" ? NetMode.Down : this.mode === "drive" ? NetMode.Drive : this.mode === "ride" ? NetMode.Ride : NetMode.Foot,
+      mode:
+        this.life === "ko" || this.life === "downed"
+          ? NetMode.Down
+          : this.mode === "drive"
+            ? NetMode.Drive
+            : this.mode === "ride"
+              ? NetMode.Ride
+              : NetMode.Foot,
       car: driving ? this.carModel : -1,
       color: driving ? this.carColor : 0,
       anim,
@@ -1412,18 +1844,72 @@ class Game implements GameHandle {
       steer: driving ? this.car!.steer : 0,
     };
     const e: NetEnt[] = [];
-    for (const c of this.police.cars) e.push([c.id, EntKind.CopCar, c.s.x, c.s.y, c.s.z, c.s.heading, c.siren ? 1 : 0, c.s.hp, 6, 0xf6f3ec]);
+    for (const c of this.police.cars)
+      e.push([
+        c.id,
+        EntKind.CopCar,
+        c.s.x,
+        c.s.y,
+        c.s.z,
+        c.s.heading,
+        c.siren ? 1 : 0,
+        c.s.hp,
+        6,
+        0xf6f3ec,
+      ]);
     for (const p of this.police.cops) {
       if (p.state === "car") continue;
       const down = p.state === "down" || p.state === "ko";
       const sp2 = Math.hypot(p.w.vx, p.w.vy);
-      e.push([p.id, EntKind.CopFoot, p.w.x, p.w.y, p.w.z, p.w.heading, down ? 99 : p.aiming ? Anim.Aim : sp2 > 4 ? Anim.Run : sp2 > 0.3 ? Anim.Walk : Anim.Idle, down ? 0 : p.hp, 0, p.look]);
+      e.push([
+        p.id,
+        EntKind.CopFoot,
+        p.w.x,
+        p.w.y,
+        p.w.z,
+        p.w.heading,
+        down
+          ? 99
+          : p.aiming
+            ? Anim.Aim
+            : sp2 > 4
+              ? Anim.Run
+              : sp2 > 0.3
+                ? Anim.Walk
+                : Anim.Idle,
+        down ? 0 : p.hp,
+        0,
+        p.look,
+      ]);
     }
-    for (const p of this.parked) e.push([p.id, p.questId ? EntKind.QuestCar : EntKind.Parked, p.s.x, p.s.y, p.s.z, p.s.heading, 0, p.s.hp, p.model, p.color]);
+    for (const p of this.parked)
+      e.push([
+        p.id,
+        p.questId ? EntKind.QuestCar : EntKind.Parked,
+        p.s.x,
+        p.s.y,
+        p.s.z,
+        p.s.heading,
+        0,
+        p.s.hp,
+        p.model,
+        p.color,
+      ]);
     const ball = this.golf?.myBall();
     if (ball) {
       const at = this.golf!.toWorld(ball.x, ball.y);
-      e.push([GOLF_BALL_ID, EntKind.GolfBall, at.x, at.y, 0.2, 0, ball.hole, 100, 0, 0]);
+      e.push([
+        GOLF_BALL_ID,
+        EntKind.GolfBall,
+        at.x,
+        at.y,
+        0.2,
+        0,
+        ball.hole,
+        100,
+        0,
+        0,
+      ]);
     }
     return { s, e };
   }
@@ -1437,7 +1923,12 @@ class Game implements GameHandle {
     const x = r ? r.s.x : this.walker.x;
     const y = r ? r.s.y : this.walker.y;
     const h = r ? r.s.h : this.walker.heading;
-    this.walker = newWalker(x + Math.sin(h) * 2, y - Math.cos(h) * 2, r ? r.s.z : this.walker.z, h);
+    this.walker = newWalker(
+      x + Math.sin(h) * 2,
+      y - Math.cos(h) * 2,
+      r ? r.s.z : this.walker.z,
+      h,
+    );
     this.mode = "foot";
     this.rideWith = 0;
   }
@@ -1458,34 +1949,86 @@ class Game implements GameHandle {
       world: this.world,
       hud: this.hud,
       dialogue: this.dialogue,
-      me: () => ({ ...this.position(), onFoot: this.mode === "foot" && this.life === "ok" }),
-      myCar: () => (this.mode === "drive" && this.car ? { questId: this.carQuestId, air: this.car.air } : null),
+      me: () => ({
+        ...this.position(),
+        onFoot: this.mode === "foot" && this.life === "ok",
+      }),
+      myCar: () =>
+        this.mode === "drive" && this.car
+          ? { questId: this.carQuestId, air: this.car.air }
+          : null,
       stars: () => this.wanted.stars,
       friends: () =>
         this.remotes.map((r) => ({
           x: r.s.x,
           y: r.s.y,
           // riding with us in our quest car counts as being in it
-          car: r.s.mode === NetMode.Ride && r.s.ride === this.net?.pid ? this.carQuestId : null,
+          car:
+            r.s.mode === NetMode.Ride && r.s.ride === this.net?.pid
+              ? this.carQuestId
+              : null,
           air: 0,
         })),
-      spawnQuestCar: (id: string, model: number, color: number, x: number, y: number, heading: number) => {
+      spawnQuestCar: (
+        id: string,
+        model: number,
+        color: number,
+        x: number,
+        y: number,
+        heading: number,
+      ) => {
         // on the nearest street's kerbside lane, facing along it
         const n = this.world.nearestRoad(x, y, 60);
         if (n) {
           const e = this.world.edges[n.e];
           const p = this.world.pointOn(e, n.along, e.half - 1.6);
-          const along = Math.cos(heading - p.heading) >= 0 ? p.heading : p.heading + Math.PI;
-          const q = Math.cos(heading - p.heading) >= 0 ? p : this.world.pointOn(e, n.along, -(e.half - 1.6));
-          this.parked.push({ id: this.nextParkedId++, model, color, s: newCar(q.x, q.y, q.h, along), spin: 0, questId: id });
+          const along =
+            Math.cos(heading - p.heading) >= 0
+              ? p.heading
+              : p.heading + Math.PI;
+          const q =
+            Math.cos(heading - p.heading) >= 0
+              ? p
+              : this.world.pointOn(e, n.along, -(e.half - 1.6));
+          this.parked.push({
+            id: this.nextParkedId++,
+            model,
+            color,
+            s: newCar(q.x, q.y, q.h, along),
+            spin: 0,
+            questId: id,
+          });
           return;
         }
-        this.parked.push({ id: this.nextParkedId++, model, color, s: newCar(x, y, this.world.surface(x, y, 50, 100).h, heading), spin: 0, questId: id });
+        this.parked.push({
+          id: this.nextParkedId++,
+          model,
+          color,
+          s: newCar(x, y, this.world.surface(x, y, 50, 100).h, heading),
+          spin: 0,
+          questId: id,
+        });
       },
       questCars: () => {
-        const out: Record<string, { x: number; y: number; wrecked: boolean; stopped: boolean }> = {};
-        for (const p of this.parked) if (p.questId) out[p.questId] = { x: p.s.x, y: p.s.y, wrecked: p.s.hp <= 0 || p.s.sunk, stopped: Math.abs(carSpeed(p.s)) < 1 };
-        if (this.car && this.carQuestId) out[this.carQuestId] = { x: this.car.x, y: this.car.y, wrecked: this.car.hp <= 0 || this.car.sunk, stopped: Math.abs(carSpeed(this.car)) < 1 };
+        const out: Record<
+          string,
+          { x: number; y: number; wrecked: boolean; stopped: boolean }
+        > = {};
+        for (const p of this.parked)
+          if (p.questId)
+            out[p.questId] = {
+              x: p.s.x,
+              y: p.s.y,
+              wrecked: p.s.hp <= 0 || p.s.sunk,
+              stopped: Math.abs(carSpeed(p.s)) < 1,
+            };
+        if (this.car && this.carQuestId)
+          out[this.carQuestId] = {
+            x: this.car.x,
+            y: this.car.y,
+            wrecked: this.car.hp <= 0 || this.car.sunk,
+            stopped: Math.abs(carSpeed(this.car)) < 1,
+          };
         return out;
       },
       clearQuestCars: () => {
@@ -1504,7 +2047,19 @@ class Game implements GameHandle {
           this.route = null;
         }
       },
-      cutscene: (shots: { x: number; y: number; z: number; lx: number; ly: number; lz: number; seconds: number; caption?: string }[], done: () => void) => {
+      cutscene: (
+        shots: {
+          x: number;
+          y: number;
+          z: number;
+          lx: number;
+          ly: number;
+          lz: number;
+          seconds: number;
+          caption?: string;
+        }[],
+        done: () => void,
+      ) => {
         const el = document.createElement("div");
         el.className = "dp-cut";
         this.host.appendChild(el);
@@ -1556,7 +2111,9 @@ class Game implements GameHandle {
     // a slow push in towards what it looks at
     const x = s.x + (s.lx - s.x) * k * 0.25;
     const y = s.y + (s.ly - s.y) * k * 0.25;
-    this.camera.position.copy(toV3(x, y, s.z + this.world.surface(x, y, 50, 100).h));
+    this.camera.position.copy(
+      toV3(x, y, s.z + this.world.surface(x, y, 50, 100).h),
+    );
     this.camera.lookAt(toV3(s.lx, s.ly, s.lz));
     if (Math.abs(this.camera.fov - 48) > 0.1) {
       this.camera.fov = 48;
@@ -1568,8 +2125,18 @@ class Game implements GameHandle {
   /** The quest's target: a tall column of light. */
   private drawBeacon(): void {
     if (!this.beacon) {
-      const g = new THREE.CylinderGeometry(1, 1, 60, 24, 1, true).translate(0, 30, 0);
-      const m = new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide });
+      const g = new THREE.CylinderGeometry(1, 1, 60, 24, 1, true).translate(
+        0,
+        30,
+        0,
+      );
+      const m = new THREE.MeshBasicMaterial({
+        color: 0xffd27a,
+        transparent: true,
+        opacity: 0.28,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
       this.beacon = new THREE.Mesh(g, m);
       this.beacon.frustumCulled = false;
       this.scene.add(this.beacon);
@@ -1577,8 +2144,14 @@ class Game implements GameHandle {
     const t = this.target;
     this.beacon.visible = !!t;
     if (t) {
-      this.beacon.position.copy(toV3(t.x, t.y, this.world.surface(t.x, t.y, 50, 100).h));
-      this.beacon.scale.set(Math.max(1.2, t.r * 0.35), 1, Math.max(1.2, t.r * 0.35));
+      this.beacon.position.copy(
+        toV3(t.x, t.y, this.world.surface(t.x, t.y, 50, 100).h),
+      );
+      this.beacon.scale.set(
+        Math.max(1.2, t.r * 0.35),
+        1,
+        Math.max(1.2, t.r * 0.35),
+      );
     }
   }
 
@@ -1602,7 +2175,8 @@ class Game implements GameHandle {
         this.closeChat();
       } else if (e.key === "Escape") this.closeChat();
     });
-    if (this.offlineNote) this.hud.toast(`${this.offlineNote} Playing offline.`, 6);
+    if (this.offlineNote)
+      this.hud.toast(`${this.offlineNote} Playing offline.`, 6);
   }
 
   private openChat(): void {
@@ -1650,7 +2224,10 @@ class Game implements GameHandle {
     if (this.mode === "foot") {
       const w = this.walker;
       const sp = Math.hypot(w.vx, w.vy);
-      const down = this.life === "ko" || this.life === "downed" || (this.life === "out" && this.fadeEl !== null);
+      const down =
+        this.life === "ko" ||
+        this.life === "downed" ||
+        (this.life === "out" && this.fadeEl !== null);
       this.people.add({
         x: w.x,
         y: w.y,
@@ -1658,7 +2235,13 @@ class Game implements GameHandle {
         heading: w.heading,
         phase: this.walkPhase,
         swing: Math.min(1, sp / 5),
-        pose: down ? "down" : w.swimming ? "swim" : this.aiming ? "aim" : "stand",
+        pose: down
+          ? "down"
+          : w.swimming
+            ? "swim"
+            : this.aiming
+              ? "aim"
+              : "stand",
         fall: 1,
         fallDir: this.fallDir,
         pitch: this.camPitch + 0.18,
@@ -1669,7 +2252,8 @@ class Game implements GameHandle {
       this.people.add(this.driverAt(this.car, this.carModel, this.look));
     } else if (this.mode === "ride") {
       const r = this.remote(this.rideWith);
-      if (r && r.s.car >= 0) this.people.add(this.seatAt(r.s, r.s.car, this.look, 1));
+      if (r && r.s.car >= 0)
+        this.people.add(this.seatAt(r.s, r.s.car, this.look, 1));
     }
     const range = 170;
     for (const p of this.peds.movers) {
@@ -1704,15 +2288,24 @@ class Game implements GameHandle {
         heading: cop.w.heading,
         phase: this.clock * sp * 2.3 + cop.id,
         swing: Math.min(1, sp / 5),
-        pose: cop.state === "down" || cop.state === "ko" ? "down" : cop.aiming ? "aim" : "stand",
-        fall: cop.state === "down" || cop.state === "ko" ? Math.min(1, (this.clock - cop.downAt) / 0.55) : 1,
+        pose:
+          cop.state === "down" || cop.state === "ko"
+            ? "down"
+            : cop.aiming
+              ? "aim"
+              : "stand",
+        fall:
+          cop.state === "down" || cop.state === "ko"
+            ? Math.min(1, (this.clock - cop.downAt) / 0.55)
+            : 1,
         fallDir: cop.fallDir,
         look: cop.look,
         uniform: "cop",
         punch: cop.punch > 0 ? 1 - cop.punch : undefined,
       });
     }
-    if (this.quests) for (const g of this.quests.giverDraws(this.clock)) this.people.add(g);
+    if (this.quests)
+      for (const g of this.quests.giverDraws(this.clock)) this.people.add(g);
     this.drawBeacon();
     // cars
     this.cars.begin(dt);
@@ -1724,15 +2317,48 @@ class Game implements GameHandle {
       const dy = t.y - me.y;
       if (dx * dx + dy * dy > crange * crange) continue;
       const wrecked = this.traffic.isDown(t.id);
-      this.cars.add({ model: t.model, x: t.x, y: t.y, z: t.z, heading: t.heading, color: t.color, spin: (this.clock * t.speed) / 0.36, steer: 0, damage: wrecked ? 0.8 : 0 });
-      if (dx * dx + dy * dy < 90 * 90) this.people.add(this.driverAt(t, t.model, t.id * 7919));
+      this.cars.add({
+        model: t.model,
+        x: t.x,
+        y: t.y,
+        z: t.z,
+        heading: t.heading,
+        color: t.color,
+        spin: (this.clock * t.speed) / 0.36,
+        steer: 0,
+        damage: wrecked ? 0.8 : 0,
+      });
+      if (dx * dx + dy * dy < 90 * 90)
+        this.people.add(this.driverAt(t, t.model, t.id * 7919));
     }
     for (const p of this.parked) {
-      this.cars.add({ model: p.model, x: p.s.x, y: p.s.y, z: p.s.z, heading: p.s.heading, color: p.color, spin: p.spin, steer: 0, damage: 1 - p.s.hp / 100 });
+      this.cars.add({
+        model: p.model,
+        x: p.s.x,
+        y: p.s.y,
+        z: p.s.z,
+        heading: p.s.heading,
+        color: p.color,
+        spin: p.spin,
+        steer: 0,
+        damage: 1 - p.s.hp / 100,
+      });
     }
     for (const c of this.police.cars) {
-      this.cars.add({ model: 6, x: c.s.x, y: c.s.y, z: c.s.z, heading: c.s.heading, color: 0xf6f3ec, spin: c.spin, steer: c.s.steer, siren: c.siren, damage: 1 - c.s.hp / 100 });
-      if (this.police.cops.some((p) => p.car === c.id && p.state === "car")) this.people.add(this.driverAt(c.s, 6, c.id, "cop"));
+      this.cars.add({
+        model: 6,
+        x: c.s.x,
+        y: c.s.y,
+        z: c.s.z,
+        heading: c.s.heading,
+        color: 0xf6f3ec,
+        spin: c.spin,
+        steer: c.s.steer,
+        siren: c.siren,
+        damage: 1 - c.s.hp / 100,
+      });
+      if (this.police.cops.some((p) => p.car === c.id && p.state === "car"))
+        this.people.add(this.driverAt(c.s, 6, c.id, "cop"));
     }
     if (this.mode === "drive" && this.car) {
       const d: CarDraw = {
@@ -1763,13 +2389,41 @@ class Game implements GameHandle {
     for (const r of this.remotes) {
       const s = r.s;
       if (s.mode === NetMode.Drive && s.car >= 0) {
-        this.cars.add({ model: s.car, x: s.x, y: s.y, z: s.z, heading: s.h, color: s.color, spin: (this.clock * Math.hypot(s.vx, s.vy)) / 0.36, steer: s.steer, siren: (s.flags & FLAG.siren) !== 0 });
-        this.people.add(this.driverAt({ x: s.x, y: s.y, z: s.z, heading: s.h }, s.car, s.look));
+        this.cars.add({
+          model: s.car,
+          x: s.x,
+          y: s.y,
+          z: s.z,
+          heading: s.h,
+          color: s.color,
+          spin: (this.clock * Math.hypot(s.vx, s.vy)) / 0.36,
+          steer: s.steer,
+          siren: (s.flags & FLAG.siren) !== 0,
+        });
+        this.people.add(
+          this.driverAt(
+            { x: s.x, y: s.y, z: s.z, heading: s.h },
+            s.car,
+            s.look,
+          ),
+        );
       } else if (s.mode === NetMode.Ride) {
         const seat = (riders.get(s.ride) ?? 0) + 1;
         riders.set(s.ride, seat);
-        const driver = s.ride === this.net?.pid ? (this.car ? { x: this.car.x, y: this.car.y, z: this.car.z, h: this.car.heading, car: this.carModel } : null) : this.remote(s.ride)?.s;
-        if (driver && driver.car >= 0) this.people.add(this.seatAt(driver, driver.car, s.look, seat));
+        const driver =
+          s.ride === this.net?.pid
+            ? this.car
+              ? {
+                  x: this.car.x,
+                  y: this.car.y,
+                  z: this.car.z,
+                  h: this.car.heading,
+                  car: this.carModel,
+                }
+              : null
+            : this.remote(s.ride)?.s;
+        if (driver && driver.car >= 0)
+          this.people.add(this.seatAt(driver, driver.car, s.look, seat));
       } else {
         const sp = Math.hypot(s.vx, s.vy);
         this.people.add({
@@ -1779,7 +2433,14 @@ class Game implements GameHandle {
           heading: s.h,
           phase: this.clock * sp * 2.3 + r.pid,
           swing: Math.min(1, sp / 5),
-          pose: s.mode === NetMode.Down ? "down" : s.anim === Anim.Swim ? "swim" : s.anim === Anim.Aim ? "aim" : "stand",
+          pose:
+            s.mode === NetMode.Down
+              ? "down"
+              : s.anim === Anim.Swim
+                ? "swim"
+                : s.anim === Anim.Aim
+                  ? "aim"
+                  : "stand",
           fall: 1,
           fallDir: 1,
           look: s.look,
@@ -1803,7 +2464,18 @@ class Game implements GameHandle {
           uniform: "cop",
         });
       } else if (carEnt(e.kind)) {
-        this.cars.add({ model: e.model, x: e.x, y: e.y, z: e.z, heading: e.h, color: e.color, spin: 0, steer: 0, siren: e.kind === EntKind.CopCar && e.anim === 1, damage: 1 - e.hp / 100 });
+        this.cars.add({
+          model: e.model,
+          x: e.x,
+          y: e.y,
+          z: e.z,
+          heading: e.h,
+          color: e.color,
+          spin: 0,
+          steer: 0,
+          siren: e.kind === EntKind.CopCar && e.anim === 1,
+          damage: 1 - e.hp / 100,
+        });
       }
     }
     this.drawLabels();
@@ -1825,9 +2497,15 @@ class Game implements GameHandle {
         this.host.appendChild(el);
         this.labels.set(r.pid, el);
       }
-      toV3(r.s.x, r.s.y, r.s.z + (r.s.mode === NetMode.Drive ? 2.4 : 2.15), v).project(this.camera);
+      toV3(
+        r.s.x,
+        r.s.y,
+        r.s.z + (r.s.mode === NetMode.Drive ? 2.4 : 2.15),
+        v,
+      ).project(this.camera);
       const d = Math.hypot(r.s.x - this.camPos.x, r.s.y + this.camPos.z);
-      const on = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && d < 260;
+      const on =
+        v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && d < 260;
       el.style.display = on ? "block" : "none";
       if (on) {
         el.style.transform = `translate(${((v.x + 1) / 2) * W}px, ${((1 - v.y) / 2) * H}px) translate(-50%, -100%)`;
@@ -1843,7 +2521,12 @@ class Game implements GameHandle {
   }
 
   /** Someone sitting in a car (seat 0 the driver, 1 beside them, 2.. behind). */
-  private seatAt(c: { x: number; y: number; z: number; h: number }, model: number, look: number, seat: number): PersonDraw {
+  private seatAt(
+    c: { x: number; y: number; z: number; h: number },
+    model: number,
+    look: number,
+    seat: number,
+  ): PersonDraw {
     const spec = CARS[model];
     const lx = -Math.sin(c.h);
     const ly = Math.cos(c.h);
@@ -1865,7 +2548,11 @@ class Game implements GameHandle {
   private drawPickups(): void {
     if (!this.pickupMesh) {
       const g = new THREE.OctahedronGeometry(0.35);
-      const m = new THREE.MeshStandardMaterial({ color: 0x3fe0d0, emissive: 0x1a8a80, emissiveIntensity: 0.6 });
+      const m = new THREE.MeshStandardMaterial({
+        color: 0x3fe0d0,
+        emissive: 0x1a8a80,
+        emissiveIntensity: 0.6,
+      });
       this.pickupMesh = new THREE.InstancedMesh(g, m, this.pickups.length);
       this.pickupMesh.frustumCulled = false;
       this.scene.add(this.pickupMesh);
@@ -1882,7 +2569,12 @@ class Game implements GameHandle {
     this.pickupMesh.instanceMatrix.needsUpdate = true;
   }
 
-  private driverAt(c: { x: number; y: number; z: number; heading: number }, model: number, look: number, uniform?: "cop"): PersonDraw {
+  private driverAt(
+    c: { x: number; y: number; z: number; heading: number },
+    model: number,
+    look: number,
+    uniform?: "cop",
+  ): PersonDraw {
     const spec = CARS[model];
     const lx = -Math.sin(c.heading);
     const ly = Math.cos(c.heading);
@@ -1904,13 +2596,20 @@ class Game implements GameHandle {
   private updateCamera(dt: number): void {
     if (this.cutsceneCamera()) return;
     if (this.debugCam) {
-      this.camera.position.copy(toV3(this.debugCam[0], this.debugCam[1], this.debugCam[2]));
-      this.camera.lookAt(toV3(this.debugCam[3], this.debugCam[4], this.debugCam[5]));
+      this.camera.position.copy(
+        toV3(this.debugCam[0], this.debugCam[1], this.debugCam[2]),
+      );
+      this.camera.lookAt(
+        toV3(this.debugCam[3], this.debugCam[4], this.debugCam[5]),
+      );
       return;
     }
     const gv = this.golf?.active ? this.golf.cameraAt() : null;
     if (gv) {
-      this.camPos.lerp(gv.pos, this.camPos.lengthSq() === 0 ? 1 : Math.min(1, dt * 8));
+      this.camPos.lerp(
+        gv.pos,
+        this.camPos.lengthSq() === 0 ? 1 : Math.min(1, dt * 8),
+      );
       this.camera.position.copy(this.camPos);
       this.camera.lookAt(gv.look);
       if (Math.abs(this.camera.fov - 55) > 0.05) {
@@ -1955,7 +2654,11 @@ class Game implements GameHandle {
     const ry = -Math.cos(this.camYaw) * shoulder;
     const target = toV3(me.x + rx, me.y + ry, me.z + height, this.camTarget);
     const cp = Math.cos(this.camPitch);
-    const back = new THREE.Vector3(-Math.cos(this.camYaw) * cp, -Math.sin(this.camPitch), Math.sin(this.camYaw) * cp);
+    const back = new THREE.Vector3(
+      -Math.cos(this.camYaw) * cp,
+      -Math.sin(this.camPitch),
+      Math.sin(this.camYaw) * cp,
+    );
     // keep it out of the buildings: march out until something's in the way
     let d = dist;
     const probe = new THREE.Vector3();
@@ -1980,27 +2683,62 @@ class Game implements GameHandle {
   private drawHud(dt: number): void {
     const me = this.position();
     const blips: Blip[] = [];
-    if (this.waypoint) blips.push({ x: this.waypoint.x, y: this.waypoint.y, kind: "waypoint" });
-    for (const c of this.police.cars) blips.push({ x: c.s.x, y: c.s.y, kind: "cop" });
-    for (const r of this.remotes) blips.push({ x: r.s.x, y: r.s.y, kind: "friend", label: r.name });
-    if (this.quests) for (const g of this.quests.giverSpots()) if (g.has) blips.push({ x: g.x, y: g.y, kind: "giver", label: g.g.short });
-    if (this.target) blips.push({ x: this.target.x, y: this.target.y, kind: "target" });
-    for (const e of this.remoteEnts) if (e.kind === EntKind.CopCar) blips.push({ x: e.x, y: e.y, kind: "cop" });
-    for (const p of this.police.cops) if (p.state === "foot") blips.push({ x: p.w.x, y: p.w.y, kind: "cop" });
+    if (this.waypoint)
+      blips.push({ x: this.waypoint.x, y: this.waypoint.y, kind: "waypoint" });
+    for (const c of this.police.cars)
+      blips.push({ x: c.s.x, y: c.s.y, kind: "cop" });
+    for (const r of this.remotes)
+      blips.push({ x: r.s.x, y: r.s.y, kind: "friend", label: r.name });
+    if (this.quests)
+      for (const g of this.quests.giverSpots())
+        if (g.has)
+          blips.push({ x: g.x, y: g.y, kind: "giver", label: g.g.short });
+    if (this.target)
+      blips.push({ x: this.target.x, y: this.target.y, kind: "target" });
+    for (const e of this.remoteEnts)
+      if (e.kind === EntKind.CopCar)
+        blips.push({ x: e.x, y: e.y, kind: "cop" });
+    for (const p of this.police.cops)
+      if (p.state === "foot") blips.push({ x: p.w.x, y: p.w.y, kind: "cop" });
     let prompt = "";
-    const friendCar = this.mode === "foot" ? this.remotes.find((r) => r.s.mode === NetMode.Drive && Math.hypot(r.s.x - this.walker.x, r.s.y - this.walker.y) < 4.5) : undefined;
-    const friendDown = this.mode === "foot" ? this.remotes.find((r) => r.s.mode === NetMode.Down && (r.s.flags & FLAG.bleeding) !== 0 && Math.hypot(r.s.x - this.walker.x, r.s.y - this.walker.y) < 2.5) : undefined;
-    const giver = this.life === "ok" && !this.dialogue.open ? this.quests?.nearGiver() : null;
+    const friendCar =
+      this.mode === "foot"
+        ? this.remotes.find(
+            (r) =>
+              r.s.mode === NetMode.Drive &&
+              Math.hypot(r.s.x - this.walker.x, r.s.y - this.walker.y) < 4.5,
+          )
+        : undefined;
+    const friendDown =
+      this.mode === "foot"
+        ? this.remotes.find(
+            (r) =>
+              r.s.mode === NetMode.Down &&
+              (r.s.flags & FLAG.bleeding) !== 0 &&
+              Math.hypot(r.s.x - this.walker.x, r.s.y - this.walker.y) < 2.5,
+          )
+        : undefined;
+    const giver =
+      this.life === "ok" && !this.dialogue.open
+        ? this.quests?.nearGiver()
+        : null;
     const golfP = this.life === "ok" ? this.golfPrompt() : "";
     if (this.golf?.active) prompt = golfP;
     else if (giver) prompt = `<kbd>E</kbd>Talk to ${giver.g.name}`;
-    else if (this.life === "ok" && friendDown) prompt = `<kbd>E</kbd>Pick ${friendDown.name} up`;
-    else if (this.life === "ok" && friendCar) prompt = `<kbd>F</kbd>Ride with ${friendCar.name}`;
+    else if (this.life === "ok" && friendDown)
+      prompt = `<kbd>E</kbd>Pick ${friendDown.name} up`;
+    else if (this.life === "ok" && friendCar)
+      prompt = `<kbd>F</kbd>Ride with ${friendCar.name}`;
     else if (golfP) prompt = golfP;
     else if (this.mode === "foot" && this.life === "ok") {
       const near = this.nearestCar();
       if (near) {
-        const model = near.kind === "traffic" ? this.traffic.movers[near.id].model : near.kind === "parked" ? this.parked.find((p) => p.id === near.id)!.model : 6;
+        const model =
+          near.kind === "traffic"
+            ? this.traffic.movers[near.id].model
+            : near.kind === "parked"
+              ? this.parked.find((p) => p.id === near.id)!.model
+              : 6;
         prompt = `<kbd>F</kbd>Take the ${CARS[model].name}`;
       }
     }
@@ -2010,7 +2748,12 @@ class Game implements GameHandle {
     this.hud.quiet(talking);
     const w = WEAPONS[this.weapon];
     const a = this.ammo.get(this.weapon);
-    const ammo = w.mag && a ? (this.reloadT > 0 ? "reloading…" : `${a.mag} / ${a.spare}`) : "";
+    const ammo =
+      w.mag && a
+        ? this.reloadT > 0
+          ? "reloading…"
+          : `${a.mag} / ${a.spare}`
+        : "";
     this.hud.update(
       {
         x: me.x,
@@ -2024,8 +2767,14 @@ class Game implements GameHandle {
         weapon: w.name,
         ammo,
         clock: clockText(this.sky.hour),
-        humidity: Math.min(100, Math.round(93 + this.sky.storm * 7 + Math.sin(this.clock * 0.05) * 2)),
-        speedMph: this.mode === "drive" && this.car ? Math.abs(carSpeed(this.car)) * 2.237 : null,
+        humidity: Math.min(
+          100,
+          Math.round(93 + this.sky.storm * 7 + Math.sin(this.clock * 0.05) * 2),
+        ),
+        speedMph:
+          this.mode === "drive" && this.car
+            ? Math.abs(carSpeed(this.car)) * 2.237
+            : null,
         driving: this.mode === "drive",
         prompt,
         aiming: this.aiming,
@@ -2083,7 +2832,12 @@ class Game implements GameHandle {
     const w = window as unknown as Record<string, unknown>;
     w.__dorpu = {
       teleport: (x: number, y: number, heading = 0) => {
-        this.walker = newWalker(x, y, this.world.surface(x, y, 50, 100).h, heading);
+        this.walker = newWalker(
+          x,
+          y,
+          this.world.surface(x, y, 50, 100).h,
+          heading,
+        );
         this.mode = "foot";
         this.car = null;
         this.camYaw = heading;
@@ -2096,7 +2850,7 @@ class Game implements GameHandle {
         this.mode = "drive";
       },
       setClock: (hour: number) => {
-        this.dayShift = (((hour - 9 + 24) % 24) * 60) - this.clock;
+        this.dayShift = ((hour - 9 + 24) % 24) * 60 - this.clock;
       },
       camera: (yaw: number, pitch: number, dist?: number) => {
         this.camYaw = yaw;
@@ -2121,7 +2875,17 @@ class Game implements GameHandle {
       poi: (id: string) => this.world.data.pois.find((p) => p.id === id),
       golf: () => this.golf,
       look: (at: number[] | null) => (this.debugCam = at),
-      state: () => ({ ...this.position(), mode: this.mode, life: this.life, hp: Math.round(this.hp), stars: this.wanted.stars, cops: this.police.cops.length, fps: Math.round(this.fps), calls: this.renderer.info.render.calls, tris: this.renderer.info.render.triangles }),
+      state: () => ({
+        ...this.position(),
+        mode: this.mode,
+        life: this.life,
+        hp: Math.round(this.hp),
+        stars: this.wanted.stars,
+        cops: this.police.cops.length,
+        fps: Math.round(this.fps),
+        calls: this.renderer.info.render.calls,
+        tris: this.renderer.info.render.triangles,
+      }),
       world: this.world,
       hud: this.hud,
       game: this,

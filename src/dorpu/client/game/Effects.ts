@@ -33,7 +33,11 @@ interface Decal {
 const MAX_PARTICLES = 900;
 const MAX_DECALS = 140;
 
-function splatTexture(seed: number, color: string, drops: number): THREE.Texture {
+function splatTexture(
+  seed: number,
+  color: string,
+  drops: number,
+): THREE.Texture {
   return canvasTexture(
     128,
     128,
@@ -63,7 +67,13 @@ function splatTexture(seed: number, color: string, drops: number): THREE.Texture
         const a = r() * Math.PI * 2;
         const d = 34 + r() * 26;
         g.beginPath();
-        g.arc(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 1.5 + r() * 4, 0, Math.PI * 2);
+        g.arc(
+          64 + Math.cos(a) * d,
+          64 + Math.sin(a) * d,
+          1.5 + r() * 4,
+          0,
+          Math.PI * 2,
+        );
         g.fill();
       }
     },
@@ -78,7 +88,11 @@ export class Effects {
   private readonly pCol: Float32Array;
   private readonly pSize: Float32Array;
   private readonly tracers: { line: THREE.Line; life: number }[] = [];
-  private readonly tracerMat = new THREE.LineBasicMaterial({ color: 0xfff2b0, transparent: true, opacity: 0.8 });
+  private readonly tracerMat = new THREE.LineBasicMaterial({
+    color: 0xfff2b0,
+    transparent: true,
+    opacity: 0.8,
+  });
   private readonly decals: Decal[] = [];
   private readonly bloodMats: THREE.MeshBasicMaterial[];
   private readonly holeMat: THREE.MeshBasicMaterial;
@@ -152,7 +166,14 @@ export class Effects {
       },
       false,
     );
-    this.flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+    this.flash = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: flashTex,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        transparent: true,
+      }),
+    );
     this.flash.visible = false;
     scene.add(this.flash);
   }
@@ -199,7 +220,18 @@ export class Effects {
   /** Sparks off a car. */
   sparks(p: THREE.Vector3): void {
     for (let i = 0; i < 10; i++) {
-      this.add({ x: p.x, y: p.y, z: p.z, vx: (Math.random() - 0.5) * 6, vy: Math.random() * 4, vz: (Math.random() - 0.5) * 6, life: 0, max: 0.3, size: 0.06, kind: 2 });
+      this.add({
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        vx: (Math.random() - 0.5) * 6,
+        vy: Math.random() * 4,
+        vz: (Math.random() - 0.5) * 6,
+        life: 0,
+        max: 0.3,
+        size: 0.06,
+        kind: 2,
+      });
     }
   }
 
@@ -208,10 +240,26 @@ export class Effects {
    * splat on the ground below, and one on the wall behind if there is one
    * (`wall`, with its normal). Blood off: a puff of dust.
    */
-  hitPerson(p: THREE.Vector3, dir: THREE.Vector3, groundY: number, wall: { p: THREE.Vector3; n: THREE.Vector3 } | null): void {
+  hitPerson(
+    p: THREE.Vector3,
+    dir: THREE.Vector3,
+    groundY: number,
+    wall: { p: THREE.Vector3; n: THREE.Vector3 } | null,
+  ): void {
     if (!this.blood) {
       for (let i = 0; i < 5; i++) {
-        this.add({ x: p.x, y: p.y, z: p.z, vx: (Math.random() - 0.5) * 1.5, vy: Math.random(), vz: (Math.random() - 0.5) * 1.5, life: 0, max: 0.4, size: 0.1, kind: 1 });
+        this.add({
+          x: p.x,
+          y: p.y,
+          z: p.z,
+          vx: (Math.random() - 0.5) * 1.5,
+          vy: Math.random(),
+          vz: (Math.random() - 0.5) * 1.5,
+          life: 0,
+          max: 0.4,
+          size: 0.1,
+          kind: 1,
+        });
       }
       return;
     }
@@ -230,15 +278,38 @@ export class Effects {
         kind: 0,
       });
     }
-    const gp = new THREE.Vector3(p.x + dir.x * 0.8, groundY + 0.03, p.z + dir.z * 0.8);
-    this.decal(gp, new THREE.Vector3(0, 1, 0), 0.5 + Math.random() * 0.5, this.bloodMat(), 60);
-    if (wall) this.decal(wall.p, wall.n, 0.6 + Math.random() * 0.4, this.bloodMat(), 60);
+    const gp = new THREE.Vector3(
+      p.x + dir.x * 0.8,
+      groundY + 0.03,
+      p.z + dir.z * 0.8,
+    );
+    this.decal(
+      gp,
+      new THREE.Vector3(0, 1, 0),
+      0.5 + Math.random() * 0.5,
+      this.bloodMat(),
+      60,
+    );
+    if (wall)
+      this.decal(
+        wall.p,
+        wall.n,
+        0.6 + Math.random() * 0.4,
+        this.bloodMat(),
+        60,
+      );
   }
 
   /** A pool spreading under someone who went down (Blood on only). */
   pool(x: number, y: number, z: number): void {
     if (!this.blood) return;
-    const d = this.decal(new THREE.Vector3(x, z + 0.035, -y), new THREE.Vector3(0, 1, 0), 1.6, this.bloodMats[0], 75);
+    const d = this.decal(
+      new THREE.Vector3(x, z + 0.035, -y),
+      new THREE.Vector3(0, 1, 0),
+      1.6,
+      this.bloodMats[0],
+      75,
+    );
     if (d) {
       d.grow = 9;
       d.mesh.scale.setScalar(0.2);
@@ -248,14 +319,26 @@ export class Effects {
   /** Blood on someone run over: a splat on the road. */
   roadSplat(x: number, y: number, z: number): void {
     if (!this.blood) return;
-    this.decal(new THREE.Vector3(x, z + 0.035, -y), new THREE.Vector3(0, 1, 0), 1.0, this.bloodMat(), 60);
+    this.decal(
+      new THREE.Vector3(x, z + 0.035, -y),
+      new THREE.Vector3(0, 1, 0),
+      1.0,
+      this.bloodMat(),
+      60,
+    );
   }
 
   private bloodMat(): THREE.MeshBasicMaterial {
     return this.bloodMats[Math.floor(Math.random() * this.bloodMats.length)];
   }
 
-  private decal(p: THREE.Vector3, n: THREE.Vector3, size: number, mat: THREE.MeshBasicMaterial, life: number): Decal | null {
+  private decal(
+    p: THREE.Vector3,
+    n: THREE.Vector3,
+    size: number,
+    mat: THREE.MeshBasicMaterial,
+    life: number,
+  ): Decal | null {
     if (this.decals.length >= MAX_DECALS) {
       const old = this.decals.shift()!;
       old.mesh.removeFromParent();
@@ -325,7 +408,10 @@ export class Effects {
     for (let i = this.decals.length - 1; i >= 0; i--) {
       const d = this.decals[i];
       const age = this.clock - d.born;
-      if (d.grow > 0) d.mesh.scale.setScalar(d.full * Math.min(1, 0.2 + (0.8 * age) / d.grow));
+      if (d.grow > 0)
+        d.mesh.scale.setScalar(
+          d.full * Math.min(1, 0.2 + (0.8 * age) / d.grow),
+        );
       const m = d.mesh.material as THREE.MeshBasicMaterial;
       m.opacity = Math.max(0, Math.min(1, (d.life - age) / 8));
       if (age > d.life) {
@@ -347,7 +433,11 @@ export class Effects {
         this.decals.splice(i, 1);
       }
     }
-    this.parts.splice(0, this.parts.length, ...this.parts.filter((p) => p.kind !== 0));
+    this.parts.splice(
+      0,
+      this.parts.length,
+      ...this.parts.filter((p) => p.kind !== 0),
+    );
   }
 
   dispose(): void {

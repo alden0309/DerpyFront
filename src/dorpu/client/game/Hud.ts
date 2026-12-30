@@ -46,7 +46,12 @@ export class Hud {
   private readonly mini: HTMLCanvasElement;
   private readonly mctx: CanvasRenderingContext2D;
   private readonly mapCanvas: HTMLCanvasElement;
-  private readonly bounds: { minX: number; minY: number; maxX: number; maxY: number };
+  private readonly bounds: {
+    minX: number;
+    minY: number;
+    maxX: number;
+    maxY: number;
+  };
   private readonly big: HTMLDivElement;
   private readonly bigCanvas: HTMLCanvasElement;
   private readonly parts: Record<string, HTMLElement> = {};
@@ -84,7 +89,22 @@ export class Hud {
       <div class="dh-big"><canvas></canvas><div class="dh-big-help">Click to set a waypoint · M to close</div></div>
     `;
     host.appendChild(this.el);
-    for (const k of ["time", "hum", "money", "stars", "wname", "ammo", "district", "street", "prompt", "speed", "toast", "cross", "center", "banner"]) {
+    for (const k of [
+      "time",
+      "hum",
+      "money",
+      "stars",
+      "wname",
+      "ammo",
+      "district",
+      "street",
+      "prompt",
+      "speed",
+      "toast",
+      "cross",
+      "center",
+      "banner",
+    ]) {
       this.parts[k] = this.el.querySelector(`.dh-${k}`)!;
     }
     this.parts.hp = this.el.querySelector(".dh-hp i")!;
@@ -93,7 +113,12 @@ export class Hud {
     this.big = this.el.querySelector(".dh-big")!;
     this.bigCanvas = this.big.querySelector("canvas")!;
     const b = world.data.bounds;
-    this.bounds = { minX: b.minX - 100, minY: b.minY - 100, maxX: b.maxX + 100, maxY: b.maxY + 100 };
+    this.bounds = {
+      minX: b.minX - 100,
+      minY: b.minY - 100,
+      maxX: b.maxX + 100,
+      maxY: b.maxY + 100,
+    };
     this.mapCanvas = this.drawMap();
     this.bigCanvas.addEventListener("click", (e) => {
       const r = this.bigCanvas.getBoundingClientRect();
@@ -169,7 +194,13 @@ export class Hud {
     g.lineJoin = "round";
     for (const kind of ["st", "art", "ramp", "hwy"] as const) {
       for (const pass of [0, 1]) {
-        g.strokeStyle = pass ? (kind === "hwy" ? "#f2c14e" : kind === "art" ? "#f4f1ea" : "#dcd7cc") : "#1d1d1d";
+        g.strokeStyle = pass
+          ? kind === "hwy"
+            ? "#f2c14e"
+            : kind === "art"
+              ? "#f4f1ea"
+              : "#dcd7cc"
+          : "#1d1d1d";
         for (const e of this.world.edges) {
           if (e.kind !== kind) continue;
           g.lineWidth = ROAD_SPEC[kind].width / MAP_SCALE + (pass ? 0 : 2);
@@ -226,14 +257,22 @@ export class Hud {
     this.set("time", s.clock);
     this.set("hum", `${s.storm ? "⛈" : "☀"} ${s.humidity}% humidity`);
     this.set("money", `$${Math.floor(s.money).toLocaleString("en-US")}`);
-    const stars = Array.from({ length: 5 }, (_, i) => `<b class="${i < s.stars ? "on" : ""}">★</b>`).join("");
+    const stars = Array.from(
+      { length: 5 },
+      (_, i) => `<b class="${i < s.stars ? "on" : ""}">★</b>`,
+    ).join("");
     this.set("stars", stars, true);
     this.parts.stars.classList.toggle("flash", s.starsFlash && s.stars > 0);
     this.parts.stars.classList.toggle("hide", s.stars === 0);
     this.set("wname", s.weapon);
     this.set("ammo", s.ammo);
-    (this.parts.hp as HTMLElement).style.width = `${Math.max(0, Math.min(100, s.hp))}%`;
-    this.set("speed", s.speedMph === null ? "" : `${Math.round(s.speedMph)}<small>mph</small>`, true);
+    (this.parts.hp as HTMLElement).style.width =
+      `${Math.max(0, Math.min(100, s.hp))}%`;
+    this.set(
+      "speed",
+      s.speedMph === null ? "" : `${Math.round(s.speedMph)}<small>mph</small>`,
+      true,
+    );
     this.parts.speed.classList.toggle("show", s.speedMph !== null);
     this.set("prompt", s.prompt, true);
     this.parts.prompt.classList.toggle("show", s.prompt !== "");
@@ -253,7 +292,9 @@ export class Hud {
   private drawMini(s: HudState): void {
     const g = this.mctx;
     const W = this.mini.width;
-    const zoom = s.driving ? 0.75 + Math.min(1, (s.speedMph ?? 0) / 80) * 0.6 : 0.5; // map px per screen px
+    const zoom = s.driving
+      ? 0.75 + Math.min(1, (s.speedMph ?? 0) / 80) * 0.6
+      : 0.5; // map px per screen px
     g.save();
     g.clearRect(0, 0, W, W);
     g.beginPath();
@@ -350,7 +391,10 @@ export class Hud {
     const g = c.getContext("2d")!;
     const k = c.width / this.mapCanvas.width;
     g.drawImage(this.mapCanvas, 0, 0, c.width, c.height);
-    const P = (x: number, y: number): [number, number] => [((x - this.bounds.minX) / MAP_SCALE) * k, ((this.bounds.maxY - y) / MAP_SCALE) * k];
+    const P = (x: number, y: number): [number, number] => [
+      ((x - this.bounds.minX) / MAP_SCALE) * k,
+      ((this.bounds.maxY - y) / MAP_SCALE) * k,
+    ];
     // district names
     g.font = `bold ${Math.round(13 * dpr)}px Archivo Variable, sans-serif`;
     g.textAlign = "center";
@@ -409,7 +453,14 @@ const BLIP_COLORS: Record<Blip["kind"], string> = {
   waypoint: "#d45de8",
 };
 
-function blip(g: CanvasRenderingContext2D, x: number, y: number, b: Blip, zoom: number, camYaw: number): void {
+function blip(
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  b: Blip,
+  zoom: number,
+  camYaw: number,
+): void {
   g.save();
   g.translate(x, y);
   g.rotate(-(camYaw - Math.PI / 2));

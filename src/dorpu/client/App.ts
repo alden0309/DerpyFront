@@ -15,7 +15,14 @@ import type { GameHandle } from "./game/Game";
 import { loadSettings, saveSettings, type Settings } from "./Settings";
 import { DORPU_TAGLINE, DORPU_TITLE } from "./Teaser";
 
-type Screen = "loading" | "soon" | "title" | "settings" | "starting" | "play" | "broken";
+type Screen =
+  | "loading"
+  | "soon"
+  | "title"
+  | "settings"
+  | "starting"
+  | "play"
+  | "broken";
 
 @customElement("dorpu-app")
 export class DorpuApp extends LitElement {
@@ -129,7 +136,9 @@ export class DorpuApp extends LitElement {
           <main class="dp-page">
             <h1 class="dp-h1">Something broke</h1>
             <p class="dp-p">${this.problem}</p>
-            <button class="dp-btn" @click=${() => (this.screen = "title")}>Back</button>
+            <button class="dp-btn" @click=${() => (this.screen = "title")}>
+              Back
+            </button>
           </main>`;
     }
   }
@@ -156,7 +165,10 @@ export class DorpuApp extends LitElement {
           <h1 class="dp-wordmark">${DORPU_TITLE}</h1>
           <p class="dp-tagline">${DORPU_TAGLINE}</p>
           <nav class="dp-menu">
-            <button class="dp-btn primary big" @click=${() => void this.play("new")}>
+            <button
+              class="dp-btn primary big"
+              @click=${() => void this.play("new")}
+            >
               Free roam
               <small>Opens a room your friends can join</small>
             </button>
@@ -177,11 +189,19 @@ export class DorpuApp extends LitElement {
                 placeholder="Room code"
                 aria-label="Room code"
                 .value=${this.code}
-                @input=${(e: InputEvent) => (this.code = (e.target as HTMLInputElement).value.toUpperCase().trim())}
+                @input=${(e: InputEvent) =>
+                  (this.code = (e.target as HTMLInputElement).value
+                    .toUpperCase()
+                    .trim())}
               />
               <button class="dp-btn" ?disabled=${!okCode}>Join</button>
             </form>
-            <button class="dp-btn ghost" @click=${() => (this.screen = "settings")}>Settings</button>
+            <button
+              class="dp-btn ghost"
+              @click=${() => (this.screen = "settings")}
+            >
+              Settings
+            </button>
           </nav>
         </div>
       </main>`;
@@ -193,7 +213,9 @@ export class DorpuApp extends LitElement {
       <main class="dp-page">
         <h1 class="dp-h1">Settings</h1>
         ${settingsForm(s, (k, v) => this.setSetting(k, v))}
-        <button class="dp-btn" @click=${() => (this.screen = "title")}>Done</button>
+        <button class="dp-btn" @click=${() => (this.screen = "title")}>
+          Done
+        </button>
       </main>`;
   }
 }
@@ -205,28 +227,65 @@ export function settingsForm(
 ): TemplateResult {
   return html`<div class="dp-settings">
     <label class="dp-row">
-      <span>Blood<small>Hits and falls show blood. Off: none at all.</small></span>
-      <input type="checkbox" .checked=${s.blood} @change=${(e: Event) => set("blood", (e.target as HTMLInputElement).checked)} />
+      <span
+        >Blood<small>Hits and falls show blood. Off: none at all.</small></span
+      >
+      <input
+        type="checkbox"
+        .checked=${s.blood}
+        @change=${(e: Event) =>
+          set("blood", (e.target as HTMLInputElement).checked)}
+      />
     </label>
     <label class="dp-row">
       <span>Mouse sensitivity</span>
-      <input type="range" min="0.3" max="2.5" step="0.1" .value=${String(s.sensitivity)} @input=${(e: Event) => set("sensitivity", Number((e.target as HTMLInputElement).value))} />
+      <input
+        type="range"
+        min="0.3"
+        max="2.5"
+        step="0.1"
+        .value=${String(s.sensitivity)}
+        @input=${(e: Event) =>
+          set("sensitivity", Number((e.target as HTMLInputElement).value))}
+      />
     </label>
     <label class="dp-row">
       <span>Invert mouse Y</span>
-      <input type="checkbox" .checked=${s.invertY} @change=${(e: Event) => set("invertY", (e.target as HTMLInputElement).checked)} />
+      <input
+        type="checkbox"
+        .checked=${s.invertY}
+        @change=${(e: Event) =>
+          set("invertY", (e.target as HTMLInputElement).checked)}
+      />
     </label>
     <label class="dp-row">
-      <span>Graphics<small>Low turns off shadows and renders at a lower resolution.</small></span>
-      <select @change=${(e: Event) => set("quality", (e.target as HTMLSelectElement).value as Settings["quality"])}>
+      <span
+        >Graphics<small
+          >Low turns off shadows and renders at a lower resolution.</small
+        ></span
+      >
+      <select
+        @change=${(e: Event) =>
+          set(
+            "quality",
+            (e.target as HTMLSelectElement).value as Settings["quality"],
+          )}
+      >
         <option value="high" ?selected=${s.quality === "high"}>High</option>
         <option value="low" ?selected=${s.quality === "low"}>Low</option>
       </select>
     </label>
     <label class="dp-row">
       <span>Volume</span>
-      <input type="range" min="0" max="1" step="0.05" .value=${String(s.volume)} @input=${(e: Event) => set("volume", Number((e.target as HTMLInputElement).value))} />
+      <input
+        type="range"
+        min="0"
+        max="1"
+        step="0.05"
+        .value=${String(s.volume)}
+        @input=${(e: Event) =>
+          set("volume", Number((e.target as HTMLInputElement).value))}
+      />
     </label>
   </div>`;
 }
-

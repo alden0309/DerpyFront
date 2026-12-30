@@ -8,7 +8,9 @@
 // directly. In co-op the player who started the quest runs it; the others
 // see its objectives, and any of them can complete a step.
 
-export type Place = { poi: string; dx?: number; dy?: number } | { x: number; y: number };
+export type Place =
+  | { poi: string; dx?: number; dy?: number }
+  | { x: number; y: number };
 
 export interface Line {
   who: string;
@@ -25,17 +27,76 @@ export interface Choice {
 
 export type StepDef =
   | { k: "talk"; label?: string; lines: Line[]; choices?: Choice[] }
-  | { k: "spawnCar"; label?: string; id: string; model: number; color?: number; at: Place; heading?: number; driver?: "goon" | "snowbird" | "npc"; flee?: boolean }
-  | { k: "spawnNpcs"; label?: string; group: string; at: Place; count: number; kind: "goon" | "worker" | "snowbird"; armed?: boolean }
+  | {
+      k: "spawnCar";
+      label?: string;
+      id: string;
+      model: number;
+      color?: number;
+      at: Place;
+      heading?: number;
+      driver?: "goon" | "snowbird" | "npc";
+      flee?: boolean;
+    }
+  | {
+      k: "spawnNpcs";
+      label?: string;
+      group: string;
+      at: Place;
+      count: number;
+      kind: "goon" | "worker" | "snowbird";
+      armed?: boolean;
+    }
   | { k: "enter"; label?: string; text: string; car: string }
-  | { k: "goto"; label?: string; text: string; at: Place; radius?: number; car?: string; timer?: number; failText?: string }
-  | { k: "chase"; label?: string; text: string; car: string; timer?: number; failText?: string }
+  | {
+      k: "goto";
+      label?: string;
+      text: string;
+      at: Place;
+      radius?: number;
+      car?: string;
+      timer?: number;
+      failText?: string;
+    }
+  | {
+      k: "chase";
+      label?: string;
+      text: string;
+      car: string;
+      timer?: number;
+      failText?: string;
+    }
   | { k: "defeat"; label?: string; text: string; group: string }
   | { k: "collect"; label?: string; text: string; at: Place[]; radius?: number }
-  | { k: "stunt"; label?: string; text: string; car?: string; air: number; ramp?: Place; rampHeading?: number }
+  | {
+      k: "stunt";
+      label?: string;
+      text: string;
+      car?: string;
+      air: number;
+      ramp?: Place;
+      rampHeading?: number;
+    }
   | { k: "lose"; label?: string; text: string; stars: number }
-  | { k: "cutscene"; label?: string; shots: { at: Place; look: Place; height?: number; seconds: number; caption?: string }[] }
-  | { k: "if"; label?: string; flag: string; is: number; then: string; else?: string }
+  | {
+      k: "cutscene";
+      label?: string;
+      shots: {
+        at: Place;
+        look: Place;
+        height?: number;
+        seconds: number;
+        caption?: string;
+      }[];
+    }
+  | {
+      k: "if";
+      label?: string;
+      flag: string;
+      is: number;
+      then: string;
+      else?: string;
+    }
   | { k: "end"; label?: string };
 
 export interface MissionDef {
@@ -55,7 +116,10 @@ export interface Facts {
   /** Every player in the quest (this one and friends): where they are, and the quest car they're in. */
   players: { x: number; y: number; car: string | null; air: number }[];
   /** Quest cars: where they are and whether they're wrecked or stopped. */
-  cars: Record<string, { x: number; y: number; wrecked: boolean; stopped: boolean }>;
+  cars: Record<
+    string,
+    { x: number; y: number; wrecked: boolean; stopped: boolean }
+  >;
   /** Quest NPCs left standing, by group. */
   standing: Record<string, number>;
   stars: number;
@@ -66,7 +130,12 @@ export interface Facts {
 /** What the game should do now. */
 export type Command =
   | { c: "say"; lines: Line[]; choices: Choice[] }
-  | { c: "objective"; text: string; marker: { x: number; y: number; r: number } | null; timer: number | null }
+  | {
+      c: "objective";
+      text: string;
+      marker: { x: number; y: number; r: number } | null;
+      timer: number | null;
+    }
   | { c: "spawnCar"; def: Extract<StepDef, { k: "spawnCar" }> }
   | { c: "spawnNpcs"; def: Extract<StepDef, { k: "spawnNpcs" }> }
   | { c: "ramp"; at: { x: number; y: number }; heading: number }
@@ -112,7 +181,11 @@ export class MissionRun {
       this.bestAir = 0;
       if (!s || s.k === "end") {
         this.state = "passed";
-        out.push({ c: "passed", money: this.def.reward.money, headline: this.def.reward.headline ?? null });
+        out.push({
+          c: "passed",
+          money: this.def.reward.money,
+          headline: this.def.reward.headline ?? null,
+        });
         return out;
       }
       switch (s.k) {
@@ -129,7 +202,12 @@ export class MissionRun {
           this.step++;
           continue;
         case "if":
-          this.step = (this.flags[s.flag] ?? 0) === s.is ? this.labelIndex(s.then) : s.else ? this.labelIndex(s.else) : this.step + 1;
+          this.step =
+            (this.flags[s.flag] ?? 0) === s.is
+              ? this.labelIndex(s.then)
+              : s.else
+                ? this.labelIndex(s.else)
+                : this.step + 1;
           continue;
         case "cutscene":
           this.state = "cutscene";
@@ -138,7 +216,12 @@ export class MissionRun {
         default: {
           this.state = "running";
           if ("timer" in s && s.timer) this.timer = s.timer;
-          if (s.k === "stunt" && s.ramp) out.push({ c: "ramp", at: f.place(s.ramp), heading: s.rampHeading ?? 0 });
+          if (s.k === "stunt" && s.ramp)
+            out.push({
+              c: "ramp",
+              at: f.place(s.ramp),
+              heading: s.rampHeading ?? 0,
+            });
           out.push(this.objective(f));
           return out;
         }
@@ -170,7 +253,9 @@ export class MissionRun {
         break;
       }
       case "collect": {
-        const left = s.at.map((p, i) => ({ p, i })).filter((x) => !this.taken.has(x.i));
+        const left = s.at
+          .map((p, i) => ({ p, i }))
+          .filter((x) => !this.taken.has(x.i));
         const first = left[0];
         marker = first ? { ...f.place(first.p), r: s.radius ?? 3 } : null;
         text = `${s.text} (${s.at.length - left.length}/${s.at.length})`;
@@ -195,11 +280,17 @@ export class MissionRun {
     if (!s) return [];
     if (this.timer !== null) {
       this.timer -= dt;
-      if (this.timer <= 0) return this.fail("failText" in s && s.failText ? s.failText : "Out of time.");
+      if (this.timer <= 0)
+        return this.fail(
+          "failText" in s && s.failText ? s.failText : "Out of time.",
+        );
     }
     const near = (p: Place, r: number, car?: string) => {
       const at = f.place(p);
-      return f.players.some((pl) => Math.hypot(pl.x - at.x, pl.y - at.y) <= r && (!car || pl.car === car));
+      return f.players.some(
+        (pl) =>
+          Math.hypot(pl.x - at.x, pl.y - at.y) <= r && (!car || pl.car === car),
+      );
     };
     let done = false;
     switch (s.k) {
@@ -208,7 +299,8 @@ export class MissionRun {
         done = f.players.some((p) => p.car === s.car);
         break;
       case "goto":
-        if (s.car && f.cars[s.car]?.wrecked) return this.fail("The car's wrecked.");
+        if (s.car && f.cars[s.car]?.wrecked)
+          return this.fail("The car's wrecked.");
         if (s.car && !f.players.some((p) => p.car === s.car) && this.entered) {
           // out of the quest car: point back at it
         }
@@ -231,7 +323,9 @@ export class MissionRun {
         break;
       }
       case "stunt": {
-        for (const p of f.players) if (!s.car || p.car === s.car) this.bestAir = Math.max(this.bestAir, p.air);
+        for (const p of f.players)
+          if (!s.car || p.car === s.car)
+            this.bestAir = Math.max(this.bestAir, p.air);
         done = this.bestAir >= s.air;
         break;
       }
@@ -267,7 +361,11 @@ export class MissionRun {
 }
 
 /** A choice from everyone's votes: the most votes; a tie goes to the host. */
-export function tally(votes: Map<number, number>, host: number, options: number): number {
+export function tally(
+  votes: Map<number, number>,
+  host: number,
+  options: number,
+): number {
   const count = new Array<number>(options).fill(0);
   for (const v of votes.values()) if (v >= 0 && v < options) count[v]++;
   const best = Math.max(...count);
@@ -279,7 +377,13 @@ export function tally(votes: Map<number, number>, host: number, options: number)
 }
 
 /** Which quests a giver offers now: the next in each chain not yet done. */
-export function available(all: MissionDef[], done: Set<string>, giver: string): MissionDef | null {
-  const chain = all.filter((m) => m.giver === giver).sort((a, b) => a.order - b.order);
+export function available(
+  all: MissionDef[],
+  done: Set<string>,
+  giver: string,
+): MissionDef | null {
+  const chain = all
+    .filter((m) => m.giver === giver)
+    .sort((a, b) => a.order - b.order);
   return chain.find((m) => !done.has(m.id)) ?? null;
 }

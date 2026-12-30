@@ -1,7 +1,13 @@
 // DTD: Florida Man headlines, made from what just happened to you: on the
 // hospital and arrest screens (and, later, in the newspaper boxes).
 
-export type HeadlineCause = "shot" | "bled" | "busted" | "ko" | "crash" | "drowned";
+export type HeadlineCause =
+  | "shot"
+  | "bled"
+  | "busted"
+  | "ko"
+  | "crash"
+  | "drowned";
 
 export interface HeadlineContext {
   place: string;
@@ -40,9 +46,17 @@ const T: Record<HeadlineCause, string[]> = {
   ],
 };
 
-export function headline(cause: HeadlineCause, ctx: HeadlineContext, r = Math.random()): string {
+export function headline(
+  cause: HeadlineCause,
+  ctx: HeadlineContext,
+  r = Math.random(),
+): string {
   const list = T[cause];
   let s = list[Math.floor(r * list.length) % list.length];
-  s = s.replace("{place}", ctx.place || "Orlando").replace("{car}", ctx.car ?? "Golf Cart").replace("{money}", String(ctx.money)).replace("{stars}", String(Math.max(1, ctx.stars)));
+  s = s
+    .replace("{place}", ctx.place || "Orlando")
+    .replace("{car}", ctx.car ?? "Golf Cart")
+    .replace("{money}", String(ctx.money))
+    .replace("{stars}", String(Math.max(1, ctx.stars)));
   return s;
 }

@@ -7,8 +7,20 @@
 import * as THREE from "three";
 import { hash, rng } from "../../engine/Rng";
 import type { Edge, World } from "../../engine/World";
-import { LOT_STYLES, ROAD_SPEC, SIDEWALK, type RoadKind, type WorldData } from "../../engine/WorldData";
-import { buildingMaterial, groundMaterial, lampMaterial, roadMaterial, waterMaterial } from "./Env";
+import {
+  LOT_STYLES,
+  ROAD_SPEC,
+  SIDEWALK,
+  type RoadKind,
+  type WorldData,
+} from "../../engine/WorldData";
+import {
+  buildingMaterial,
+  groundMaterial,
+  lampMaterial,
+  roadMaterial,
+  waterMaterial,
+} from "./Env";
 import { canvasTexture, speckle } from "./Three";
 
 export const TILE = 400;
@@ -19,7 +31,16 @@ class Geo {
   uv: number[] = [];
   idx: number[] = [];
 
-  vert(x: number, h: number, y: number, nx: number, ny: number, nz: number, u: number, v: number): number {
+  vert(
+    x: number,
+    h: number,
+    y: number,
+    nx: number,
+    ny: number,
+    nz: number,
+    u: number,
+    v: number,
+  ): number {
     this.pos.push(x, h, -y);
     this.nor.push(nx, ny, nz);
     this.uv.push(u, v);
@@ -112,7 +133,13 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
   };
 
   // ---------------------------------------------------------- roads
-  const pillarSpots: { x: number; y: number; h: number; a: number; w: number }[] = [];
+  const pillarSpots: {
+    x: number;
+    y: number;
+    h: number;
+    a: number;
+    w: number;
+  }[] = [];
   for (const e of world.edges) {
     const n = e.pts.length / 2;
     const mid = Math.floor(n / 2);
@@ -123,15 +150,39 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
     const base = e.raised ? 0 : 0.08;
     ribbon(geoOf(t, e.kind), e, hs, -half, half, base, 0, 1, true);
     if (!e.raised && e.kind !== "path") {
-      ribbon(geoOf(t, "walk"), e, hs, -half - SIDEWALK, -half + 0.2, 0.05, 0, 1, true);
-      ribbon(geoOf(t, "walk"), e, hs, half - 0.2, half + SIDEWALK, 0.05, 0, 1, true);
+      ribbon(
+        geoOf(t, "walk"),
+        e,
+        hs,
+        -half - SIDEWALK,
+        -half + 0.2,
+        0.05,
+        0,
+        1,
+        true,
+      );
+      ribbon(
+        geoOf(t, "walk"),
+        e,
+        hs,
+        half - 0.2,
+        half + SIDEWALK,
+        0.05,
+        0,
+        1,
+        true,
+      );
     }
     if (e.raised) viaduct(t, e, hs);
     if (!e.raised && (e.kind === "art" || e.kind === "st") && e.len > 30) {
       for (let s = 15; s < e.len - 10; s += 38) {
         const side = Math.floor(s / 38) % 2 === 0 ? 1 : -1;
         const p = world.pointOn(e, s, side * (half + 1.0));
-        tileOf(p.x, p.y).lamps.push({ x: p.x, y: p.y, a: p.heading + (side > 0 ? Math.PI / 2 : -Math.PI / 2) });
+        tileOf(p.x, p.y).lamps.push({
+          x: p.x,
+          y: p.y,
+          a: p.heading + (side > 0 ? Math.PI / 2 : -Math.PI / 2),
+        });
       }
     }
   }
@@ -205,8 +256,26 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
       const miter = Math.min(2.5, 1 / Math.max(0.4, tx * dx1 + ty * dy1));
       const h = hs[i] + lift;
       const v = e.cum[i] / 12;
-      const L = g.vert(x + rx * lo * miter, h, y + ry * lo * miter, 0, up ? 1 : -1, 0, u0, v);
-      const R = g.vert(x + rx * hi * miter, h, y + ry * hi * miter, 0, up ? 1 : -1, 0, u1, v);
+      const L = g.vert(
+        x + rx * lo * miter,
+        h,
+        y + ry * lo * miter,
+        0,
+        up ? 1 : -1,
+        0,
+        u0,
+        v,
+      );
+      const R = g.vert(
+        x + rx * hi * miter,
+        h,
+        y + ry * hi * miter,
+        0,
+        up ? 1 : -1,
+        0,
+        u1,
+        v,
+      );
       if (prevL >= 0) {
         if (up) {
           g.tri(prevL, prevR, R);
@@ -226,7 +295,16 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
    * h+b, left open for `skip0` metres at the start and `skip1` at the end
    * (where a ramp joins the highway).
    */
-  function wall(g: Geo, e: Edge, hs: Float64Array, lat: number, a: number, b: number, skip0 = 0, skip1 = 0) {
+  function wall(
+    g: Geo,
+    e: Edge,
+    hs: Float64Array,
+    lat: number,
+    a: number,
+    b: number,
+    skip0 = 0,
+    skip1 = 0,
+  ) {
     const n = e.pts.length / 2;
     let p0 = -1;
     let p1 = -1;
@@ -250,8 +328,26 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
       const nx = rx * side;
       const ny = ry * side;
       const v = e.cum[i] / 4;
-      const lo = g.vert(x + rx * lat, hs[i] + a, y + ry * lat, nx, 0, -ny, 0, v);
-      const hi = g.vert(x + rx * lat, hs[i] + b, y + ry * lat, nx, 0, -ny, 1, v);
+      const lo = g.vert(
+        x + rx * lat,
+        hs[i] + a,
+        y + ry * lat,
+        nx,
+        0,
+        -ny,
+        0,
+        v,
+      );
+      const hi = g.vert(
+        x + rx * lat,
+        hs[i] + b,
+        y + ry * lat,
+        nx,
+        0,
+        -ny,
+        1,
+        v,
+      );
       if (p0 >= 0) {
         g.tri(p0, lo, hi);
         g.tri(p0, hi, p1);
@@ -264,9 +360,21 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
   function viaduct(t: Tile, e: Edge, hs: Float64Array) {
     const g = t.walls;
     const half = e.half;
-    ribbon(g, e, hs.map((h) => h - 1.1), -half - 0.3, half + 0.3, 0, 0, 1, false);
+    ribbon(
+      g,
+      e,
+      hs.map((h) => h - 1.1),
+      -half - 0.3,
+      half + 0.3,
+      0,
+      0,
+      1,
+      false,
+    );
     // barriers open where another raised road joins (a ramp onto I-4)
-    const joins = (n: number) => world.nodes[n].edges.filter((id) => id !== e.id && world.edges[id].raised).length > 0;
+    const joins = (n: number) =>
+      world.nodes[n].edges.filter((id) => id !== e.id && world.edges[id].raised)
+        .length > 0;
     const open = (n: number) => (joins(n) ? (e.kind === "ramp" ? 45 : 28) : 0);
     const s0 = open(e.a);
     const s1 = open(e.b);
@@ -281,7 +389,13 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
     for (let s = 12; s < e.len - 6; s += 34) {
       const p = world.pointOn(e, s, 0);
       if (p.h < 2.5) continue;
-      pillarSpots.push({ x: p.x, y: p.y, h: p.h - 1.1, a: p.heading, w: e.kind === "hwy" ? half * 1.2 : half * 0.8 });
+      pillarSpots.push({
+        x: p.x,
+        y: p.y,
+        h: p.h - 1.1,
+        a: p.heading,
+        w: e.kind === "hwy" ? half * 1.2 : half * 0.8,
+      });
     }
   }
 
@@ -294,10 +408,17 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
     const x = data.trees[i];
     const y = data.trees[i + 1];
     const r = rng(hash(i, 0x77ee));
-    const nearDrive = wheel ? Math.hypot(x - wheel.x, y - wheel.y) < 1400 : false;
+    const nearDrive = wheel
+      ? Math.hypot(x - wheel.x, y - wheel.y) < 1400
+      : false;
     const inPark = park ? Math.hypot(x - park.x, y - park.y) < 700 : false;
     const palmOdds = nearDrive || inPark ? 0.7 : 0.3;
-    tileOf(x, y).trees.push({ x, y, kind: r() < palmOdds ? 1 : 0, s: 0.75 + r() * 0.6 });
+    tileOf(x, y).trees.push({
+      x,
+      y,
+      kind: r() < palmOdds ? 1 : 0,
+      s: 0.75 + r() * 0.6,
+    });
   }
   // a wall of pines just outside the city's edge
   {
@@ -306,7 +427,8 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
     const r = rng(0x9e7);
     // which side is outside: the edge runs counter-clockwise or not
     let area = 0;
-    for (let i = 0, j = n - 1; i < n; j = i++) area += p[j * 2] * p[i * 2 + 1] - p[i * 2] * p[j * 2 + 1];
+    for (let i = 0, j = n - 1; i < n; j = i++)
+      area += p[j * 2] * p[i * 2 + 1] - p[i * 2] * p[j * 2 + 1];
     const out = area > 0 ? 1 : -1;
     for (let i = 0; i < n; i++) {
       const ax = p[i * 2];
@@ -332,32 +454,78 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
   // ---------------------------------------------------------- materials
   const roadTex = makeRoadTextures();
   const roadMats: Record<string, THREE.Material> = {};
-  for (const k of ["hwy", "ramp", "art", "st", "path", "junction"]) roadMats[k] = roadMaterial(roadTex[k]);
+  for (const k of ["hwy", "ramp", "art", "st", "path", "junction"])
+    roadMats[k] = roadMaterial(roadTex[k]);
   const walkMat = roadMaterial(roadTex.walk);
   (walkMat as THREE.MeshStandardMaterial).polygonOffsetFactor = -1;
   (walkMat as THREE.MeshStandardMaterial).polygonOffsetUnits = -1;
   roadMats.walk = walkMat;
-  const concrete = new THREE.MeshStandardMaterial({ color: 0xb9b4aa, roughness: 0.9, side: THREE.DoubleSide });
+  const concrete = new THREE.MeshStandardMaterial({
+    color: 0xb9b4aa,
+    roughness: 0.9,
+    side: THREE.DoubleSide,
+  });
   const bMat = buildingMaterial();
   const roofMat = new THREE.MeshStandardMaterial({ roughness: 0.8 });
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4f37, roughness: 1 });
-  const palmTrunkMat = new THREE.MeshStandardMaterial({ color: 0x9c8466, roughness: 1 });
-  const leafMat = new THREE.MeshStandardMaterial({ roughness: 0.9, side: THREE.DoubleSide });
-  const poleMat = new THREE.MeshStandardMaterial({ color: 0x55595e, roughness: 0.6, metalness: 0.4 });
+  const trunkMat = new THREE.MeshStandardMaterial({
+    color: 0x6b4f37,
+    roughness: 1,
+  });
+  const palmTrunkMat = new THREE.MeshStandardMaterial({
+    color: 0x9c8466,
+    roughness: 1,
+  });
+  const leafMat = new THREE.MeshStandardMaterial({
+    roughness: 0.9,
+    side: THREE.DoubleSide,
+  });
+  const poleMat = new THREE.MeshStandardMaterial({
+    color: 0x55595e,
+    roughness: 0.6,
+    metalness: 0.4,
+  });
   const lampMat = lampMaterial();
 
   const boxGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
   const roofGeo = prismGeometry();
-  const oakTrunk = new THREE.CylinderGeometry(0.18, 0.28, 3.2, 6).translate(0, 1.6, 0);
+  const oakTrunk = new THREE.CylinderGeometry(0.18, 0.28, 3.2, 6).translate(
+    0,
+    1.6,
+    0,
+  );
   const oakCrown = oakCrownGeometry();
-  const palmTrunk = new THREE.CylinderGeometry(0.16, 0.26, 8, 6).translate(0, 4, 0);
+  const palmTrunk = new THREE.CylinderGeometry(0.16, 0.26, 8, 6).translate(
+    0,
+    4,
+    0,
+  );
   const palmLeaves = palmFrondGeometry();
-  const pineTrunk = new THREE.CylinderGeometry(0.15, 0.25, 4, 5).translate(0, 2, 0);
+  const pineTrunk = new THREE.CylinderGeometry(0.15, 0.25, 4, 5).translate(
+    0,
+    2,
+    0,
+  );
   const pineCrown = new THREE.ConeGeometry(2.4, 9, 7).translate(0, 8, 0);
-  const poleGeo = new THREE.CylinderGeometry(0.09, 0.12, 7.5, 6).translate(0, 3.75, 0);
+  const poleGeo = new THREE.CylinderGeometry(0.09, 0.12, 7.5, 6).translate(
+    0,
+    3.75,
+    0,
+  );
   const armGeo = new THREE.BoxGeometry(2.2, 0.1, 0.1).translate(1.1, 7.4, 0);
   const headGeo = new THREE.BoxGeometry(1.0, 0.2, 0.5).translate(2.1, 7.28, 0);
-  const shared = [boxGeo, roofGeo, oakTrunk, oakCrown, palmTrunk, palmLeaves, pineTrunk, pineCrown, poleGeo, armGeo, headGeo];
+  const shared = [
+    boxGeo,
+    roofGeo,
+    oakTrunk,
+    oakCrown,
+    palmTrunk,
+    palmLeaves,
+    pineTrunk,
+    pineCrown,
+    poleGeo,
+    armGeo,
+    headGeo,
+  ];
 
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -405,11 +573,19 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
         m4.compose(pos, q, scl);
         mesh.setMatrixAt(k, m4);
         const pal = STYLE_COLORS[s];
-        mesh.setColorAt(k, col.set(pal[Math.floor(r() * pal.length)]).multiplyScalar(0.92 + r() * 0.12));
+        mesh.setColorAt(
+          k,
+          col
+            .set(pal[Math.floor(r() * pal.length)])
+            .multiplyScalar(0.92 + r() * 0.12),
+        );
         style[k] = L[i + 6];
         if (s === "house" || s === "motel") houses.push(i);
       });
-      mesh.geometry.setAttribute("aStyle", new THREE.InstancedBufferAttribute(style, 1));
+      mesh.geometry.setAttribute(
+        "aStyle",
+        new THREE.InstancedBufferAttribute(style, 1),
+      );
       t.group.add(finish(mesh));
       if (houses.length) {
         const roofs = new THREE.InstancedMesh(roofGeo, roofMat, houses.length);
@@ -417,16 +593,28 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
           const r = rng(hash(i, 0x5007));
           pos.set(L[i], Math.max(3, L[i + 5]), -L[i + 1]);
           q.setFromAxisAngle(yAxis, L[i + 4] / 1000);
-          scl.set(L[i + 2] * 1.08, Math.min(L[i + 2], L[i + 3]) * 0.35, L[i + 3] * 1.08);
+          scl.set(
+            L[i + 2] * 1.08,
+            Math.min(L[i + 2], L[i + 3]) * 0.35,
+            L[i + 3] * 1.08,
+          );
           m4.compose(pos, q, scl);
           roofs.setMatrixAt(k, m4);
-          roofs.setColorAt(k, col.set(ROOF_COLORS[Math.floor(r() * ROOF_COLORS.length)]));
+          roofs.setColorAt(
+            k,
+            col.set(ROOF_COLORS[Math.floor(r() * ROOF_COLORS.length)]),
+          );
         });
         t.group.add(finish(roofs));
       }
     }
     // trees
-    const kinds: [THREE.BufferGeometry, THREE.Material, THREE.BufferGeometry, number[]][] = [
+    const kinds: [
+      THREE.BufferGeometry,
+      THREE.Material,
+      THREE.BufferGeometry,
+      number[],
+    ][] = [
       [oakTrunk, trunkMat, oakCrown, [0x4f7a34, 0x5d8a3a, 0x46702f, 0x6a9142]],
       [palmTrunk, palmTrunkMat, palmLeaves, [0x5f8f3a, 0x6f9f45, 0x4e7f32]],
       [pineTrunk, trunkMat, pineCrown, [0x2f5a2e, 0x386636, 0x2a4f2a]],
@@ -519,7 +707,12 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
   groundTex.anisotropy = 4;
   const detail = detailTexture();
   const gb = ground.bounds;
-  const plane = new THREE.PlaneGeometry(gb.maxX - gb.minX, gb.maxY - gb.minY, 1, 1);
+  const plane = new THREE.PlaneGeometry(
+    gb.maxX - gb.minX,
+    gb.maxY - gb.minY,
+    1,
+    1,
+  );
   plane.rotateX(-Math.PI / 2);
   plane.translate((gb.minX + gb.maxX) / 2, 0, -(gb.minY + gb.maxY) / 2);
   const groundMat = groundMaterial(groundTex, detail);
@@ -546,7 +739,19 @@ export function buildCity(world: World, opts: { shadows: boolean }): City {
       for (const g of shared) g.dispose();
       for (const m of Object.values(roadMats)) m.dispose();
       for (const t of Object.values(roadTex)) t.dispose();
-      for (const m of [concrete, bMat, roofMat, trunkMat, palmTrunkMat, leafMat, poleMat, lampMat, waterMat, groundMat]) m.dispose();
+      for (const m of [
+        concrete,
+        bMat,
+        roofMat,
+        trunkMat,
+        palmTrunkMat,
+        leafMat,
+        poleMat,
+        lampMat,
+        waterMat,
+        groundMat,
+      ])
+        m.dispose();
       groundTex.dispose();
       detail.dispose();
     },
@@ -584,11 +789,50 @@ function prismGeometry(): THREE.BufferGeometry {
   const h = 1;
   const v = [
     // left slope
-    -0.5, 0, 0.5, 0.5, 0, 0.5, 0.5, h, 0, -0.5, h, 0,
+    -0.5,
+    0,
+    0.5,
+    0.5,
+    0,
+    0.5,
+    0.5,
+    h,
+    0,
+    -0.5,
+    h,
+    0,
     // right slope
-    0.5, 0, -0.5, -0.5, 0, -0.5, -0.5, h, 0, 0.5, h, 0,
+    0.5,
+    0,
+    -0.5,
+    -0.5,
+    0,
+    -0.5,
+    -0.5,
+    h,
+    0,
+    0.5,
+    h,
+    0,
     // ends
-    -0.5, 0, -0.5, -0.5, 0, 0.5, -0.5, h, 0, 0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, h, 0,
+    -0.5,
+    0,
+    -0.5,
+    -0.5,
+    0,
+    0.5,
+    -0.5,
+    h,
+    0,
+    0.5,
+    0,
+    0.5,
+    0.5,
+    0,
+    -0.5,
+    0.5,
+    h,
+    0,
   ];
   g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
   g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 8, 9, 10, 11, 12, 13]);
@@ -645,7 +889,12 @@ function palmFrondGeometry(): THREE.BufferGeometry {
 
 function makeRoadTextures(): Record<string, THREE.Texture> {
   const out: Record<string, THREE.Texture> = {};
-  const lanes = (g: CanvasRenderingContext2D, w: number, h: number, k: RoadKind) => {
+  const lanes = (
+    g: CanvasRenderingContext2D,
+    w: number,
+    h: number,
+    k: RoadKind,
+  ) => {
     const n = ROAD_SPEC[k].lanes;
     const width = ROAD_SPEC[k].width;
     const px = (m: number) => (m / width) * w;
@@ -680,7 +929,9 @@ function makeRoadTextures(): Record<string, THREE.Texture> {
     });
   }
   out.path = canvasTexture(64, 64, (g) => speckle(g, 64, 64, "#c9b48a", 30, 3));
-  out.junction = canvasTexture(128, 128, (g) => speckle(g, 128, 128, "#45474a", 22, 9));
+  out.junction = canvasTexture(128, 128, (g) =>
+    speckle(g, 128, 128, "#45474a", 22, 9),
+  );
   out.walk = canvasTexture(64, 64, (g) => {
     speckle(g, 64, 64, "#b9b5ab", 18, 5);
     g.fillStyle = "rgba(90,90,90,0.35)";
@@ -717,7 +968,9 @@ function detailTexture(): THREE.Texture {
     for (let y = 0; y < 256; y++) {
       for (let x = 0; x < 256; x++) {
         const i = (y * 256 + x) * 4;
-        img.data[i] = Math.floor((sample(g1, 16, x, y) * 0.6 + rnd() * 0.4) * 255);
+        img.data[i] = Math.floor(
+          (sample(g1, 16, x, y) * 0.6 + rnd() * 0.4) * 255,
+        );
         img.data[i + 1] = Math.floor(sample(g2, 8, x, y) * 255);
         img.data[i + 2] = 128;
         img.data[i + 3] = 255;
@@ -736,7 +989,12 @@ function bakeGround(world: World): {
 } {
   const d: WorldData = world.data;
   const M = 1400;
-  const bounds = { minX: d.bounds.minX - M, minY: d.bounds.minY - M, maxX: d.bounds.maxX + M, maxY: d.bounds.maxY + M };
+  const bounds = {
+    minX: d.bounds.minX - M,
+    minY: d.bounds.minY - M,
+    maxX: d.bounds.maxX + M,
+    maxY: d.bounds.maxY + M,
+  };
   const W = bounds.maxX - bounds.minX;
   const H = bounds.maxY - bounds.minY;
   const S = 2048 / Math.max(W, H);
@@ -766,7 +1024,8 @@ function bakeGround(world: World): {
     const style = LOT_STYLES[L[i + 6]];
     if (style === "house") continue;
     const a = L[i + 4] / 1000;
-    const pad = style === "box" || style === "hotel" || style === "motel" ? 10 : 4;
+    const pad =
+      style === "box" || style === "hotel" || style === "motel" ? 10 : 4;
     rect(L[i], L[i + 1], L[i + 2] + pad * 2, L[i + 3] + pad * 2, a);
   }
   for (const p of d.pois) {

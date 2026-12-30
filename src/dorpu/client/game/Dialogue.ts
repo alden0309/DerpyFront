@@ -32,7 +32,12 @@ export class Dialogue {
   }
 
   /** Shows lines (and then choices); `done` gets the choice (or -1). */
-  say(lines: Line[], choices: Choice[], done: ((choice: number) => void) | null, mine = true): void {
+  say(
+    lines: Line[],
+    choices: Choice[],
+    done: ((choice: number) => void) | null,
+    mine = true,
+  ): void {
     this.lines = lines;
     this.choices = choices;
     this.i = 0;
@@ -53,7 +58,11 @@ export class Dialogue {
   }
 
   private get atChoices(): boolean {
-    return this.i >= this.lines.length - 1 && this.shown >= (this.lines[this.i]?.say.length ?? 0) && this.choices.length > 0;
+    return (
+      this.i >= this.lines.length - 1 &&
+      this.shown >= (this.lines[this.i]?.say.length ?? 0) &&
+      this.choices.length > 0
+    );
   }
 
   /** Space / E / click: finish the line, or the next one, or close. */
@@ -80,7 +89,8 @@ export class Dialogue {
 
   /** A choice: chosen at once (alone), or a vote (with friends). */
   pick(i: number): void {
-    if (!this.open || !this.atChoices || i < 0 || i >= this.choices.length) return;
+    if (!this.open || !this.atChoices || i < 0 || i >= this.choices.length)
+      return;
     this.onPick?.(i);
     if (this.voting) {
       this.votes.set(this.me, i);
@@ -137,7 +147,9 @@ export class Dialogue {
             const n = [...this.votes.values()].filter((v) => v === k).length;
             return `<button data-i="${k}"><kbd>${k + 1}</kbd>${esc(c.text)}${this.voting && n ? ` <small>${n} vote${n > 1 ? "s" : ""}</small>` : ""}</button>`;
           })
-          .join("")}${this.voting && this.voteLeft > 0 ? `<div class="dp-talk-timer">Voting: ${Math.ceil(this.voteLeft)}s</div>` : ""}${!this.mine && !this.voting ? `<div class="dp-talk-timer">Your friend is choosing…</div>` : ""}</div>`
+          .join(
+            "",
+          )}${this.voting && this.voteLeft > 0 ? `<div class="dp-talk-timer">Voting: ${Math.ceil(this.voteLeft)}s</div>` : ""}${!this.mine && !this.voting ? `<div class="dp-talk-timer">Your friend is choosing…</div>` : ""}</div>`
       : `<div class="dp-talk-more">${this.i < this.lines.length - 1 || this.shown < (line?.say.length ?? 0) ? "Space ▸" : this.mine ? "Space to continue" : ""}</div>`;
     this.el.innerHTML = `<div class="dp-talk-box"><div class="dp-talk-who">${esc(line?.who ?? "")}</div><div class="dp-talk-say">${esc(text)}</div>${choices}</div>`;
   }

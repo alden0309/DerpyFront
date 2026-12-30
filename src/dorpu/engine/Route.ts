@@ -56,8 +56,15 @@ class Heap {
   }
 }
 
-export function planRoute(world: World, fx: number, fy: number, tx: number, ty: number): RoutePlan | null {
-  const a = world.nearestRoad(fx, fy, 400) ?? world.nearestRoad(fx, fy, 400, true);
+export function planRoute(
+  world: World,
+  fx: number,
+  fy: number,
+  tx: number,
+  ty: number,
+): RoutePlan | null {
+  const a =
+    world.nearestRoad(fx, fy, 400) ?? world.nearestRoad(fx, fy, 400, true);
   const b = world.nearestRoad(tx, ty, 400);
   if (!a || !b) return null;
   const ea = world.edges[a.e];
@@ -105,7 +112,8 @@ export function planRoute(world: World, fx: number, fy: number, tx: number, ty: 
   if (bestEnd < 0) return null;
   // back from the goal's end node
   const chain: { e: number; from: number }[] = [];
-  for (let v = bestEnd; prev[v] >= 0; v = prev[v]) chain.push({ e: prevEdge[v], from: prev[v] });
+  for (let v = bestEnd; prev[v] >= 0; v = prev[v])
+    chain.push({ e: prevEdge[v], from: prev[v] });
   chain.reverse();
   const pts: number[] = [];
   const startNode = chain.length ? chain[0].from : bestEnd;
@@ -113,22 +121,38 @@ export function planRoute(world: World, fx: number, fy: number, tx: number, ty: 
   pushPart(world, pts, a.e, a.along, startNode === ea.a ? 0 : ea.len);
   for (const c of chain) {
     const e = world.edges[c.e];
-    pushPart(world, pts, c.e, c.from === e.a ? 0 : e.len, c.from === e.a ? e.len : 0);
+    pushPart(
+      world,
+      pts,
+      c.e,
+      c.from === e.a ? 0 : e.len,
+      c.from === e.a ? e.len : 0,
+    );
   }
   pushPart(world, pts, b.e, bestEnd === eb.a ? 0 : eb.len, b.along);
   return { pts, length: best };
 }
 
 /** The points of edge `id` from distance s0 to s1 (either way). */
-function pushPart(world: World, out: number[], id: number, s0: number, s1: number): void {
+function pushPart(
+  world: World,
+  out: number[],
+  id: number,
+  s0: number,
+  s1: number,
+): void {
   const e = world.edges[id];
   const n = e.cum.length;
   const p0 = world.pointOn(e, s0, 0);
   out.push(p0.x, p0.y);
   if (s1 >= s0) {
-    for (let i = 0; i < n; i++) if (e.cum[i] > s0 && e.cum[i] < s1) out.push(e.pts[i * 2], e.pts[i * 2 + 1]);
+    for (let i = 0; i < n; i++)
+      if (e.cum[i] > s0 && e.cum[i] < s1)
+        out.push(e.pts[i * 2], e.pts[i * 2 + 1]);
   } else {
-    for (let i = n - 1; i >= 0; i--) if (e.cum[i] < s0 && e.cum[i] > s1) out.push(e.pts[i * 2], e.pts[i * 2 + 1]);
+    for (let i = n - 1; i >= 0; i--)
+      if (e.cum[i] < s0 && e.cum[i] > s1)
+        out.push(e.pts[i * 2], e.pts[i * 2 + 1]);
   }
   const p1 = world.pointOn(e, s1, 0);
   out.push(p1.x, p1.y);

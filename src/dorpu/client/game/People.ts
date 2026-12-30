@@ -33,9 +33,17 @@ export interface PersonDraw {
 }
 
 const SKIN = [0xf1c7a5, 0xe0ac87, 0xc68c63, 0xa86f4c, 0x8a5636, 0x5e3a24];
-const SHIRTS = [0xf26d6d, 0x55c1e8, 0xf7d154, 0x7bd389, 0xffffff, 0xff9f68, 0xb38cf2, 0x2b2b2b, 0xf4a6c8, 0x3a6fd8, 0x1f8a70, 0xe85d75];
-const PANTS = [0x3c4a6b, 0x2b2b2b, 0xc9b38f, 0x6b6b6b, 0x1f3a5f, 0x8b5a2b, 0xe9e2d0];
-const HAIR = [0x2a1d14, 0x4a3020, 0x7b5531, 0xc9a35d, 0x9a9a9a, 0xe8e2d6, 0x1a1a1a, 0xa14a2a];
+const SHIRTS = [
+  0xf26d6d, 0x55c1e8, 0xf7d154, 0x7bd389, 0xffffff, 0xff9f68, 0xb38cf2,
+  0x2b2b2b, 0xf4a6c8, 0x3a6fd8, 0x1f8a70, 0xe85d75,
+];
+const PANTS = [
+  0x3c4a6b, 0x2b2b2b, 0xc9b38f, 0x6b6b6b, 0x1f3a5f, 0x8b5a2b, 0xe9e2d0,
+];
+const HAIR = [
+  0x2a1d14, 0x4a3020, 0x7b5531, 0xc9a35d, 0x9a9a9a, 0xe8e2d6, 0x1a1a1a,
+  0xa14a2a,
+];
 
 export interface Look {
   skin: number;
@@ -100,7 +108,15 @@ export class PeopleRenderer {
     const arm = new THREE.BoxGeometry(0.12, 0.64, 0.13).translate(0, -0.3, 0);
     const torso = new THREE.BoxGeometry(0.26, 0.6, 0.46).translate(0, 0.3, 0);
     const head = new THREE.SphereGeometry(0.135, 10, 8);
-    const hair = new THREE.SphereGeometry(0.145, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55);
+    const hair = new THREE.SphereGeometry(
+      0.145,
+      10,
+      6,
+      0,
+      Math.PI * 2,
+      0,
+      Math.PI * 0.55,
+    );
     this.geos = [leg, arm, torso, head, hair];
     const mk = (g: THREE.BufferGeometry, n: number) => {
       const im = new THREE.InstancedMesh(g, this.mat, n);
@@ -123,7 +139,15 @@ export class PeopleRenderer {
 
   private look(p: PersonDraw): Look {
     if (p.colors) return { ...lookOf(p.look, p.uniform), ...p.colors };
-    const key = p.look * 4 + (p.uniform === "cop" ? 1 : p.uniform === "goon" ? 2 : p.uniform === "worker" ? 3 : 0);
+    const key =
+      p.look * 4 +
+      (p.uniform === "cop"
+        ? 1
+        : p.uniform === "goon"
+          ? 2
+          : p.uniform === "worker"
+            ? 3
+            : 0);
     let l = this.cache.get(key);
     if (!l) {
       l = lookOf(p.look, p.uniform);
@@ -193,7 +217,8 @@ export class PeopleRenderer {
         a = 1.15;
         out = -0.1;
       } else if (p.pose === "swim") {
-        a = Math.PI / 2 + Math.sin(p.phase * 2 + (side > 0 ? 0 : Math.PI)) * 0.9;
+        a =
+          Math.PI / 2 + Math.sin(p.phase * 2 + (side > 0 ? 0 : Math.PI)) * 0.9;
       } else if (down) {
         a = 0.4 * limp * side;
         out = 1.1 * limp;
@@ -215,9 +240,13 @@ export class PeopleRenderer {
     if (L.style === 0) {
       this.m.multiply(this.tmp.makeScale(0, 0, 0));
     } else if (L.style === 2) {
-      this.m.multiply(this.tmp.makeTranslation(-0.02, -0.03, 0)).multiply(this.tmp.makeScale(1.05, 1.35, 1.05));
+      this.m
+        .multiply(this.tmp.makeTranslation(-0.02, -0.03, 0))
+        .multiply(this.tmp.makeScale(1.05, 1.35, 1.05));
     } else if (L.style === 3) {
-      this.m.multiply(this.tmp.makeTranslation(0.02, 0.03, 0)).multiply(this.tmp.makeScale(1.12, 0.8, 1.12));
+      this.m
+        .multiply(this.tmp.makeTranslation(0.02, 0.03, 0))
+        .multiply(this.tmp.makeScale(1.12, 0.8, 1.12));
     }
     this.hair.setMatrixAt(i, this.m);
     this.hair.setColorAt(i, this.col.set(L.hair));
@@ -230,14 +259,21 @@ export class PeopleRenderer {
     this.torsos.count = n;
     this.heads.count = n;
     this.hair.count = n;
-    for (const im of [this.legs, this.arms, this.torsos, this.heads, this.hair]) {
+    for (const im of [
+      this.legs,
+      this.arms,
+      this.torsos,
+      this.heads,
+      this.hair,
+    ]) {
       im.instanceMatrix.needsUpdate = true;
       im.instanceColor!.needsUpdate = true;
     }
   }
 
   dispose(): void {
-    for (const im of [this.legs, this.arms, this.torsos, this.heads, this.hair]) im.removeFromParent();
+    for (const im of [this.legs, this.arms, this.torsos, this.heads, this.hair])
+      im.removeFromParent();
     for (const g of this.geos) g.dispose();
     this.mat.dispose();
   }

@@ -102,11 +102,13 @@ export function encodeState(s: NetState): number[] {
 const LIMIT = 20_000;
 export function decodeState(a: readonly number[]): NetState | null {
   if (a.length !== FIELDS.length) return null;
-  for (const v of a) if (!Number.isFinite(v) || Math.abs(v) > LIMIT * 1000) return null;
+  for (const v of a)
+    if (!Number.isFinite(v) || Math.abs(v) > LIMIT * 1000) return null;
   const s = {} as Record<string, number>;
   FIELDS.forEach((f, i) => (s[f] = a[i]));
   const st = s as unknown as NetState;
-  if (Math.abs(st.x) > LIMIT || Math.abs(st.y) > LIMIT || Math.abs(st.z) > 500) return null;
+  if (Math.abs(st.x) > LIMIT || Math.abs(st.y) > LIMIT || Math.abs(st.z) > 500)
+    return null;
   return st;
 }
 
@@ -123,7 +125,18 @@ export enum EntKind {
 }
 
 /** [local id, kind, x, y, z, heading, anim, hp, model, color] */
-export type NetEnt = [number, number, number, number, number, number, number, number, number, number];
+export type NetEnt = [
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+];
 export const ENT_LEN = 10;
 export const MAX_ENTS = 24;
 
@@ -141,23 +154,62 @@ export const EventSchema = z.discriminatedUnion("k", [
   // an NPC walker down (shot, hit), or a traffic car wrecked or left
   // stopped, until clock time `until` (s)
   // `up`: knocked out (gets up after), else down for good
-  z.object({ k: z.literal("npcDown"), who: z.enum(["car", "ped"]), id: z.number().int().min(0).max(5000), until: Num, up: z.boolean(), hx: Num.optional(), hy: Num.optional() }),
+  z.object({
+    k: z.literal("npcDown"),
+    who: z.enum(["car", "ped"]),
+    id: z.number().int().min(0).max(5000),
+    until: Num,
+    up: z.boolean(),
+    hx: Num.optional(),
+    hy: Num.optional(),
+  }),
   // an NPC car driven off in
   z.object({ k: z.literal("npcTake"), id: z.number().int().min(0).max(5000) }),
   // shots, for the sound and the tracers
-  z.object({ k: z.literal("shot"), w: z.number().int().min(0).max(20), x: Num, y: Num, z: Num, tx: Num, ty: Num, tz: Num }),
+  z.object({
+    k: z.literal("shot"),
+    w: z.number().int().min(0).max(20),
+    x: Num,
+    y: Num,
+    z: Num,
+    tx: Num,
+    ty: Num,
+    tz: Num,
+  }),
   // asking to ride in someone's car (to the driver)
   z.object({ k: z.literal("ride"), to: z.number().int().positive() }),
   // picking a downed friend up (to them)
   z.object({ k: z.literal("revive"), to: z.number().int().positive() }),
   // taking a car someone parked (to its owner, who lets it go)
-  z.object({ k: z.literal("takeParked"), owner: z.number().int().positive(), id: z.number().int().min(0) }),
+  z.object({
+    k: z.literal("takeParked"),
+    owner: z.number().int().positive(),
+    id: z.number().int().min(0),
+  }),
   // quests, from whoever's running one, to their friends: the objective,
   // a line of dialogue, a vote on a choice, the end
-  z.object({ k: z.literal("qobj"), id: z.string().max(40), text: z.string().max(200), x: Num.optional(), y: Num.optional(), r: Num.optional(), t: Num.optional() }),
-  z.object({ k: z.literal("qsay"), who: z.string().max(60), say: z.string().max(400), choices: z.array(z.string().max(120)).max(4) }),
+  z.object({
+    k: z.literal("qobj"),
+    id: z.string().max(40),
+    text: z.string().max(200),
+    x: Num.optional(),
+    y: Num.optional(),
+    r: Num.optional(),
+    t: Num.optional(),
+  }),
+  z.object({
+    k: z.literal("qsay"),
+    who: z.string().max(60),
+    say: z.string().max(400),
+    choices: z.array(z.string().max(120)).max(4),
+  }),
   z.object({ k: z.literal("qvote"), i: z.number().int().min(0).max(3) }),
-  z.object({ k: z.literal("qdone"), title: z.string().max(80), ok: z.boolean(), text: z.string().max(240) }),
+  z.object({
+    k: z.literal("qdone"),
+    title: z.string().max(80),
+    ok: z.boolean(),
+    text: z.string().max(240),
+  }),
   // Bongo River Golf: a round started (an invite to anyone near), joining
   // one, a hole's score, leaving
   z.object({
@@ -178,10 +230,18 @@ export const ClientMsgSchema = z.discriminatedUnion("t", [
     t: z.literal("hello"),
     token: z.string().max(200),
     /** make a new room, join one by code, or the first open one */
-    join: z.union([z.literal("new"), z.literal("any"), z.string().regex(ROOM_CODE_RE)]),
+    join: z.union([
+      z.literal("new"),
+      z.literal("any"),
+      z.string().regex(ROOM_CODE_RE),
+    ]),
     solo: z.boolean().optional(),
   }),
-  z.object({ t: z.literal("st"), s: z.array(Num).max(40), e: z.array(Ent).max(MAX_ENTS).optional() }),
+  z.object({
+    t: z.literal("st"),
+    s: z.array(Num).max(40),
+    e: z.array(Ent).max(MAX_ENTS).optional(),
+  }),
   z.object({ t: z.literal("ev"), e: EventSchema }),
   z.object({
     t: z.literal("hit"),

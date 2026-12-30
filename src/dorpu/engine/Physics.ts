@@ -30,14 +30,126 @@ export interface CarSpec {
 
 /** The city's cars: every one an invented make. */
 export const CARS: CarSpec[] = [
-  { id: 0, name: "Bumbler Sedan", kind: "car", maxSpeed: 38, accel: 9, brake: 22, grip: 7, len: 4.4, wid: 1.9, height: 1.45, wheelbase: 2.7, steer: 0.6, seats: 4 },
-  { id: 1, name: "Pipsqueak Hatch", kind: "car", maxSpeed: 34, accel: 10, brake: 22, grip: 8, len: 3.8, wid: 1.8, height: 1.5, wheelbase: 2.4, steer: 0.65, seats: 4 },
-  { id: 2, name: "Swampmaster Pickup", kind: "van", maxSpeed: 36, accel: 8, brake: 20, grip: 6, len: 5.2, wid: 2.0, height: 1.8, wheelbase: 3.2, steer: 0.55, seats: 2 },
-  { id: 3, name: "Snoozebus Van", kind: "van", maxSpeed: 30, accel: 6.5, brake: 18, grip: 5.5, len: 5.0, wid: 2.0, height: 2.2, wheelbase: 3.1, steer: 0.55, seats: 6 },
-  { id: 4, name: "Zoominator GT", kind: "sport", maxSpeed: 52, accel: 15, brake: 28, grip: 9, len: 4.5, wid: 2.0, height: 1.2, wheelbase: 2.7, steer: 0.55, seats: 2 },
-  { id: 5, name: "Sunny Cab", kind: "taxi", maxSpeed: 38, accel: 9, brake: 22, grip: 7, len: 4.6, wid: 1.9, height: 1.5, wheelbase: 2.8, steer: 0.6, seats: 4 },
-  { id: 6, name: "Orlando-ish PD Cruiser", kind: "cop", maxSpeed: 46, accel: 12.5, brake: 26, grip: 8, len: 4.8, wid: 2.0, height: 1.5, wheelbase: 2.9, steer: 0.6, seats: 4 },
-  { id: 7, name: "Two-Wheels Golf Cart", kind: "cart", maxSpeed: 17, accel: 7, brake: 16, grip: 7.5, len: 2.6, wid: 1.3, height: 1.8, wheelbase: 1.7, steer: 0.7, seats: 2 },
+  {
+    id: 0,
+    name: "Bumbler Sedan",
+    kind: "car",
+    maxSpeed: 38,
+    accel: 9,
+    brake: 22,
+    grip: 7,
+    len: 4.4,
+    wid: 1.9,
+    height: 1.45,
+    wheelbase: 2.7,
+    steer: 0.6,
+    seats: 4,
+  },
+  {
+    id: 1,
+    name: "Pipsqueak Hatch",
+    kind: "car",
+    maxSpeed: 34,
+    accel: 10,
+    brake: 22,
+    grip: 8,
+    len: 3.8,
+    wid: 1.8,
+    height: 1.5,
+    wheelbase: 2.4,
+    steer: 0.65,
+    seats: 4,
+  },
+  {
+    id: 2,
+    name: "Swampmaster Pickup",
+    kind: "van",
+    maxSpeed: 36,
+    accel: 8,
+    brake: 20,
+    grip: 6,
+    len: 5.2,
+    wid: 2.0,
+    height: 1.8,
+    wheelbase: 3.2,
+    steer: 0.55,
+    seats: 2,
+  },
+  {
+    id: 3,
+    name: "Snoozebus Van",
+    kind: "van",
+    maxSpeed: 30,
+    accel: 6.5,
+    brake: 18,
+    grip: 5.5,
+    len: 5.0,
+    wid: 2.0,
+    height: 2.2,
+    wheelbase: 3.1,
+    steer: 0.55,
+    seats: 6,
+  },
+  {
+    id: 4,
+    name: "Zoominator GT",
+    kind: "sport",
+    maxSpeed: 52,
+    accel: 15,
+    brake: 28,
+    grip: 9,
+    len: 4.5,
+    wid: 2.0,
+    height: 1.2,
+    wheelbase: 2.7,
+    steer: 0.55,
+    seats: 2,
+  },
+  {
+    id: 5,
+    name: "Sunny Cab",
+    kind: "taxi",
+    maxSpeed: 38,
+    accel: 9,
+    brake: 22,
+    grip: 7,
+    len: 4.6,
+    wid: 1.9,
+    height: 1.5,
+    wheelbase: 2.8,
+    steer: 0.6,
+    seats: 4,
+  },
+  {
+    id: 6,
+    name: "Orlando-ish PD Cruiser",
+    kind: "cop",
+    maxSpeed: 46,
+    accel: 12.5,
+    brake: 26,
+    grip: 8,
+    len: 4.8,
+    wid: 2.0,
+    height: 1.5,
+    wheelbase: 2.9,
+    steer: 0.6,
+    seats: 4,
+  },
+  {
+    id: 7,
+    name: "Two-Wheels Golf Cart",
+    kind: "cart",
+    maxSpeed: 17,
+    accel: 7,
+    brake: 16,
+    grip: 7.5,
+    len: 2.6,
+    wid: 1.3,
+    height: 1.8,
+    wheelbase: 1.7,
+    steer: 0.7,
+    seats: 2,
+  },
 ];
 
 /** The models traffic is made of (and how often each turns up). */
@@ -70,8 +182,25 @@ export interface CarInput {
 
 export const GRAVITY = 20;
 
-export function newCar(x: number, y: number, z: number, heading: number): CarState {
-  return { x, y, z, vx: 0, vy: 0, vz: 0, heading, steer: 0, hp: 100, sunk: false, air: 0 };
+export function newCar(
+  x: number,
+  y: number,
+  z: number,
+  heading: number,
+): CarState {
+  return {
+    x,
+    y,
+    z,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    heading,
+    steer: 0,
+    hp: 100,
+    sunk: false,
+    air: 0,
+  };
 }
 
 export function carSpeed(s: CarState): number {
@@ -87,7 +216,10 @@ export interface StepResult {
  * The circles a car is made of, for bumping into things: front, middle and
  * back, centred on its length.
  */
-export function carCircles(spec: CarSpec, s: { x: number; y: number; heading: number }) {
+export function carCircles(
+  spec: CarSpec,
+  s: { x: number; y: number; heading: number },
+) {
   const c = Math.cos(s.heading);
   const sn = Math.sin(s.heading);
   const r = spec.wid / 2;
@@ -122,13 +254,16 @@ export function stepCar(
     const thr = dead ? 0 : inp.throttle;
     if (thr > 0) {
       if (vF < -0.5) vF = Math.min(0, vF + spec.brake * thr * dt);
-      else vF += spec.accel * thr * Math.max(0, 1 - vF / spec.maxSpeed) * dt * 1.6;
+      else
+        vF += spec.accel * thr * Math.max(0, 1 - vF / spec.maxSpeed) * dt * 1.6;
     } else if (thr < 0) {
       if (vF > 0.5) vF = Math.max(0, vF + spec.brake * thr * dt);
-      else vF = Math.max(-spec.maxSpeed * 0.3, vF + spec.accel * 0.7 * thr * dt);
+      else
+        vF = Math.max(-spec.maxSpeed * 0.3, vF + spec.accel * 0.7 * thr * dt);
     } else {
       // rolling to a stop
-      vF -= Math.sign(vF) * Math.min(Math.abs(vF), (1.2 + 0.006 * vF * vF) * dt);
+      vF -=
+        Math.sign(vF) * Math.min(Math.abs(vF), (1.2 + 0.006 * vF * vF) * dt);
     }
     if (inp.handbrake) vF -= Math.sign(vF) * Math.min(Math.abs(vF), 9 * dt);
     const grip = inp.handbrake ? spec.grip * 0.18 : spec.grip;
@@ -154,7 +289,10 @@ export function stepCar(
   const after = world.surface(s.x, s.y, s.z);
   const onViaduct = before.e >= 0 && world.edges[before.e].raised;
   if (
-    (onViaduct && before.h > 1 && after.h < before.h - 1 && s.z < before.h + 0.6) ||
+    (onViaduct &&
+      before.h > 1 &&
+      after.h < before.h - 1 &&
+      s.z < before.h + 0.6) ||
     !world.inside(s.x, s.y)
   ) {
     // back, and bounce off along the barrier
@@ -260,15 +398,37 @@ export const SWIM_SPEED = 2.2;
 export const JUMP_SPEED = 6.2;
 export const PERSON_RADIUS = 0.35;
 
-export function newWalker(x: number, y: number, z: number, heading = 0): WalkerState {
-  return { x, y, z, vx: 0, vy: 0, vz: 0, heading, onGround: true, swimming: false };
+export function newWalker(
+  x: number,
+  y: number,
+  z: number,
+  heading = 0,
+): WalkerState {
+  return {
+    x,
+    y,
+    z,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    heading,
+    onGround: true,
+    swimming: false,
+  };
 }
 
-export function stepWalker(world: World, s: WalkerState, inp: WalkInput, dt: number): void {
+export function stepWalker(
+  world: World,
+  s: WalkerState,
+  inp: WalkInput,
+  dt: number,
+): void {
   const m = Math.min(1, Math.hypot(inp.mx, inp.my));
   const top = s.swimming ? SWIM_SPEED : inp.run ? RUN_SPEED : WALK_SPEED;
-  const tx = m > 0.01 ? (inp.mx / Math.max(1, Math.hypot(inp.mx, inp.my))) * top : 0;
-  const ty = m > 0.01 ? (inp.my / Math.max(1, Math.hypot(inp.mx, inp.my))) * top : 0;
+  const tx =
+    m > 0.01 ? (inp.mx / Math.max(1, Math.hypot(inp.mx, inp.my))) * top : 0;
+  const ty =
+    m > 0.01 ? (inp.my / Math.max(1, Math.hypot(inp.mx, inp.my))) * top : 0;
   const k = s.onGround || s.swimming ? 12 : 2.5;
   s.vx += (tx - s.vx) * Math.min(1, k * dt);
   s.vy += (ty - s.vy) * Math.min(1, k * dt);
@@ -291,7 +451,13 @@ export function stepWalker(world: World, s: WalkerState, inp: WalkInput, dt: num
   s.y += s.vy * dt;
   const after = world.surface(s.x, s.y, s.z);
   const onViaduct = before.e >= 0 && world.edges[before.e].raised;
-  if ((onViaduct && before.h > 1 && after.h < before.h - 1 && s.z < before.h + 1.2) || !world.inside(s.x, s.y)) {
+  if (
+    (onViaduct &&
+      before.h > 1 &&
+      after.h < before.h - 1 &&
+      s.z < before.h + 1.2) ||
+    !world.inside(s.x, s.y)
+  ) {
     s.x = ox;
     s.y = oy;
     s.vx = 0;

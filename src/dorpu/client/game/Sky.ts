@@ -89,18 +89,36 @@ export class SkyRig {
       const a = rnd() * Math.PI * 2;
       const z = rnd() * 0.95 + 0.05;
       const r = Math.sqrt(1 - z * z);
-      pos.set([Math.cos(a) * r * 1800, z * 1800, Math.sin(a) * r * 1800], i * 3);
+      pos.set(
+        [Math.cos(a) * r * 1800, z * 1800, Math.sin(a) * r * 1800],
+        i * 3,
+      );
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     this.stars = new THREE.Points(
       g,
-      new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }),
+      new THREE.PointsMaterial({
+        color: 0xffffff,
+        size: 2,
+        sizeAttenuation: false,
+        transparent: true,
+        opacity: 0,
+        fog: false,
+        depthWrite: false,
+      }),
     );
     scene.add(this.stars);
     this.clouds = new THREE.Mesh(
       new THREE.SphereGeometry(1700, 24, 12),
-      new THREE.MeshBasicMaterial({ color: 0x59616b, side: THREE.BackSide, transparent: true, opacity: 0, fog: false, depthWrite: false }),
+      new THREE.MeshBasicMaterial({
+        color: 0x59616b,
+        side: THREE.BackSide,
+        transparent: true,
+        opacity: 0,
+        fog: false,
+        depthWrite: false,
+      }),
     );
     this.clouds.renderOrder = -1;
     scene.add(this.clouds);
@@ -116,7 +134,12 @@ export class SkyRig {
     rg.setAttribute("position", new THREE.BufferAttribute(this.rainPos, 3));
     this.rain = new THREE.LineSegments(
       rg,
-      new THREE.LineBasicMaterial({ color: 0xaab8c8, transparent: true, opacity: 0, depthWrite: false }),
+      new THREE.LineBasicMaterial({
+        color: 0xaab8c8,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      }),
     );
     this.rain.frustumCulled = false;
     scene.add(this.rain);
@@ -132,7 +155,13 @@ export class SkyRig {
       dayT >= 0 && dayT <= 1
         ? Math.sin(dayT * Math.PI) * (Math.PI / 2.4)
         : -Math.min(0.3, (dayT < 0 ? -dayT : dayT - 1) * 3);
-    this.sunDir.set(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el) * 0.6).normalize();
+    this.sunDir
+      .set(
+        Math.cos(az) * Math.cos(el),
+        Math.sin(el),
+        Math.sin(az) * Math.cos(el) * 0.6,
+      )
+      .normalize();
     this.sky.material.uniforms.sunPosition.value.copy(this.sunDir);
     this.storm = stormAt(hour);
     const elevDeg = (Math.asin(this.sunDir.y) * 180) / Math.PI;
@@ -154,36 +183,61 @@ export class SkyRig {
 
     const day = 1 - this.night;
     const stormDim = 1 - this.storm * 0.65;
-    this.sun.intensity = (0.15 + 2.4 * day) * stormDim * (this.sunDir.y > 0 ? 1 : 2.2) + this.flash * 3;
-    this.sun.color.setHSL(0.09 + day * 0.04, 0.4 + golden * 0.4, 0.62 + day * 0.3 * (1 - golden));
+    this.sun.intensity =
+      (0.15 + 2.4 * day) * stormDim * (this.sunDir.y > 0 ? 1 : 2.2) +
+      this.flash * 3;
+    this.sun.color.setHSL(
+      0.09 + day * 0.04,
+      0.4 + golden * 0.4,
+      0.62 + day * 0.3 * (1 - golden),
+    );
     // moonlight at night
     if (this.sunDir.y <= 0) this.sun.color.setRGB(0.55, 0.62, 0.85);
-    this.hemi.intensity = (0.42 + 0.6 * day) * (1 - this.storm * 0.4) + this.flash;
-    this.hemi.color.setRGB(0.45 + 0.37 * day, 0.55 + 0.33 * day, 0.95 + 0.05 * day);
+    this.hemi.intensity =
+      (0.42 + 0.6 * day) * (1 - this.storm * 0.4) + this.flash;
+    this.hemi.color.setRGB(
+      0.45 + 0.37 * day,
+      0.55 + 0.33 * day,
+      0.95 + 0.05 * day,
+    );
     this.hemi.groundColor.setRGB(0.25 + 0.1 * day, 0.28 + 0.12 * day, 0.18);
 
     const fogDay = new THREE.Color(0xc7d6e3);
     const fogGold = new THREE.Color(0xe9a37c);
     const fogNight = new THREE.Color(0x0d1426);
     const fogStorm = new THREE.Color(0x5d6670);
-    const fc = fogDay.clone().lerp(fogGold, golden).lerp(fogNight, this.night).lerp(fogStorm, this.storm * (0.8 - this.night * 0.5));
+    const fc = fogDay
+      .clone()
+      .lerp(fogGold, golden)
+      .lerp(fogNight, this.night)
+      .lerp(fogStorm, this.storm * (0.8 - this.night * 0.5));
     this.fog.color.copy(fc);
     this.fog.near = 260 - this.storm * 180;
     this.fog.far = 1500 - this.storm * 900 - this.night * 300;
 
-    (this.stars.material as THREE.PointsMaterial).opacity = this.night * (1 - this.storm);
+    (this.stars.material as THREE.PointsMaterial).opacity =
+      this.night * (1 - this.storm);
     this.stars.position.copy(focus);
     this.sky.position.copy(focus);
 
     // the shadow box follows the player
-    const sd = this.sunDir.y > 0.05 ? this.sunDir : new THREE.Vector3(0.3, 0.8, 0.2).normalize();
+    const sd =
+      this.sunDir.y > 0.05
+        ? this.sunDir
+        : new THREE.Vector3(0.3, 0.8, 0.2).normalize();
     this.sun.position.copy(focus).addScaledVector(sd, 300);
     this.sun.target.position.copy(focus);
 
     // the storm: a grey lid on the sky, rain falling round the camera
     const cm = this.clouds.material as THREE.MeshBasicMaterial;
     cm.opacity = Math.min(0.94, this.storm * 1.1);
-    cm.color.setRGB(0.33 + this.flash * 0.5, 0.36 + this.flash * 0.5, 0.4 + this.flash * 0.5).multiplyScalar(1 - this.night * 0.75);
+    cm.color
+      .setRGB(
+        0.33 + this.flash * 0.5,
+        0.36 + this.flash * 0.5,
+        0.4 + this.flash * 0.5,
+      )
+      .multiplyScalar(1 - this.night * 0.75);
     this.clouds.visible = cm.opacity > 0.01;
     this.clouds.position.copy(focus);
     const rm = this.rain.material as THREE.LineBasicMaterial;

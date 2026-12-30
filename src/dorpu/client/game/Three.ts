@@ -3,7 +3,12 @@
 
 import * as THREE from "three";
 
-export function toV3(x: number, y: number, z: number, out = new THREE.Vector3()): THREE.Vector3 {
+export function toV3(
+  x: number,
+  y: number,
+  z: number,
+  out = new THREE.Vector3(),
+): THREE.Vector3 {
   return out.set(x, z, -y);
 }
 
@@ -17,7 +22,11 @@ export function jitter(c: number, amount: number, r: number): THREE.Color {
   const col = new THREE.Color(c);
   const hsl = { h: 0, s: 0, l: 0 };
   col.getHSL(hsl);
-  col.setHSL(hsl.h + (r - 0.5) * amount * 0.1, hsl.s, Math.min(1, Math.max(0, hsl.l + (r - 0.5) * amount)));
+  col.setHSL(
+    hsl.h + (r - 0.5) * amount * 0.1,
+    hsl.s,
+    Math.min(1, Math.max(0, hsl.l + (r - 0.5) * amount)),
+  );
   return col;
 }
 
@@ -43,7 +52,14 @@ export function canvasTexture(
 }
 
 /** Speckle noise over a filled colour, for asphalt, concrete, grass. */
-export function speckle(g: CanvasRenderingContext2D, w: number, h: number, base: string, amount: number, seed = 1): void {
+export function speckle(
+  g: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  base: string,
+  amount: number,
+  seed = 1,
+): void {
   g.fillStyle = base;
   g.fillRect(0, 0, w, h);
   let s = seed;

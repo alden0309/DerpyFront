@@ -33,7 +33,22 @@ export interface Controls {
   steer: number;
 }
 
-const EDGES = ["KeyF", "KeyE", "KeyR", "KeyM", "Escape", "KeyT", "KeyV", "KeyQ", "KeyG", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5"];
+const EDGES = [
+  "KeyF",
+  "KeyE",
+  "KeyR",
+  "KeyM",
+  "Escape",
+  "KeyT",
+  "KeyV",
+  "KeyQ",
+  "KeyG",
+  "Digit1",
+  "Digit2",
+  "Digit3",
+  "Digit4",
+  "Digit5",
+];
 
 export class Input {
   private readonly down = new Set<string>();
@@ -67,7 +82,9 @@ export class Input {
   lock(): void {
     if (!this.locked) {
       try {
-        const r = this.el.requestPointerLock() as unknown as Promise<void> | undefined;
+        const r = this.el.requestPointerLock() as unknown as
+          | Promise<void>
+          | undefined;
         r?.catch?.(() => {});
       } catch {
         // not allowed now (no click yet): the next click asks again
@@ -81,7 +98,8 @@ export class Input {
 
   private onKey = (e: KeyboardEvent) => {
     if (this.typing) return;
-    if (e.code === "Tab" || e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault();
+    if (e.code === "Tab" || e.code === "Space" || e.code.startsWith("Arrow"))
+      e.preventDefault();
     if (!this.down.has(e.code)) this.pressed.add(e.code);
     this.down.add(e.code);
   };
@@ -119,8 +137,12 @@ export class Input {
     const p = (c: string) => this.pressed.has(c);
     const s = 0.0022 * this.sensitivity;
     const c: Controls = {
-      moveX: (k("KeyD") || k("ArrowRight") ? 1 : 0) - (k("KeyA") || k("ArrowLeft") ? 1 : 0),
-      moveY: (k("KeyW") || k("ArrowUp") ? 1 : 0) - (k("KeyS") || k("ArrowDown") ? 1 : 0),
+      moveX:
+        (k("KeyD") || k("ArrowRight") ? 1 : 0) -
+        (k("KeyA") || k("ArrowLeft") ? 1 : 0),
+      moveY:
+        (k("KeyW") || k("ArrowUp") ? 1 : 0) -
+        (k("KeyS") || k("ArrowDown") ? 1 : 0),
       lookX: this.dx * s,
       lookY: this.dy * s * (this.invertY ? -1 : 1),
       run: k("ShiftLeft") || k("ShiftRight"),
@@ -176,7 +198,8 @@ export class Input {
       c.steer = lx;
     }
     c.lookX += dz(g.axes[2] ?? 0) * 0.05 * this.sensitivity;
-    c.lookY += dz(g.axes[3] ?? 0) * 0.04 * this.sensitivity * (this.invertY ? -1 : 1);
+    c.lookY +=
+      dz(g.axes[3] ?? 0) * 0.04 * this.sensitivity * (this.invertY ? -1 : 1);
     const rt = g.buttons[7]?.value ?? 0;
     const lt = g.buttons[6]?.value ?? 0;
     if (rt > 0.05 || lt > 0.05) c.throttle = rt - lt;

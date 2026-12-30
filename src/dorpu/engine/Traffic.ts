@@ -98,7 +98,13 @@ abstract class Timetable<M extends Mover> {
   protected abstract place(m: M, e: Edge, along: number, dir: 1 | -1): void;
 
   /** A trip: random turns from (node, edge), filling TRIP_SECONDS. */
-  protected makeTrip(m: M, trip: number, node: number, fromEdge: number, t0: number): Cursor {
+  protected makeTrip(
+    m: M,
+    trip: number,
+    node: number,
+    fromEdge: number,
+    t0: number,
+  ): Cursor {
     const r = rng(hash(this.seed, m.id, trip, 0x7a1b));
     const steps: Step[] = [];
     let at = node;
@@ -121,7 +127,9 @@ abstract class Timetable<M extends Mover> {
 
   private pickNext(r: Rand, node: number, came: number): number {
     const N = this.world.nodes[node];
-    const opts = N.edges.filter((e) => e !== came && this.canUse(this.world.edges[e]));
+    const opts = N.edges.filter(
+      (e) => e !== came && this.canUse(this.world.edges[e]),
+    );
     if (opts.length === 0) {
       return came >= 0 && this.canUse(this.world.edges[came]) ? came : -1;
     }
@@ -149,14 +157,23 @@ abstract class Timetable<M extends Mover> {
       while (c.i < c.steps.length - 1 && c.steps[c.i].t1 <= t) c.i++;
       const last = c.steps[c.steps.length - 1];
       if (c.i === c.steps.length - 1 && last.t1 <= t) {
-        c = this.makeTrip(this.movers[i], c.trip + 1, c.endNode, c.endEdge, last.t1);
+        c = this.makeTrip(
+          this.movers[i],
+          c.trip + 1,
+          c.endNode,
+          c.endEdge,
+          last.t1,
+        );
         this.cursors[i] = c;
         continue;
       }
       break;
     }
     const step = c.steps[c.i];
-    const frac = Math.max(0, Math.min(1, (t - step.t0) / (step.t1 - step.t0 || 1)));
+    const frac = Math.max(
+      0,
+      Math.min(1, (t - step.t0) / (step.t1 - step.t0 || 1)),
+    );
     return { step, frac };
   }
 
@@ -165,7 +182,11 @@ abstract class Timetable<M extends Mover> {
   }
 
   /** Moves everything to clock time `t` (seconds), given who's in the way. */
-  update(t: number, blockers: Blocker[], near?: { x: number; y: number; r: number }): void {
+  update(
+    t: number,
+    blockers: Blocker[],
+    near?: { x: number; y: number; r: number },
+  ): void {
     const dt = Math.max(0, Math.min(0.25, t - this.clock));
     this.clock = t;
     for (let i = 0; i < this.movers.length; i++) {
@@ -203,7 +224,9 @@ abstract class Timetable<M extends Mover> {
       const ox = m.x;
       const oy = m.y;
       this.place(m, E, along, step.dir);
-      m.speed = blocked ? 0 : (E.len / (step.t1 - step.t0)) * (m.lag > 0 ? 1 + CATCH_UP : 1);
+      m.speed = blocked
+        ? 0
+        : (E.len / (step.t1 - step.t0)) * (m.lag > 0 ? 1 + CATCH_UP : 1);
       if (dt > 0 && Math.hypot(m.x - ox, m.y - oy) > 40) m.speed = 0; // a jump (new trip)
       m.visible = true;
     }
@@ -240,7 +263,9 @@ export class Traffic extends Timetable<TrafficCar> {
     super(world, seed);
     const usable = world.edges.filter((e) => this.canUse(e));
     const hint = idriveHint(world);
-    const weights = usable.map((e) => e.len * zoneWeight(e, hint) * (e.kind === "hwy" ? 2 : 1));
+    const weights = usable.map(
+      (e) => e.len * zoneWeight(e, hint) * (e.kind === "hwy" ? 2 : 1),
+    );
     for (let id = 0; id < count; id++) {
       const r = rng(hash(seed, id, 0xca75));
       const model = TRAFFIC_MODELS[Math.floor(r() * TRAFFIC_MODELS.length)];
@@ -332,7 +357,9 @@ export class Pedestrians extends Timetable<Walker> {
       };
       this.movers.push(w);
       const e = usable[weighted(r, weights)];
-      this.cursors.push(this.makeTrip(w, 0, r() < 0.5 ? e.a : e.b, -1, -r() * 100));
+      this.cursors.push(
+        this.makeTrip(w, 0, r() < 0.5 ? e.a : e.b, -1, -r() * 100),
+      );
     }
   }
 
@@ -360,7 +387,12 @@ export class Pedestrians extends Timetable<Walker> {
       const dx = b.x - m.x;
       const dy = b.y - m.y;
       const f = dx * fx + dy * fy;
-      if (f > 0 && f < 1.2 + b.r && Math.abs(-dx * fy + dy * fx) < 0.6 + b.r * 0.5) return true;
+      if (
+        f > 0 &&
+        f < 1.2 + b.r &&
+        Math.abs(-dx * fy + dy * fx) < 0.6 + b.r * 0.5
+      )
+        return true;
     }
     return false;
   }

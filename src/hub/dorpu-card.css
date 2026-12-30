@@ -41,7 +41,12 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, rgba(27, 16, 48, 0.92) 0%, rgba(27, 16, 48, 0.55) 45%, rgba(27, 16, 48, 0) 70%);
+  background: linear-gradient(
+    90deg,
+    rgba(27, 16, 48, 0.92) 0%,
+    rgba(27, 16, 48, 0.55) 45%,
+    rgba(27, 16, 48, 0) 70%
+  );
 }
 .dl-dorpu-body {
   position: relative;

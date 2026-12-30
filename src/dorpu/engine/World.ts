@@ -80,7 +80,15 @@ export class World {
   private readonly wh: number;
   readonly edge: Float64Array;
   /** Stunt ramps: wedges you can drive up and off (x, y, facing, length, width, height). */
-  readonly ramps: { x: number; y: number; c: number; s: number; len: number; wid: number; h: number }[] = [];
+  readonly ramps: {
+    x: number;
+    y: number;
+    c: number;
+    s: number;
+    len: number;
+    wid: number;
+    h: number;
+  }[] = [];
 
   constructor(readonly data: WorldData) {
     this.names = data.names;
@@ -106,7 +114,10 @@ export class World {
       for (let i = 1; i < n; i++) {
         cum[i] =
           cum[i - 1] +
-          Math.hypot(pts[i * 2] - pts[i * 2 - 2], pts[i * 2 + 1] - pts[i * 2 - 1]);
+          Math.hypot(
+            pts[i * 2] - pts[i * 2 - 2],
+            pts[i * 2 + 1] - pts[i * 2 - 1],
+          );
       }
       const id = this.edges.length;
       const e: Edge = {
@@ -152,7 +163,14 @@ export class World {
       // Bongo River Golf's fake mountain, in the middle of the course
       if (p.kind === "golf") {
         const m = poiPoint(p, GOLF_MOUNTAIN.u, GOLF_MOUNTAIN.v);
-        this.addSolid(m.x, m.y, GOLF_MOUNTAIN.half, GOLF_MOUNTAIN.half, p.rot, 14);
+        this.addSolid(
+          m.x,
+          m.y,
+          GOLF_MOUNTAIN.half,
+          GOLF_MOUNTAIN.half,
+          p.rot,
+          14,
+        );
       }
     }
     for (let i = 0; i < data.trees.length; i += 2) {
@@ -167,12 +185,28 @@ export class World {
     this.water = new Uint8Array(this.ww * this.wh);
     for (const w of data.water) this.fillPoly(w.p);
     this.edge = Float64Array.from(data.edge);
-    for (const p of data.pois) if (p.kind === "ramp") this.addRamp(p.x, p.y, p.rot);
+    for (const p of data.pois)
+      if (p.kind === "ramp") this.addRamp(p.x, p.y, p.rot);
   }
 
   /** A wedge, its low end at (x, y), rising along `heading`. */
-  addRamp(x: number, y: number, heading: number, len = 12, wid = 5.5, h = 4): void {
-    this.ramps.push({ x, y, c: Math.cos(heading), s: Math.sin(heading), len, wid, h });
+  addRamp(
+    x: number,
+    y: number,
+    heading: number,
+    len = 12,
+    wid = 5.5,
+    h = 4,
+  ): void {
+    this.ramps.push({
+      x,
+      y,
+      c: Math.cos(heading),
+      s: Math.sin(heading),
+      len,
+      wid,
+      h,
+    });
   }
 
   /** The height of a ramp's surface at (x, y), or -1 if not on one. */
@@ -182,7 +216,8 @@ export class World {
       const dy = y - r.y;
       const u = dx * r.c + dy * r.s;
       const v = -dx * r.s + dy * r.c;
-      if (u >= 0 && u <= r.len && Math.abs(v) <= r.wid / 2) return (r.h * u) / r.len;
+      if (u >= 0 && u <= r.len && Math.abs(v) <= r.wid / 2)
+        return (r.h * u) / r.len;
     }
     return -1;
   }
@@ -247,7 +282,10 @@ export class World {
       xs.sort((a, b) => a - b);
       for (let k = 0; k + 1 < xs.length; k += 2) {
         const a = Math.max(0, Math.ceil((xs[k] - this.wx0 - 2) / 4));
-        const b = Math.min(this.ww - 1, Math.floor((xs[k + 1] - this.wx0 - 2) / 4));
+        const b = Math.min(
+          this.ww - 1,
+          Math.floor((xs[k + 1] - this.wx0 - 2) / 4),
+        );
         for (let gx = a; gx <= b; gx++) this.water[gy * this.ww + gx] = 1;
       }
     }
@@ -281,7 +319,8 @@ export class World {
   surface(x: number, y: number, z: number, step = 1.2): Surface {
     let best: Surface = { h: this.groundAt(x, y), e: -1, lat: 0, along: 0 };
     const ramp = this.ramps.length ? this.rampAt(x, y) : -1;
-    if (ramp >= 0 && ramp <= z + step) best = { h: ramp, e: -1, lat: 0, along: 0 };
+    if (ramp >= 0 && ramp <= z + step)
+      best = { h: ramp, e: -1, lat: 0, along: 0 };
     let bestRoad: Surface | null = null;
     const list = this.segHash.get(
       cellKey(Math.floor(x / CELL), Math.floor(y / CELL)),
@@ -317,7 +356,10 @@ export class World {
         if (!bestRoad || h > bestRoad.h) {
           bestRoad = { h, e: id, lat, along };
         }
-      } else if (!bestRoad || (bestRoad.h <= 0.01 && Math.abs(lat) < Math.abs(bestRoad.lat))) {
+      } else if (
+        !bestRoad ||
+        (bestRoad.h <= 0.01 && Math.abs(lat) < Math.abs(bestRoad.lat))
+      ) {
         bestRoad = { h, e: id, lat, along };
       }
     }
@@ -388,7 +430,9 @@ export class World {
 
   /** Whether (x, y, z) is inside something solid (a building, say). */
   solidAt(x: number, y: number, z: number): boolean {
-    const list = this.solidHash.get(cellKey(Math.floor(x / CELL), Math.floor(y / CELL)));
+    const list = this.solidHash.get(
+      cellKey(Math.floor(x / CELL), Math.floor(y / CELL)),
+    );
     if (!list) return false;
     for (const id of list) {
       const b = this.solids[id];
@@ -466,7 +510,8 @@ export class World {
     for (let ring = 0; ring <= r; ring++) {
       for (let gx = gx0 - ring; gx <= gx0 + ring; gx++) {
         for (let gy = gy0 - ring; gy <= gy0 + ring; gy++) {
-          if (Math.max(Math.abs(gx - gx0), Math.abs(gy - gy0)) !== ring) continue;
+          if (Math.max(Math.abs(gx - gx0), Math.abs(gy - gy0)) !== ring)
+            continue;
           for (const v of this.segHash.get(cellKey(gx, gy)) ?? []) {
             if (seen.has(v)) continue;
             seen.add(v);
@@ -480,10 +525,17 @@ export class World {
             const dx = e.pts[i * 2] - ax;
             const dy = e.pts[i * 2 + 1] - ay;
             const L2 = dx * dx + dy * dy || 1;
-            const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2));
+            const t = Math.max(
+              0,
+              Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2),
+            );
             const d = Math.hypot(ax + dx * t - x, ay + dy * t - y);
             if (d < max && (!best || d < best.dist)) {
-              best = { e: id, along: e.cum[i - 1] + t * Math.sqrt(L2), dist: d };
+              best = {
+                e: id,
+                along: e.cum[i - 1] + t * Math.sqrt(L2),
+                dist: d,
+              };
             }
           }
         }
@@ -504,7 +556,9 @@ export class World {
   /** The district whose outline holds (x, y), or the nearest by centre. */
   districtAt(x: number, y: number): string {
     // the small ones first (they sit inside the big ones)
-    const ds = [...this.data.districts].sort((a, b) => polyArea(a.p) - polyArea(b.p));
+    const ds = [...this.data.districts].sort(
+      (a, b) => polyArea(a.p) - polyArea(b.p),
+    );
     for (const d of ds) if (inPoly(d.p, x, y)) return d.name;
     return "";
   }
@@ -543,7 +597,11 @@ function polyArea(p: number[]): number {
 export const GOLF_MOUNTAIN = { u: -16, v: -4, half: 8 };
 
 /** A point in a landmark's own frame (u along its rotation, v across) in the world. */
-export function poiPoint(p: { x: number; y: number; rot: number }, u: number, v: number): { x: number; y: number } {
+export function poiPoint(
+  p: { x: number; y: number; rot: number },
+  u: number,
+  v: number,
+): { x: number; y: number } {
   const c = Math.cos(p.rot);
   const s = Math.sin(p.rot);
   return { x: p.x + u * c - v * s, y: p.y + u * s + v * c };

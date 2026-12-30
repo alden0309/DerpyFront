@@ -24,7 +24,8 @@ export function sunset(): TemplateResult {
       <rect width="1200" height="700" fill="url(#dp-sky)" />
       <circle cx="760" cy="455" r="120" fill="#ffd98a" opacity="0.95" />
       ${[0, 1, 2, 3, 4].map(
-        (i) => svg`<rect x="600" y=${432 + i * 16} width="320" height=${4 + i} fill="#e2547a" opacity="0.85" />`,
+        (i) =>
+          svg`<rect x="600" y=${432 + i * 16} width="320" height=${4 + i} fill="#e2547a" opacity="0.85" />`,
       )}
       <g fill="#24102e">
         <rect x="120" y="330" width="38" height="190" />
@@ -34,7 +35,14 @@ export function sunset(): TemplateResult {
         <polygon points="272,250 295,214 318,250" />
         <rect x="330" y="310" width="40" height="210" />
         <rect x="380" y="380" width="60" height="140" />
-        <circle cx="1010" cy="380" r="110" fill="none" stroke="#24102e" stroke-width="7" />
+        <circle
+          cx="1010"
+          cy="380"
+          r="110"
+          fill="none"
+          stroke="#24102e"
+          stroke-width="7"
+        />
         ${Array.from({ length: 12 }, (_, i) => {
           const a = (i / 12) * Math.PI * 2;
           return svg`<line x1="1010" y1="380" x2=${1010 + Math.cos(a) * 110} y2=${380 + Math.sin(a) * 110} stroke="#24102e" stroke-width="3" />
@@ -42,10 +50,13 @@ export function sunset(): TemplateResult {
         })}
         <polygon points="990,520 1010,380 1030,520" />
         <rect x="0" y="505" width="1200" height="16" />
-        ${[40, 160, 320, 480, 640, 800, 960, 1120].map((x) => svg`<rect x=${x} y="521" width="14" height="40" />`)}
+        ${[40, 160, 320, 480, 640, 800, 960, 1120].map(
+          (x) => svg`<rect x=${x} y="521" width="14" height="40" />`,
+        )}
       </g>
       <rect y="561" width="1200" height="139" fill="url(#dp-lake)" />
-      ${palm(70, 700, 1.15)} ${palm(520, 700, 0.9)} ${palm(1150, 700, 1.3)} ${palm(860, 700, 0.7)}
+      ${palm(70, 700, 1.15)} ${palm(520, 700, 0.9)} ${palm(1150, 700, 1.3)}
+      ${palm(860, 700, 0.7)}
     </svg>
   </div>`;
 }
