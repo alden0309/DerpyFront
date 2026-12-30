@@ -3,6 +3,7 @@
 
 import { api, derpyToken } from "../../derpland/Account";
 import type { CourseDef, GolfMode } from "../engine/Golf";
+import type { SaveData } from "../engine/Save";
 import type { WorldData } from "../engine/WorldData";
 
 export interface Access {
@@ -56,4 +57,14 @@ export const golfScore = (strokes: number, mode: GolfMode) =>
   api<{ best: number }>("/dorpu/golf/score", {
     method: "POST",
     body: JSON.stringify({ strokes, holes: 18, mode }),
+  });
+
+// The player's money and finished quests, kept by account.
+export const getSave = () => api<{ save: SaveData | null }>("/dorpu/save");
+
+export const putSave = (save: SaveData, keepalive = false) =>
+  api<{ save: SaveData; ok: boolean }>("/dorpu/save", {
+    method: "PUT",
+    body: JSON.stringify(save),
+    keepalive,
   });

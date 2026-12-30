@@ -54,6 +54,7 @@ import { Net, type RemoteEnt, type RemoteView } from "./Net";
 import { PeopleRenderer, type PersonDraw } from "./People";
 import { Police, type Cop } from "./Police";
 import { Quests } from "./Quests";
+import { SaveSync } from "./Save";
 import { clockText, SkyRig } from "./Sky";
 import { toV3 } from "./Three";
 
@@ -175,6 +176,8 @@ class Game implements GameHandle {
   private readonly labels = new Map<number, HTMLDivElement>();
   private chatEl: HTMLDivElement | null = null;
   private quests: Quests | null = null;
+  /** Money and finished quests, kept by the server (and cached here). */
+  private save: SaveSync | null = null;
   /** The dev server's test hooks can hold the camera here: x, y, z, then where it looks. */
   private debugCam: number[] | null = null;
   /** Bongo River Golf (once its course has loaded). */
@@ -301,6 +304,12 @@ class Game implements GameHandle {
     this.hud = new Hud(this.host, this.world);
     this.hud.onWaypoint = (x, y) => this.setWaypoint(x, y);
     this.dialogue = new Dialogue(this.host);
+    this.save = await SaveSync.open();
+    this.money = this.save.data.money;
+    this.save.onExternal = (s) => {
+      this.money = s.money;
+      this.quests?.setDone(s.done);
+    };
     try {
       const m = await Api.missions();
       this.quests = new Quests(
@@ -308,6 +317,7 @@ class Game implements GameHandle {
         this.host,
         m.missions ?? {},
         m.givers ?? [],
+        this.save.data.done,
       );
     } catch {
       this.quests = null;
@@ -320,6 +330,8 @@ class Game implements GameHandle {
     this.spawn("bus_station");
     this.buildChat();
     window.addEventListener("resize", this.onResize);
+    window.addEventListener("pagehide", this.onPageHide);
+    document.addEventListener("visibilitychange", this.onPageHide);
     document.addEventListener("pointerlockchange", this.onLockChange);
     window.addEventListener("pointerdown", this.wakeAudio);
     window.addEventListener("keydown", this.wakeAudio);
@@ -335,6 +347,11 @@ class Game implements GameHandle {
   }
 
   private wakeAudio = () => this.audio.wake();
+
+  /** Leaving (or hiding) the page: whatever hasn't been saved goes now. */
+  private onPageHide = () => {
+    if (document.visibilityState === "hidden") void this.save?.send(true);
+  };
 
   private async loadGolf(): Promise<void> {
     const poi = this.world.data.pois.find((p) => p.kind === "golf");
@@ -603,6 +620,9 @@ class Game implements GameHandle {
     this.effects.update(dt);
     this.dialogue.update(dt);
     this.quests?.update(live ? dt : 0);
+    // money and quests: kept a few seconds after they change
+    this.save?.update(this.money, null);
+    this.save?.tick(dt);
     this.updateGolf(live ? dt : 0, golfTurn, golfButton);
     this.updateCutscene(dt);
     this.net?.tick(dt, () => this.netState());
@@ -2068,6 +2088,7 @@ class Game implements GameHandle {
       send: (e: DorpuEvent) => this.sendEvent(e),
       others: () => this.remotes.map((r) => r.pid),
       pid: () => this.net?.pid ?? 0,
+      progress: (done: string[]) => this.save?.update(this.money, done, true),
       faceTalk: (x: number, y: number) => {
         // over the player's shoulder, at the one they're talking to
         const me = this.walker;
@@ -2216,6 +2237,7 @@ class Game implements GameHandle {
     const focus = toV3(me.x, me.y, me.z);
     this.updateCamera(dt);
     this.sky.update(this.clock + this.dayShift, focus, dt);
+    if (this.sky.updateEnv(this.renderer)) this.cars.setEnv(this.sky.envMap);
     this.city.update(me.x, me.y);
     this.landmarks.update(this.clock, dt);
 
@@ -2745,7 +2767,7 @@ class Game implements GameHandle {
     // talking or watching: nothing else on screen asks for a key
     const talking = this.dialogue.open || this.cut !== null;
     if (talking) prompt = "";
-    this.hud.quiet(talking);
+    this.hud.quiet(talking, this.cut !== null);
     const w = WEAPONS[this.weapon];
     const a = this.ammo.get(this.weapon);
     const ammo =
@@ -2896,6 +2918,9 @@ class Game implements GameHandle {
     this.disposed = true;
     cancelAnimationFrame(this.raf);
     window.removeEventListener("resize", this.onResize);
+    window.removeEventListener("pagehide", this.onPageHide);
+    document.removeEventListener("visibilitychange", this.onPageHide);
+    void this.save?.send(true);
     document.removeEventListener("pointerlockchange", this.onLockChange);
     window.removeEventListener("pointerdown", this.wakeAudio);
     window.removeEventListener("keydown", this.wakeAudio);

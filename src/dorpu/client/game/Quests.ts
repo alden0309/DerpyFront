@@ -65,9 +65,9 @@ export interface QuestHost {
   pid(): number;
   /** Turns the camera to frame a conversation with someone at (x, y). */
   faceTalk(x: number, y: number): void;
+  /** A quest's just been finished: keep it (and the reward) now. */
+  progress(done: string[]): void;
 }
-
-const DONE_KEY = "dorpu_quests_done_v1";
 
 export class Quests {
   private readonly defs: MissionDef[];
@@ -86,12 +86,18 @@ export class Quests {
     host2: HTMLElement,
     missions: Record<string, unknown>,
     readonly givers: GiverDef[],
+    done: string[],
   ) {
     this.defs = Object.values(missions) as MissionDef[];
-    this.done = new Set(load());
+    this.done = new Set(done);
     this.objectiveEl = document.createElement("div");
     this.objectiveEl.className = "dp-objective";
     host2.appendChild(this.objectiveEl);
+  }
+
+  /** The quests finished (a newer save from elsewhere may add some). */
+  setDone(done: string[]): void {
+    for (const d of done) this.done.add(d);
   }
 
   get active(): boolean {
@@ -280,7 +286,7 @@ export class Quests {
           this.finish(true, `+$${c.money}`, c.headline);
           this.host.pay(c.money);
           this.done.add(run.def.id);
-          save(this.done);
+          this.host.progress([...this.done]);
           break;
         case "failed":
           this.finish(false, c.why, null);
@@ -465,24 +471,4 @@ function hashLook(id: string): number {
   let h = 7;
   for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return h;
-}
-
-function load(): string[] {
-  try {
-    const raw = localStorage.getItem(DONE_KEY);
-    const v = raw ? (JSON.parse(raw) as unknown) : [];
-    return Array.isArray(v)
-      ? v.filter((x): x is string => typeof x === "string")
-      : [];
-  } catch {
-    return [];
-  }
-}
-
-function save(done: Set<string>): void {
-  try {
-    localStorage.setItem(DONE_KEY, JSON.stringify([...done]));
-  } catch {
-    // not kept: it'll be offered again
-  }
 }

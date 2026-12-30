@@ -21,7 +21,7 @@
     ] },
     { "k": "spawnCar", "label": "cart", "id": "stunt", "model": 7, "color": 16765562, "at": { "poi": "gramma_jo", "dx": 0, "dy": 24 }, "heading": 0 },
     { "k": "enter", "text": "Get in the comeback cart", "car": "stunt" },
-    { "k": "stunt", "text": "Jump the unfinished I-4 ramp: nearly a full second in the air", "car": "stunt", "air": 0.85, "ramp": { "poi": "comeback_ramp" } },
+    { "k": "stunt", "text": "Jump the unfinished I-4 ramp flat out: big air, Gramma Jo is filming", "car": "stunt", "air": 0.7, "ramp": { "poi": "comeback_ramp" } },
     { "k": "cutscene", "shots": [
       { "at": { "poi": "comeback_ramp", "dx": -18, "dy": 22 }, "look": { "poi": "comeback_ramp", "dx": 14, "dy": 0 }, "height": 3, "seconds": 3.5, "caption": "GRAMMA JO'S COMEBACK, TAKE ONE" },
       { "at": { "poi": "comeback_ramp", "dx": 30, "dy": -14 }, "look": { "poi": "comeback_ramp", "dx": 0, "dy": 0 }, "height": 6, "seconds": 3, "caption": "\"Did you get it? Tell me you got it.\"" }

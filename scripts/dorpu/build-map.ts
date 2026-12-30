@@ -233,12 +233,6 @@ function nameScore(n: string): number {
 
 // ------------------------------------------------------------ selecting
 
-interface Feature {
-  name: string;
-  kind: RoadKind;
-  pts: Pt[]; // lon/lat
-}
-
 const raw = readShapefile(ROADS);
 const key = (p: Pt) => `${p[0].toFixed(6)},${p[1].toFixed(6)}`;
 

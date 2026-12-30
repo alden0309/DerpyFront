@@ -117,6 +117,9 @@
 .dh.quiet .dh-banner {
   opacity: 0;
 }
+.dh.cinema > :not(.dh-center) {
+  visibility: hidden;
+}
 .dh-district {
   font-size: 34px;
   font-weight: 900;
