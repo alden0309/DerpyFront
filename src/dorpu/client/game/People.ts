@@ -1,5 +1,7 @@
-// DTD: everyone on foot, drawn as instanced body parts (hips and legs,
-// torso, arms, head, hair), so a few hundred people cost five draw calls.
+// DTD: everyone on foot, drawn as instanced body parts (thighs, shins and
+// shoes; a tapered torso; upper arms, forearms and hands; the head and the
+// hair), so a few hundred people cost a dozen draw calls. Florida dress:
+// most wear shorts and short sleeves, so shins and forearms are skin.
 // Each frame the game lists who's in view with their pose; this fills the
 // instance matrices. Walking swings the limbs; someone who goes down falls
 // the way they were hit and lies there, limp.
@@ -54,7 +56,13 @@ export interface Look {
   style: number;
   height: number;
   build: number;
+  /** Short sleeves, shorts (forearms and shins show skin), and shoes. */
+  shortSleeves?: boolean;
+  shorts?: boolean;
+  shoes?: number;
 }
+
+const SHOES = [0xf4f4f2, 0x2b2b2b, 0x6b4a2b, 0xe85d75, 0x3a6fd8, 0xc9b38f];
 
 export function lookOf(seed: number, uniform?: PersonDraw["uniform"]): Look {
   const r = rng(hash(seed, 0x100c));
@@ -67,11 +75,16 @@ export function lookOf(seed: number, uniform?: PersonDraw["uniform"]): Look {
     height: 0.92 + r() * 0.16,
     build: 0.9 + r() * 0.25,
   };
+  l.shortSleeves = r() < 0.72;
+  l.shorts = r() < 0.55;
+  l.shoes = SHOES[Math.floor(r() * SHOES.length)];
   if (uniform === "cop") {
     l.shirt = 0x1f2f55;
     l.pants = 0x1a2340;
     l.style = 3;
     l.hair = 0x111a33;
+    l.shorts = false;
+    l.shoes = 0x111111;
   } else if (uniform === "goon") {
     l.shirt = 0xe86bb0;
     l.pants = 0x222222;
@@ -80,18 +93,27 @@ export function lookOf(seed: number, uniform?: PersonDraw["uniform"]): Look {
     l.pants = 0x3c4a6b;
     l.style = 3;
     l.hair = 0xf2c14e;
+    l.shorts = false;
+    l.shoes = 0x6b4a2b;
   }
   return l;
 }
 
 export class PeopleRenderer {
   private readonly legs: THREE.InstancedMesh;
+  private readonly shins: THREE.InstancedMesh;
+  private readonly shoes: THREE.InstancedMesh;
   private readonly arms: THREE.InstancedMesh;
+  private readonly fores: THREE.InstancedMesh;
+  private readonly hands: THREE.InstancedMesh;
   private readonly torsos: THREE.InstancedMesh;
   private readonly heads: THREE.InstancedMesh;
   private readonly hair: THREE.InstancedMesh;
   private readonly geos: THREE.BufferGeometry[];
-  private readonly mat = new THREE.MeshStandardMaterial({ roughness: 0.8 });
+  private readonly mat = new THREE.MeshStandardMaterial({
+    roughness: 0.8,
+    vertexColors: true,
+  });
   private n = 0;
   private readonly cache = new Map<number, Look>();
   private readonly m = new THREE.Matrix4();
@@ -104,20 +126,91 @@ export class PeopleRenderer {
     readonly max: number,
     shadows: boolean,
   ) {
-    const leg = new THREE.BoxGeometry(0.17, 0.88, 0.18).translate(0, -0.44, 0);
-    const arm = new THREE.BoxGeometry(0.12, 0.64, 0.13).translate(0, -0.3, 0);
-    const torso = new THREE.BoxGeometry(0.26, 0.6, 0.46).translate(0, 0.3, 0);
-    const head = new THREE.SphereGeometry(0.135, 10, 8);
-    const hair = new THREE.SphereGeometry(
-      0.145,
+    // limbs hang from the hip or shoulder (the origin), down -y
+    const leg = new THREE.CapsuleGeometry(0.088, 0.36, 3, 8).translate(
+      0,
+      -0.25,
+      0,
+    );
+    const shin = new THREE.CapsuleGeometry(0.07, 0.34, 3, 8).translate(
+      0,
+      -0.64,
+      0,
+    );
+    const shoe = new THREE.BoxGeometry(0.26, 0.09, 0.12).translate(
+      0.05,
+      -0.855,
+      0,
+    );
+    const arm = new THREE.CapsuleGeometry(0.062, 0.2, 3, 8).translate(
+      0,
+      -0.15,
+      0,
+    );
+    const fore = new THREE.CapsuleGeometry(0.052, 0.2, 3, 8).translate(
+      0,
+      -0.42,
+      0,
+    );
+    const hand = new THREE.SphereGeometry(0.058, 8, 6)
+      .scale(1, 1.2, 0.8)
+      .translate(0, -0.6, 0);
+    // the torso: shoulders broader than the waist, thinner front to back
+    const torso = new THREE.CylinderGeometry(0.245, 0.195, 0.6, 10, 1)
+      .scale(0.56, 1, 1)
+      .translate(0, 0.3, 0);
+    const shoulders = new THREE.SphereGeometry(
+      0.245,
       10,
       6,
       0,
       Math.PI * 2,
       0,
+      Math.PI / 2,
+    )
+      .scale(0.56, 0.28, 1)
+      .translate(0, 0.6, 0);
+    const torsoAll = merge([torso, shoulders]);
+    // the head: a little longer than wide, with a nose and ears
+    const head = merge([
+      new THREE.SphereGeometry(0.13, 12, 9).scale(0.95, 1.08, 0.9),
+      new THREE.BoxGeometry(0.05, 0.06, 0.04).translate(0.125, -0.01, 0),
+      new THREE.SphereGeometry(0.03, 6, 4)
+        .scale(0.6, 1, 1)
+        .translate(0, 0, 0.118),
+      new THREE.SphereGeometry(0.03, 6, 4)
+        .scale(0.6, 1, 1)
+        .translate(0, 0, -0.118),
+      new THREE.CylinderGeometry(0.055, 0.06, 0.1, 8).translate(
+        -0.01,
+        -0.15,
+        0,
+      ),
+      // the eyes (dark: the vertex colour darkens the skin's)
+      tint(
+        new THREE.SphereGeometry(0.018, 6, 4).translate(0.11, 0.025, 0.045),
+        0.08,
+      ),
+      tint(
+        new THREE.SphereGeometry(0.018, 6, 4).translate(0.11, 0.025, -0.045),
+        0.08,
+      ),
+    ]);
+    const hair = new THREE.SphereGeometry(
+      0.142,
+      12,
+      6,
+      0,
+      Math.PI * 2,
+      0,
       Math.PI * 0.55,
-    );
-    this.geos = [leg, arm, torso, head, hair];
+    )
+      .scale(0.98, 1.08, 0.94)
+      // tipped back, so the forehead shows
+      .rotateZ(0.42)
+      .translate(-0.012, 0.012, 0);
+    this.geos = [leg, shin, shoe, arm, fore, hand, torsoAll, head, hair];
+    for (const g of this.geos) if (!g.getAttribute("color")) tint(g, 1);
     const mk = (g: THREE.BufferGeometry, n: number) => {
       const im = new THREE.InstancedMesh(g, this.mat, n);
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -131,8 +224,12 @@ export class PeopleRenderer {
       return im;
     };
     this.legs = mk(leg, max * 2);
+    this.shins = mk(shin, max * 2);
+    this.shoes = mk(shoe, max * 2);
     this.arms = mk(arm, max * 2);
-    this.torsos = mk(torso, max);
+    this.fores = mk(fore, max * 2);
+    this.hands = mk(hand, max * 2);
+    this.torsos = mk(torsoAll, max);
     this.heads = mk(head, max);
     this.hair = mk(hair, max);
   }
@@ -196,8 +293,13 @@ export class PeopleRenderer {
       if (down) a = side * 0.25 * limp;
       this.m.multiply(this.tmp.makeRotationZ(a));
       if (down) this.m.multiply(this.tmp.makeRotationX(side * 0.18 * limp));
-      this.legs.setMatrixAt(i * 2 + (side > 0 ? 1 : 0), this.m);
-      this.legs.setColorAt(i * 2 + (side > 0 ? 1 : 0), this.col.set(L.pants));
+      const j = i * 2 + (side > 0 ? 1 : 0);
+      this.legs.setMatrixAt(j, this.m);
+      this.legs.setColorAt(j, this.col.set(L.pants));
+      this.shins.setMatrixAt(j, this.m);
+      this.shins.setColorAt(j, this.col.set(L.shorts ? L.skin : L.pants));
+      this.shoes.setMatrixAt(j, this.m);
+      this.shoes.setColorAt(j, this.col.set(L.shoes ?? 0x2b2b2b));
     }
     // torso
     this.m.copy(B).multiply(this.tmp.makeTranslation(0, 0.88, 0));
@@ -206,7 +308,7 @@ export class PeopleRenderer {
     this.torsos.setColorAt(i, this.col.set(L.shirt));
     // arms
     for (const side of [-1, 1]) {
-      this.m.copy(B).multiply(this.tmp.makeTranslation(0, 1.44, side * 0.29));
+      this.m.copy(B).multiply(this.tmp.makeTranslation(0, 1.44, side * 0.31));
       let a = -side * sw * 0.9;
       let out = 0.08;
       if (p.pose === "aim") {
@@ -229,8 +331,13 @@ export class PeopleRenderer {
       }
       this.m.multiply(this.tmp.makeRotationZ(a));
       this.m.multiply(this.tmp.makeRotationX(-side * out));
-      this.arms.setMatrixAt(i * 2 + (side > 0 ? 1 : 0), this.m);
-      this.arms.setColorAt(i * 2 + (side > 0 ? 1 : 0), this.col.set(L.shirt));
+      const j = i * 2 + (side > 0 ? 1 : 0);
+      this.arms.setMatrixAt(j, this.m);
+      this.arms.setColorAt(j, this.col.set(L.shirt));
+      this.fores.setMatrixAt(j, this.m);
+      this.fores.setColorAt(j, this.col.set(L.shortSleeves ? L.skin : L.shirt));
+      this.hands.setMatrixAt(j, this.m);
+      this.hands.setColorAt(j, this.col.set(L.skin));
     }
     // head and hair
     this.m.copy(B).multiply(this.tmp.makeTranslation(0.01, 1.63, 0));
@@ -255,26 +362,73 @@ export class PeopleRenderer {
   end(): void {
     const n = this.n;
     this.legs.count = n * 2;
+    this.shins.count = n * 2;
+    this.shoes.count = n * 2;
     this.arms.count = n * 2;
+    this.fores.count = n * 2;
+    this.hands.count = n * 2;
     this.torsos.count = n;
     this.heads.count = n;
     this.hair.count = n;
-    for (const im of [
-      this.legs,
-      this.arms,
-      this.torsos,
-      this.heads,
-      this.hair,
-    ]) {
+    for (const im of this.all()) {
       im.instanceMatrix.needsUpdate = true;
       im.instanceColor!.needsUpdate = true;
     }
   }
 
+  private all(): THREE.InstancedMesh[] {
+    return [
+      this.legs,
+      this.shins,
+      this.shoes,
+      this.arms,
+      this.fores,
+      this.hands,
+      this.torsos,
+      this.heads,
+      this.hair,
+    ];
+  }
+
   dispose(): void {
-    for (const im of [this.legs, this.arms, this.torsos, this.heads, this.hair])
-      im.removeFromParent();
+    for (const im of this.all()) im.removeFromParent();
     for (const g of this.geos) g.dispose();
     this.mat.dispose();
   }
+}
+
+/** A grey vertex colour over a whole geometry (it multiplies the instance colour). */
+function tint(g: THREE.BufferGeometry, v: number): THREE.BufferGeometry {
+  const n = g.getAttribute("position").count;
+  g.setAttribute(
+    "color",
+    new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(v), 3),
+  );
+  return g;
+}
+
+/** Merges a few simple geometries (positions, normals, colours) into one. */
+function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const col: number[] = [];
+  for (const g0 of parts) {
+    const g = g0.index ? g0.toNonIndexed() : g0;
+    const p = g.getAttribute("position");
+    const n = g.getAttribute("normal");
+    const c = g.getAttribute("color");
+    for (let i = 0; i < p.count; i++) {
+      pos.push(p.getX(i), p.getY(i), p.getZ(i));
+      nor.push(n.getX(i), n.getY(i), n.getZ(i));
+      if (c) col.push(c.getX(i), c.getY(i), c.getZ(i));
+      else col.push(1, 1, 1);
+    }
+    if (g !== g0) g.dispose();
+    g0.dispose();
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  out.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  return out;
 }
