@@ -25,7 +25,7 @@ import {
   travelRoute,
 } from "../engine/LifeQueries";
 import { AMERICAS, worldOf } from "../engine/Map";
-import { SKIP_DAYS_PER_SECOND } from "../engine/Pace";
+import { inWard, skipRate } from "../engine/Pace"; // CQFAM (r27)
 import { strandEmbark } from "../engine/Parties"; // SHIPS (r21)
 import { findPath } from "../engine/Paths";
 import { armySpeed, charName } from "../engine/Queries";
@@ -161,6 +161,13 @@ const LEDGER_PAGE: DrawerView = { k: "tab", tab: "estate", sub: "ledger" };
  * The words are the engine's own journal lines.
  */
 function whereFor(text: string): DrawerView | undefined {
+  // CQFAM (r27): a guardian's years, and their account, are on Yourself.
+  if (
+    /in the care of|your guardian|of age: your affairs|account of the years|taken charge of your affairs|take your affairs into your own hands/i.test(
+      text,
+    )
+  )
+    return { k: "tab", tab: "you", sub: "self" };
   if (
     /\(A lead, noted in your journal\.\)|working a lead|weren't alone at/.test(
       text,
@@ -1217,7 +1224,7 @@ export class GameView extends LitElement {
     if (this.paused || this.s.over) return this.s.day;
     const elapsed = (performance.now() - this.dayAt) / 1000;
     if (this.skipOn)
-      return this.s.day + Math.min(6, elapsed * SKIP_DAYS_PER_SECOND);
+      return this.s.day + Math.min(6, elapsed * skipRate(this.s)); // CQFAM (r27)
     return (
       this.s.day + Math.min(1.5, elapsed * SPEED_DAYS_PER_SECOND[this.speed])
     );
@@ -1817,6 +1824,10 @@ export class GameView extends LitElement {
       toast: (text, tone) => this.toast(text, tone ?? ""),
       redraw: () => this.requestRender(),
       watcher: this.watcher, // SITE (r19)
+      // CQFAM (r27): a guardian's years carry on with the ⏩.
+      skipOn: this.skipOn,
+      skipAsked: this.skipAsked.includes(this.you),
+      skip: () => this.toggleSkip(),
     };
   }
 
@@ -2238,9 +2249,11 @@ export class GameView extends LitElement {
   /** LIFE (r11): skip ahead through the quiet days, until something needs you. */
   private skipButton(): TemplateResult {
     const s = this.s;
-    const voters = this.seats.filter(
-      (x) => x.online && x.made && !x.watching,
-    ).length;
+    // CQFAM (r27): a child in a guardian's care has no say in it.
+    const voters = this.seats.filter((x) => {
+      const l = lifeOfSeat(s, x.id);
+      return x.online && x.made && !x.watching && !(l && inWard(l));
+    }).length;
     const asked = this.skipAsked.includes(this.you);
     const title = this.skipOn
       ? "Skipping ahead until something needs you. Click to stop (key 5)."

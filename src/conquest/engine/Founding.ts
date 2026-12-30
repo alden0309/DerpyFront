@@ -630,13 +630,14 @@ function newNation(
     (n.market.stock as Record<string, number>)[k] = 0;
   s.nations.push(n);
   g.nation(id);
-  // The old colony takes it badly.
-  (g.nation(from.id).relations[id] ??= []).push({
-    of: -1,
-    why: "Broke away without leave",
-    value: -35,
-    until: s.day + 365 * 15,
-  });
+  // The old colony takes it badly (CQFAM r27: unless it's one you govern too).
+  if (from.ruler !== me.id)
+    (g.nation(from.id).relations[id] ??= []).push({
+      of: -1,
+      why: "Broke away without leave",
+      value: -35,
+      until: s.day + 365 * 15,
+    });
   g.touchChar(me).nation = id;
   makePolities(g);
   return id;

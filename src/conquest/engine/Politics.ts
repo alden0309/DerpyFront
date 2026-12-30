@@ -22,9 +22,11 @@ import {
 } from "./LifeCore";
 import {
   Check,
+  governing,
   isChildLife,
   isNativeChar,
   isPlayed,
+  lawKey,
   lifeIsNative,
   meOf,
   no,
@@ -671,7 +673,7 @@ export function lawCheck(
     return no(`No more than ${MAX_LAWS} great laws at once: repeal one first.`);
   if (on && def.against && laws.includes(def.against))
     return no(`It can't stand with ${LAWS[def.against].name}.`);
-  if ((life.cooldowns["gov:law"] ?? 0) > s.day)
+  if ((life.cooldowns[lawKey(s, life, n)] ?? 0) > s.day)
     return no("The assembly won't sit again so soon.");
   // POWER (r12): an assembly sent home passes no laws.
   if ((s.power?.cabinets[n]?.prorogued ?? 0) > s.day)
@@ -703,8 +705,9 @@ export function rulerLife(s: GameState, n: number): Life | undefined {
 function govLever(g: ConquestGame, life: Life, lever: GovLever): string | null {
   const s = g.s;
   const me = meOf(s, life)!;
-  const n = s.nations.findIndex((x) => x.ruler === me.id && x.alive);
-  if (n < 0) return "You govern nothing.";
+  // CQFAM (r27): of several, the one chosen on the government pages.
+  const n = governing(s, life);
+  if (n < 0 || s.nations[n].ruler !== me.id) return "You govern nothing.";
   const nation = s.nations[n];
   if (!lever || typeof lever !== "object") return "Bad order.";
   switch (lever.l) {
@@ -794,7 +797,7 @@ function govLever(g: ConquestGame, life: Life, lever: GovLever): string | null {
       if (!check.ok) return check.why;
       const def = LAWS[lever.law];
       const x = g.nation(n);
-      touchLife(g, life).cooldowns["gov:law"] = s.day + 90;
+      touchLife(g, life).cooldowns[lawKey(s, life, n)] = s.day + 90; // CQFAM (r27): this colony's
       overruled(
         g,
         life,

@@ -16,6 +16,7 @@ import { seatHolderId, seatsOf, seatTitle } from "../../engine/CouncilTitles"; /
 import {
   atPost,
   beneathStation,
+  governing, // CQFAM (r27)
   hasKit,
   heirOf,
   isChildLife,
@@ -561,8 +562,9 @@ const BUILDABLE: BuildingKind[] = [
 
 export function governingSection(ui: GameUi): TemplateResult | typeof nothing {
   const s = ui.s;
-  const me = ui.me!;
-  const n = s.nations.findIndex((x) => x.alive && x.ruler === me.id);
+  const life = ui.life!;
+  // CQFAM (r27): of several, the one chosen (Your colonies, above).
+  const n = governing(s, life);
   if (n < 0) return nothing;
   const nation = s.nations[n];
   if (nation.kind === "rebels")

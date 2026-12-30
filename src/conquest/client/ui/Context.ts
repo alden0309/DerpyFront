@@ -131,6 +131,10 @@ export interface GameUi {
    * set aside, with a way back to it). `openPerson` calls it.
    */
   person?(c: number): void;
+  /** CQFAM (r27): skipping ahead now, whether you've asked to, and asking (the ⏩ button). */
+  skipOn?: boolean;
+  skipAsked?: boolean;
+  skip?: () => void;
 }
 
 /**

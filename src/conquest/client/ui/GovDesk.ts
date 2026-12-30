@@ -14,6 +14,7 @@ import { isCampaign } from "../../engine/Campaign1776Core"; // DLC (r21)
 import { expedOf } from "../../engine/ExpedCore";
 import { rangersTurn } from "../../engine/Expeditions";
 import {
+  colonyWord, // CQFAM (r27)
   COUNCIL,
   councilCheck,
   deskView,
@@ -34,6 +35,7 @@ import {
   PROGRAMMES,
   RANGERS,
 } from "../../engine/GovDesk";
+import { ruledBy } from "../../engine/LifeQueries"; // CQFAM (r27)
 import { chanceWords } from "../../engine/Odds";
 import {
   atWar,
@@ -100,8 +102,11 @@ export function deskSection(ui: GameUi): TemplateResult | typeof nothing {
   const n = governedBy(s, life);
   if (n < 0) return nothing;
   const d = deskView(s, n);
+  // CQFAM (r27): with several colonies, whose desk this is.
+  const whose =
+    ruledBy(s, life).length > 1 ? `: ${colonyWord(s.nations[n].name)}` : "";
   return html`${section(
-    html`The governor's desk
+    html`The governor's desk${whose}
     ${num(
       "?",
       () => ({

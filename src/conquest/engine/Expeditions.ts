@@ -79,6 +79,7 @@ import {
 } from "./LifeCore";
 import {
   Check,
+  governing,
   isChildLife,
   lifeOfChar,
   lifeOfSeat,
@@ -117,11 +118,8 @@ const clampInt = (v: unknown, lo: number, hi: number, d: number) =>
 
 /** Whom a player governs (a colony's index), or -1. */
 export function governs(s: GameState, life: Life): number {
-  const me = meOf(s, life);
-  if (!me) return -1;
-  return s.nations.findIndex(
-    (n) => n.alive && n.kind === "power" && n.ruler === me.id,
-  );
+  // CQFAM (r27): of several, the one chosen on the government pages.
+  return governing(s, life, ["power"]);
 }
 
 /** People of the court a governor could send at the treasury's charge (besides the town's men). */
