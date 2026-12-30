@@ -4,6 +4,7 @@
 // names of their own.
 
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { World } from "../../engine/World";
 import type { PoiDef } from "../../engine/WorldData";
 import { buildingMaterial, env } from "./Env";
@@ -1456,6 +1457,91 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
       }
       default:
         box(g, M.white, W, 10, D);
+    }
+  }
+
+  mergeStatic();
+
+  /**
+   * Fewer draw calls: within each landmark, every piece that never moves is
+   * merged with the others of its material into one mesh. What moves is
+   * found by running the animations at two times and seeing which pieces'
+   * places changed (colour changes don't count: the material is shared).
+   */
+  function mergeStatic(): void {
+    // which objects move relative to their parent
+    const local = new Map<THREE.Object3D, THREE.Matrix4>();
+    const snap = () =>
+      root.traverse((o) => {
+        o.updateMatrix();
+        local.set(o, o.matrix.clone());
+      });
+    for (const f of animated) f(3.1, 0.016);
+    snap();
+    const moves = new Set<THREE.Object3D>();
+    for (const f of animated) f(41.7, 0.016);
+    root.traverse((o) => {
+      o.updateMatrix();
+      const m = local.get(o);
+      if (m && !o.matrix.equals(m)) moves.add(o);
+    });
+    root.updateMatrixWorld(true);
+    for (const g of root.children) {
+      // each piece joins the others of its material under its nearest
+      // moving ancestor (or the landmark itself)
+      const groups = new Map<
+        string,
+        {
+          anchor: THREE.Object3D;
+          mat: THREE.Material;
+          cast: boolean;
+          meshes: THREE.Mesh[];
+        }
+      >();
+      g.traverse((o) => {
+        if (!(o instanceof THREE.Mesh) || o instanceof THREE.InstancedMesh)
+          return;
+        if (moves.has(o) || Array.isArray(o.material)) return;
+        let anchor: THREE.Object3D = o.parent!;
+        while (anchor !== g && !moves.has(anchor)) anchor = anchor.parent!;
+        const key = `${anchor.uuid}:${o.material.uuid}:${o.castShadow ? 1 : 0}`;
+        let e = groups.get(key);
+        if (!e)
+          groups.set(
+            key,
+            (e = { anchor, mat: o.material, cast: o.castShadow, meshes: [] }),
+          );
+        e.meshes.push(o);
+      });
+      for (const e of groups.values()) {
+        if (e.meshes.length < 2) continue;
+        // the attributes every piece has (uv only if all do)
+        const names = ["position", "normal", "uv", "aStyle", "aSize"].filter(
+          (n) => e.meshes.every((m) => !!m.geometry.getAttribute(n)),
+        );
+        if (!names.includes("position") || !names.includes("normal")) continue;
+        const inv = new THREE.Matrix4().copy(e.anchor.matrixWorld).invert();
+        const parts = e.meshes.map((m) => {
+          const src = m.geometry.index
+            ? m.geometry.toNonIndexed()
+            : m.geometry.clone();
+          for (const n of Object.keys(src.attributes))
+            if (!names.includes(n)) src.deleteAttribute(n);
+          src.applyMatrix4(
+            new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld),
+          );
+          return src;
+        });
+        const merged = mergeGeometries(parts, false);
+        for (const p of parts) p.dispose();
+        if (!merged) continue;
+        geos.push(merged);
+        const one = new THREE.Mesh(merged, e.mat);
+        one.castShadow = e.cast;
+        one.receiveShadow = shadows;
+        e.anchor.add(one);
+        for (const m of e.meshes) m.removeFromParent();
+      }
     }
   }
 
