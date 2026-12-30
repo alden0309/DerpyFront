@@ -18,6 +18,12 @@
 // Letters are drawn on each notice's own dice (the game's seed, the notice,
 // the day), so the world's dice are never moved by a notice of yours.
 
+import {
+  FOLLOWER_KINDS,
+  followerCap,
+  peopleOf,
+  takeOnFollower,
+} from "./Followers";
 import type { ConquestGame } from "./Game";
 import {
   askingPay,
@@ -31,12 +37,6 @@ import {
   roleOf,
   roleSkillWords,
 } from "./Hiring";
-import {
-  FOLLOWER_KINDS,
-  followerCap,
-  peopleOf,
-  takeOnFollower,
-} from "./Followers";
 import { hooks } from "./Hooks";
 import { engageOverseer } from "./Labour2";
 import { journal, spend, touchLife } from "./LifeCore";
@@ -52,9 +52,9 @@ import {
 import { SKILL_MAX, SKILL_NAMES, SKILL_STAT } from "./LifeRules";
 import type { World } from "./Map";
 import { NAMES } from "./Names";
+import { seaHopDays } from "./Paths";
 import { people } from "./Queries";
 import { Rng } from "./Rng";
-import { seaHopDays } from "./Paths";
 import type {
   Character,
   FollowerKind,
@@ -133,7 +133,11 @@ export interface PlaceSpec {
   ask(fit: number, going: number): number;
 }
 
-function outfitSpec(ladder: Ladder, key: string, kind: string): PlaceSpec | null {
+function outfitSpec(
+  ladder: Ladder,
+  key: string,
+  kind: string,
+): PlaceSpec | null {
   const role = roleOf(ladder, key);
   if (!role) return null;
   const stats = [
@@ -208,11 +212,7 @@ export function noticeHost(
 }
 
 /** The places a notice can be put up for. */
-export function placesFor(
-  s: GameState,
-  life: Life,
-  f: NoticeFor,
-): PlaceSpec[] {
+export function placesFor(s: GameState, life: Life, f: NoticeFor): PlaceSpec[] {
   if (f.kind === "people") return NOTICE_FOLLOWERS.map(followerSpec);
   if (f.kind === "overseer") return [overseerSpec()];
   const host = noticeHost(s, life, f);
@@ -233,9 +233,12 @@ export function placeSpec(
     return NOTICE_FOLLOWERS.includes(key as FollowerKind)
       ? followerSpec(key as FollowerKind)
       : undefined;
-  if (f.kind === "overseer") return key === "overseer" ? overseerSpec() : undefined;
+  if (f.kind === "overseer")
+    return key === "overseer" ? overseerSpec() : undefined;
   const host = noticeHost(s, life, f);
-  return host ? (outfitSpec(host.ladder, key, host.kind) ?? undefined) : undefined;
+  return host
+    ? (outfitSpec(host.ladder, key, host.kind) ?? undefined)
+    : undefined;
 }
 
 /** Where a notice's people are to come to: the outfit's port, or where you put it up. */
@@ -261,7 +264,10 @@ function sameFor(n: JobNotice, f: NoticeFor): boolean {
 export function comingFor(life: Life, f: NoticeFor, key: string): number {
   return noticesOf(life)
     .filter((n) => sameFor(n, f) && n.role === key)
-    .reduce((m, n) => m + n.apps.filter((a) => a.comes !== undefined).length, 0);
+    .reduce(
+      (m, n) => m + n.apps.filter((a) => a.comes !== undefined).length,
+      0,
+    );
 }
 
 /** Room for one more in this place, counting those on their way. */
@@ -317,8 +323,7 @@ export function postCheck(
     return no("You have a notice up for that already.");
   const room = roomCheck(s, life, f, key);
   if (!room.ok) return room;
-  if (life.purse < NOTICE.fee)
-    return no(`Printing it: ${NOTICE.fee} coin.`);
+  if (life.purse < NOTICE.fee) return no(`Printing it: ${NOTICE.fee} coin.`);
   return yes;
 }
 
@@ -493,7 +498,11 @@ function noticeDice(s: GameState, id: number, day: number): Rng {
 }
 
 /** How your name draws letters: 0.6 times as many with none, 1.4 with a great one (and a ship's own name). */
-export function nameDraw(s: GameState, life: Life, n: Pick<JobNotice, "for">): number {
+export function nameDraw(
+  s: GameState,
+  life: Life,
+  n: Pick<JobNotice, "for">,
+): number {
   let v = 0.6 + 0.8 * Math.max(0, Math.min(1, life.renown / NOTICE.renownFull));
   const host = noticeHost(s, life, n.for);
   if (host) v *= 0.75 + Math.max(0, Math.min(100, host.rep)) / 200;
@@ -503,11 +512,19 @@ export function nameDraw(s: GameState, life: Life, n: Pick<JobNotice, "for">): n
 /** The pay against the going rate, as it draws letters. */
 export function payDraw(pay: number, going: number): number {
   const x = pay / Math.max(0.1, going);
-  return Math.max(NOTICE.payLeast, Math.min(NOTICE.payMost, x ** NOTICE.payPow));
+  return Math.max(
+    NOTICE.payLeast,
+    Math.min(NOTICE.payMost, x ** NOTICE.payPow),
+  );
 }
 
 /** Letters a day this notice draws, on average (before its requirement turns some away). */
-export function letterRate(s: GameState, w: World, life: Life, n: JobNotice): number {
+export function letterRate(
+  s: GameState,
+  w: World,
+  life: Life,
+  n: JobNotice,
+): number {
   const spec = placeSpec(s, life, n.for, n.role);
   if (!spec) return 0;
   const port = s.provinces[n.p]?.b.port ?? 0;
@@ -779,7 +796,11 @@ function arrive(
 }
 
 /** The applicant made a character of the game, at home where they wrote from till now. */
-function makeApplicant(g: ConquestGame, a: JobApplicant, role?: RoleId): Character {
+function makeApplicant(
+  g: ConquestGame,
+  a: JobApplicant,
+  role?: RoleId,
+): Character {
   const s = g.s;
   const fake = applicantChar(s, a, role);
   const c: Character = { ...fake, id: s.nextId++, home: a.from };

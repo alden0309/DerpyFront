@@ -578,6 +578,41 @@ export function hireFollower(
   return null;
 }
 
+/**
+ * HIRING (cq-trade): someone who answered your notice, arrived from where
+ * they wrote: taken into your service as anyone hired on the spot is (an
+ * interpreter speaks the tongues of the country they came from).
+ */
+export function takeOnFollower(
+  g: ConquestGame,
+  life: Life,
+  c: Character,
+  kind: FollowerKind,
+  wage: number,
+  from: number,
+): Follower {
+  const s = g.s;
+  c.home = life.home;
+  if (kind === "interpreter")
+    c.learned = interpreterTongues(
+      s,
+      g.map,
+      life,
+      from,
+      npcSkill(s, c, FOLLOWER_KINDS.interpreter.skill),
+    );
+  g.touchChar(c);
+  const def = FOLLOWER_KINDS[kind];
+  const f = addFollower(g, life, c, kind, wage, def.share?.[0] ?? 0);
+  journal(
+    g,
+    life,
+    `${charName(c)} has come from ${g.map.provinces[from]?.name ?? "afar"} in answer to your notice, and signs on as your ${def.ranks[0].toLowerCase()}: ${wage} coins a month.`,
+    "good",
+  );
+  return f;
+}
+
 function addFollower(
   g: ConquestGame,
   life: Life,

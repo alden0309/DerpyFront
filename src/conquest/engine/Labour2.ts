@@ -13,6 +13,7 @@ import {
   bdice,
   bondForecast,
   boundOf,
+  CROP_EXCISE, // HIRING (cq-trade)
   fieldsOf,
   hashOf,
   isBound,
@@ -20,6 +21,7 @@ import {
   r2,
   rentForgone,
   seatSalt,
+  workExpected, // HIRING (cq-trade)
 } from "./BondCore";
 import "./BondTrade";
 import { boundHooks } from "./Business";
@@ -42,6 +44,7 @@ import {
   MANNERS,
   overseerOf,
   shareOf,
+  sharesAsked, // HIRING (cq-trade)
 } from "./Labour2Rules";
 import { affairNews } from "./Ledger";
 import { withFlow } from "./LedgerCore";
@@ -54,6 +57,7 @@ import type {
   Labour2Command,
   Life,
   LifeCommand,
+  OverseerManner, // HIRING (cq-trade)
   OverseerOrders,
   Part,
 } from "./Types";
@@ -108,29 +112,87 @@ function hireOverseer(
     first: cand!.first,
     family: cand!.family,
   });
-  // A working man of the town, at work in the fields: shown there.
-  c.role = "labourer";
-  c.home = home;
-  g.touchChar(c);
-  const list = s.locals[home] ?? [];
-  s.locals[home] = [...list, c.id];
-  g.localsChanged(home);
   touchLife(g, life).cooldowns[key] = s.day + 40;
-  b.overseer = {
-    c: c.id,
+  placeOverseer(g, life, c, {
     manner: cand!.manner,
     skill: cand!.skill,
     pay,
     wage: cand!.wage,
     shares: cand!.shares,
-    since: s.day,
-    orders: { work: "assign", rule: "his", report: true },
-  };
-  remembers(g, life, c, "Took me on as overseer", 10, 3);
+  });
   journal(
     g,
     life,
     `You engage ${c.first} ${c.family} (${cand!.note}) as overseer of your household at ${g.map.provinces[home].name}: ${MANNERS[cand!.manner].name.toLowerCase()}, for ${pay === "wage" ? `${cand!.wage} coins a month` : `${cand!.shares === 1 ? "a share" : `${cand!.shares} shares`} of the crop`}. He's to set the work as he sees fit; you can give him other orders.`,
+  );
+  return null;
+}
+
+/** The household's overseer set in his place (taken on at home, or come in answer to a notice). */
+function placeOverseer(
+  g: ConquestGame,
+  life: Life,
+  c: Character,
+  o: {
+    manner: OverseerManner;
+    skill: number;
+    pay: "wage" | "share";
+    wage: number;
+    shares: number;
+  },
+): void {
+  const s = g.s;
+  const b = life.bondage!;
+  const home = b.home;
+  // A working man of the town, at work in the fields: shown there.
+  c.role = "labourer";
+  c.home = home;
+  g.touchChar(c);
+  const list = s.locals[home] ?? [];
+  if (!list.includes(c.id)) {
+    s.locals[home] = [...list, c.id];
+    g.localsChanged(home);
+  }
+  touchLife(g, life);
+  b.overseer = {
+    c: c.id,
+    manner: o.manner,
+    skill: o.skill,
+    pay: o.pay,
+    wage: o.wage,
+    shares: o.shares,
+    since: s.day,
+    orders: { work: "assign", rule: "his", report: true },
+  };
+  remembers(g, life, c, "Took me on as overseer", 10, 3);
+}
+
+/**
+ * HIRING (cq-trade): an overseer who answered your notice, arrived: engaged
+ * at the wage he asked (shares can be agreed later, as with any overseer).
+ */
+export function engageOverseer(
+  g: ConquestGame,
+  life: Life,
+  c: Character,
+  o: { skill: number; manner: OverseerManner; wage: number; note: string },
+): string | null {
+  const b = life.bondage;
+  if (!b) return "There's no household to oversee.";
+  if (b.overseer) return "You have an overseer already.";
+  const workers = fieldsOf(g.s, g.map, life).workers.length;
+  const crop = workExpected(g.s, g.map, life).fields * (1 - CROP_EXCISE);
+  placeOverseer(g, life, c, {
+    manner: o.manner,
+    skill: o.skill,
+    pay: "wage",
+    wage: o.wage,
+    shares: sharesAsked(o.wage, workers, crop),
+  });
+  journal(
+    g,
+    life,
+    `${c.first} ${c.family} (${o.note}) has come in answer to your notice and takes up his place as overseer of your household at ${g.map.provinces[b.home]?.name ?? "home"}: ${MANNERS[o.manner].name.toLowerCase()}, for ${o.wage} coins a month. He's to set the work as he sees fit; you can give him other orders.`,
   );
   return null;
 }
