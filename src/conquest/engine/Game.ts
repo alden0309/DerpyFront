@@ -168,7 +168,7 @@ export class ConquestGame {
     carryAllSkills(state);
     // PEOPLE (r27): a save from before acquaintances were kept: whoever
     // remembers a player's character now counts as long known (Regard.ts).
-    if (state.acqFrom === undefined) state.acqFrom = Math.max(1, state.day);
+    state.acqFrom ??= Math.max(1, state.day);
     // CQFAM (r27): a founder's earlier colonies, left waiting on them, governed again.
     mendRulers(state);
     this.seenId = state.nextId;
