@@ -11,7 +11,9 @@
 export type Place =
   | { poi: string; dx?: number; dy?: number }
   /** (h: which way something put there faces, a notice on a door, say) */
-  | { x: number; y: number; h?: number };
+  | { x: number; y: number; h?: number }
+  /** Where a quest car is now (and an offset). */
+  | { car: string; dx?: number; dy?: number };
 
 export interface Line {
   who: string;
@@ -38,6 +40,21 @@ export type StepDef =
       heading?: number;
       driver?: "goon" | "snowbird" | "npc";
       flee?: boolean;
+      /** Someone at the wheel (a giver's id: they look like them). */
+      driverAs?: string;
+      /**
+       * Driven by someone: along the roads to a place at their own pace,
+       * away from the players, or after a car to ram it (a quest car's id,
+       * or "player": whoever's nearest).
+       */
+      drive?: {
+        mode: "route" | "flee" | "ram";
+        to?: Place;
+        speed?: number;
+        target?: string;
+      };
+      /** The left turn signal, on. (It's been on since 2019.) */
+      blinker?: boolean;
     }
   | {
       k: "spawnNpcs";
@@ -76,7 +93,17 @@ export type StepDef =
        * A load on the car that comes off if you drive too fast or hit
        * something: one piece each time (the quest fails if it's all gone).
        */
-      cargo?: { count: number; maxSpeed: number; what: string };
+      cargo?: {
+        count: number;
+        maxSpeed: number;
+        what: string;
+        /**
+         * Not a load but someone's patience: nothing falls off, they say
+         * these instead (one each time), and this when it's all gone.
+         */
+        lines?: string[];
+        failText?: string;
+      };
       /**
        * Work zones on the way: over `maxSpeed` (m/s) inside one, in the
        * car, and the police hear of it (a star for each zone).
@@ -94,6 +121,20 @@ export type StepDef =
         sight: number;
         failText?: string;
       };
+    }
+  /**
+   * See a quest car (someone driving it) safely to a place: it fails if
+   * the car's wrecked, or if nobody's within `maxGap` of it for long.
+   */
+  | {
+      k: "escort";
+      label?: string;
+      text: string;
+      car: string;
+      at: Place;
+      radius?: number;
+      maxGap?: number;
+      failText?: string;
     }
   | {
       k: "chase";
@@ -312,7 +353,7 @@ export type Command =
   /** A group's gone in the back of the truck: take them out of the world. */
   | { c: "stow"; group: string }
   /** A piece of the load's come off (`left` still on). */
-  | { c: "cargo"; car: string; left: number; what: string }
+  | { c: "cargo"; car: string; left: number; what: string; line?: string }
   | { c: "weather"; storm: number }
   | { c: "scenery"; def: Extract<StepDef, { k: "scenery" }> }
   /** A word on screen (a toast). */
@@ -336,6 +377,12 @@ export function mowGrid(s: { w: number; d: number }): {
     cell: MOW_CELL,
   };
 }
+
+const inRange = (
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+  r: number,
+) => Math.hypot(a.x - b.x, a.y - b.y) <= r;
 
 /** Half the width of a guard's view (radians): about 50 degrees each side. */
 export const SIGHT_HALF = 0.87;
@@ -595,7 +642,8 @@ export class MissionRun {
         text = s.text;
         break;
       }
-      case "chase": {
+      case "chase":
+      case "escort": {
         const c = f.cars[s.car];
         marker = c ? { x: c.x, y: c.y, r: 6 } : null;
         text = s.text;
@@ -698,13 +746,27 @@ export class MissionRun {
             this.cargoGrace <= 0 &&
             (this.overFor > 0.6 || (c.impact ?? 0) > 5)
           ) {
+            const lost = s.cargo.count - this.cargoLeft;
+            const lines = s.cargo.lines;
+            const line = lines?.length
+              ? { line: lines[Math.min(lost, lines.length - 1)] }
+              : {};
             this.cargoLeft--;
-            this.cargoGrace = 1.4;
+            this.cargoGrace = lines ? 2.5 : 1.4;
             this.overFor = 0;
             if (this.cargoLeft <= 0)
               return [
-                { c: "cargo", car: s.car, left: 0, what: s.cargo.what },
-                ...this.fail(`The last of the ${s.cargo.what} blew off.`),
+                {
+                  c: "cargo",
+                  car: s.car,
+                  left: 0,
+                  what: s.cargo.what,
+                  ...line,
+                },
+                ...this.fail(
+                  s.cargo.failText ??
+                    `The last of the ${s.cargo.what} blew off.`,
+                ),
               ];
             return [
               {
@@ -712,6 +774,7 @@ export class MissionRun {
                 car: s.car,
                 left: this.cargoLeft,
                 what: s.cargo.what,
+                ...line,
               },
               this.objective(f),
             ];
@@ -817,6 +880,31 @@ export class MissionRun {
       case "chase": {
         const c = f.cars[s.car];
         done = !c || c.wrecked || c.stopped;
+        // a marker that moves (now and then: it goes to friends too)
+        this.sinceMark += dt;
+        if (!done && this.sinceMark >= 0.5) {
+          this.sinceMark = 0;
+          return [this.objective(f)];
+        }
+        break;
+      }
+      case "escort": {
+        const c = f.cars[s.car];
+        if (!c || c.wrecked)
+          return this.fail(s.failText ?? "They didn't make it.");
+        const gap = Math.min(
+          ...f.players.map((p) => Math.hypot(p.x - c.x, p.y - c.y)),
+        );
+        // too far behind for too long: they're on their own
+        this.overFor = gap > (s.maxGap ?? 150) ? this.overFor + dt : 0;
+        if (this.overFor > 8)
+          return this.fail("You lost them. They're on their own now.");
+        done = inRange(c, f.place(s.at), s.radius ?? 14);
+        this.sinceMark += dt;
+        if (!done && this.sinceMark >= 0.5) {
+          this.sinceMark = 0;
+          return [this.objective(f)];
+        }
         break;
       }
       case "defeat": {

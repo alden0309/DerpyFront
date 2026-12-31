@@ -59,10 +59,23 @@ function facts(over: Partial<Facts> = {}): Facts {
     place: (p: Place) =>
       "poi" in p
         ? { x: POIS[p.poi].x + (p.dx ?? 0), y: POIS[p.poi].y + (p.dy ?? 0) }
-        : p,
+        : "car" in p
+          ? {
+              x: (over.cars?.[p.car]?.x ?? 0) + (p.dx ?? 0),
+              y: (over.cars?.[p.car]?.y ?? 0) + (p.dy ?? 0),
+            }
+          : p,
     ...over,
   };
 }
+
+/** A place as plain x, y (a test's own landmarks; quest cars at 0, 0). */
+const xy = (p: Place, at = (_id: string) => ({ x: 0, y: 0 })) =>
+  "poi" in p
+    ? { x: at(p.poi).x + (p.dx ?? 0), y: at(p.poi).y + (p.dy ?? 0) }
+    : "car" in p
+      ? { x: 0, y: 0 }
+      : p;
 
 const kinds = (cs: Command[]) => cs.map((c) => c.c);
 
@@ -1071,7 +1084,7 @@ describe("Brenda's mechanics: notices, mowing, a branch's headline", () => {
       ]),
     );
     run.start(me(0, 0));
-    const place = (p: Place) => ("poi" in p ? { x: 0, y: 0 } : p);
+    const place = (p: Place) => xy(p);
     expect(run.props(place)).toEqual([
       { x: 10, y: 0, h: 1, prop: "notice", placed: false },
       { x: 20, y: 0, h: 2, prop: "notice", placed: false },
@@ -1098,7 +1111,7 @@ describe("Brenda's mechanics: notices, mowing, a branch's headline", () => {
         { k: "end" },
       ]),
     );
-    const place = (p: Place) => ("poi" in p ? { x: 0, y: 0 } : p);
+    const place = (p: Place) => xy(p);
     run.start(me(0, 0));
     run.update(0.1, me(10, 0));
     const planted = [{ x: 10, y: 0, prop: "flamingo", placed: true }];
@@ -1236,7 +1249,7 @@ describe("Brenda", () => {
       "spawnNpcs",
       "objective",
     ]);
-    const doors = run.props((p) => ("poi" in p ? { x: 0, y: 0 } : p));
+    const doors = run.props((p) => xy(p));
     expect(doors).toHaveLength(10);
     expect(doors.every((d) => d.prop === "notice" && d.placed === false)).toBe(
       true,
@@ -1284,12 +1297,9 @@ describe("Brenda", () => {
       run.advance(facts());
       const cs = run.advance(facts(), side);
       const spots = run.props((p) =>
-        "poi" in p
-          ? {
-              x: (p.poi === "lawn_42" ? 585 : 467) + (p.dx ?? 0),
-              y: (p.poi === "lawn_42" ? -516 : -569) + (p.dy ?? 0),
-            }
-          : p,
+        xy(p, (id) =>
+          id === "lawn_42" ? { x: 585, y: -516 } : { x: 467, y: -569 },
+        ),
       );
       if (side === 0) {
         expect(kinds(cs)).toEqual(["spawnNpcs", "objective"]);
@@ -1297,9 +1307,7 @@ describe("Brenda", () => {
       } else {
         expect(kinds(cs)).toEqual(["spawnNpcs", "say"]);
         run.advance(facts());
-        const plant = run.props((p) =>
-          "poi" in p ? { x: 467 + (p.dx ?? 0), y: -569 + (p.dy ?? 0) } : p,
-        );
+        const plant = run.props((p) => xy(p, () => ({ x: 467, y: -569 })));
         expect(plant.every((s) => s.placed === false)).toBe(true);
       }
     }

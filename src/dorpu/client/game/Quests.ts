@@ -23,6 +23,19 @@ import type { Dialogue } from "./Dialogue";
 import type { Hud } from "./Hud";
 import type { PersonDraw } from "./People";
 
+/** Who's driving a quest car, and how. */
+export interface QuestCarOpts {
+  drive?: {
+    mode: "route" | "flee" | "ram";
+    to?: { x: number; y: number };
+    speed?: number;
+    target?: string;
+  };
+  driver?: "goon" | "snowbird" | "npc";
+  driverAs?: string;
+  blinker?: boolean;
+}
+
 export interface QuestHost {
   world: World;
   hud: Hud;
@@ -40,6 +53,7 @@ export interface QuestHost {
     x: number,
     y: number,
     heading: number,
+    opts?: QuestCarOpts,
   ): void;
   questCars(): Record<
     string,
@@ -74,7 +88,7 @@ export interface QuestHost {
   /** A group's gone in the back of the truck. */
   stowNpcs(group: string): void;
   /** A piece of a car's load blew off (`left` still on). */
-  cargoLost(car: string, left: number, what: string): void;
+  cargoLost(car: string, left: number, what: string, line?: string): void;
   /** The weather a quest wants (null: the city's own again). */
   weather(storm: number | null): void;
   npcStanding(): Record<string, number>;
@@ -166,7 +180,8 @@ export class Quests {
     const run = this.run;
     if (!run || run.state !== "running") return null;
     const s = run.def.steps[run.step];
-    return s?.k === "goto" && s.cargo && s.car
+    // (a load you can see: not somebody's patience)
+    return s?.k === "goto" && s.cargo && s.car && !s.cargo.lines
       ? { car: s.car, left: run.cargoLeft, what: s.cargo.what }
       : null;
   }
@@ -205,6 +220,13 @@ export class Quests {
    * width, dy out of its front, towards the street), or plain x, y.
    */
   place = (p: Place): { x: number; y: number } => {
+    if ("car" in p) {
+      // where a quest car is now (a getaway van that's just stopped, say)
+      const c = this.host.questCars()[p.car];
+      return c
+        ? { x: c.x + (p.dx ?? 0), y: c.y + (p.dy ?? 0) }
+        : { x: 0, y: 0 };
+    }
     if ("poi" in p) {
       const poi = this.host.world.data.pois.find((x) => x.id === p.poi);
       if (!poi) return { x: 0, y: 0 };
@@ -354,6 +376,7 @@ export class Quests {
           break;
         case "spawnCar": {
           const at = this.place(c.def.at);
+          const dr = c.def.drive;
           this.host.spawnQuestCar(
             c.def.id,
             c.def.model,
@@ -361,6 +384,21 @@ export class Quests {
             at.x,
             at.y,
             (c.def.heading ?? 0) + this.rotOf(c.def.at),
+            {
+              ...(dr
+                ? {
+                    drive: {
+                      mode: dr.mode,
+                      speed: dr.speed,
+                      target: dr.target,
+                      ...(dr.to ? { to: this.place(dr.to) } : {}),
+                    },
+                  }
+                : {}),
+              driver: c.def.driver ?? (dr ? "npc" : undefined),
+              driverAs: c.def.driverAs,
+              blinker: c.def.blinker,
+            },
           );
           break;
         }
@@ -433,7 +471,7 @@ export class Quests {
           this.host.stowNpcs(c.group);
           break;
         case "cargo":
-          this.host.cargoLost(c.car, c.left, c.what);
+          this.host.cargoLost(c.car, c.left, c.what, c.line);
           break;
         case "weather":
           this.host.weather(c.storm);

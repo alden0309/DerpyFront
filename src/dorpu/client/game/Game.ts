@@ -5,6 +5,7 @@
 
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { drive, newDriver, type Driver } from "../../engine/Drivers";
 import type { GolfMode } from "../../engine/Golf";
 import {
   personCapsule,
@@ -62,7 +63,7 @@ import { type PersonDraw } from "./People";
 import { Police, type Cop } from "./Police";
 import { Post } from "./Post";
 import { QuestNpcs, type Npc, type NpcKind } from "./QuestNpcs";
-import { Quests } from "./Quests";
+import { Quests, type QuestCarOpts } from "./Quests";
 import { SaveSync } from "./Save";
 import {
   QuestScenery,
@@ -110,6 +111,16 @@ interface Parked {
   spin: number;
   /** A car a quest needs (kept until the quest ends). */
   questId?: string;
+  /** Someone driving it (a quest's), how, and after whom. */
+  ai?: Driver;
+  aiTarget?: string;
+  /** Who's at the wheel, to draw: a look seed, or a giver's colours. */
+  driverLook?: {
+    look: number;
+    colors?: PersonDraw["colors"];
+    uniform?: "goon";
+  };
+  blinker?: boolean;
 }
 
 interface Pickup {
@@ -653,15 +664,20 @@ class Game implements GameHandle {
       y: me.y,
       r: 250,
     });
-    this.parked.forEach((p) =>
-      stepCar(
-        this.world,
-        CARS[p.model],
-        p.s,
-        { throttle: 0, steer: 0, handbrake: true },
-        dt,
-      ),
-    );
+    this.parked.forEach((p) => {
+      const inp = p.ai
+        ? drive(
+            this.world,
+            CARS[p.model],
+            p.s,
+            p.ai,
+            live ? dt : 0,
+            this.aiContext(p),
+          )
+        : { throttle: 0, steer: 0, handbrake: true };
+      stepCar(this.world, CARS[p.model], p.s, inp, dt);
+      if (p.ai) this.collideAi(p);
+    });
     // the police
     const cam = new THREE.Vector3();
     this.camera.getWorldDirection(cam);
@@ -832,6 +848,11 @@ class Game implements GameHandle {
   /** The player's car against everything that moves. */
   private collideCar(spec: CarSpec, s: CarState): void {
     const sp = carSpeed(s);
+    // parked cars and the quests' driven ones: they shove, and both dent
+    for (const p of this.parked) {
+      const hit = this.carVsCar(spec, s, CARS[p.model], p.s);
+      if (hit > 0) this.carImpact = Math.max(this.carImpact, hit);
+    }
     // the city's traffic: you stop, they shrug
     for (const t of this.traffic.movers) {
       if (!t.visible) continue;
@@ -907,6 +928,104 @@ class Game implements GameHandle {
         }
       }
     }
+  }
+
+  /**
+   * Two cars bumping (as three circles each, along their length): pushed
+   * apart, the push shared, a little bounce, and dents both ways for a
+   * hard one. Returns how hard (m/s into each other).
+   */
+  private carVsCar(sa: CarSpec, a: CarState, sb: CarSpec, b: CarState): number {
+    if (Math.abs(a.x - b.x) > 9 || Math.abs(a.y - b.y) > 9) return 0;
+    if (Math.abs(a.z - b.z) > 2.5) return 0;
+    let worst = 0;
+    for (const ca of carCircles(sa, a))
+      for (const cb of carCircles(sb, b)) {
+        const dx = ca.x - cb.x;
+        const dy = ca.y - cb.y;
+        const d = Math.hypot(dx, dy);
+        const min = ca.r + cb.r;
+        if (d >= min || d < 1e-4) continue;
+        const nx = dx / d;
+        const ny = dy / d;
+        const push = (min - d) / 2;
+        a.x += nx * push;
+        a.y += ny * push;
+        b.x -= nx * push;
+        b.y -= ny * push;
+        const vn = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
+        if (vn < 0) {
+          const j = (-(1 + 0.3) * vn) / 2;
+          a.vx += j * nx;
+          a.vy += j * ny;
+          b.vx -= j * nx;
+          b.vy -= j * ny;
+          if (-vn > 6) {
+            const dent = (-vn - 6) * 3;
+            a.hp = Math.max(0, a.hp - dent);
+            b.hp = Math.max(0, b.hp - dent);
+          }
+          worst = Math.max(worst, -vn);
+        }
+      }
+    if (worst > 5) this.audio.crash(worst);
+    return worst;
+  }
+
+  /** A quest's driven car against the traffic (which shrugs) and other parked cars. */
+  private collideAi(p: Parked): void {
+    const spec = CARS[p.model];
+    const s = p.s;
+    for (const t of this.traffic.movers) {
+      if (!t.visible) continue;
+      const dx = s.x - t.x;
+      const dy = s.y - t.y;
+      if (Math.abs(dx) > 8 || Math.abs(dy) > 8 || Math.abs(s.z - t.z) > 2)
+        continue;
+      const d = Math.hypot(dx, dy);
+      const min = spec.wid / 2 + CARS[t.model].wid / 2 + 0.6;
+      if (d < min && d > 0.01) {
+        s.x += (dx / d) * (min - d);
+        s.y += (dy / d) * (min - d);
+        const vn = s.vx * (dx / d) + s.vy * (dy / d);
+        if (vn < 0) {
+          s.vx -= 1.4 * vn * (dx / d);
+          s.vy -= 1.4 * vn * (dy / d);
+        }
+      }
+    }
+    for (const o of this.parked)
+      if (o !== p && o.id > p.id) this.carVsCar(spec, s, CARS[o.model], o.s);
+  }
+
+  /** What a quest car's driver knows: who's after them, or whom they're after. */
+  private aiContext(p: Parked) {
+    const me = this.position();
+    const meCar =
+      this.mode === "drive" && this.car
+        ? { x: this.car.x, y: this.car.y, vx: this.car.vx, vy: this.car.vy }
+        : { x: me.x, y: me.y, vx: 0, vy: 0 };
+    if (p.ai?.mode === "flee") {
+      // the nearest of us (within 250 m; further off, they keep going)
+      let best: { x: number; y: number; d: number } | null = null;
+      for (const q of [
+        { x: me.x, y: me.y },
+        ...this.remotes.map((r) => ({ x: r.s.x, y: r.s.y })),
+      ]) {
+        const d = Math.hypot(q.x - p.s.x, q.y - p.s.y);
+        if (d < 250 && (!best || d < best.d)) best = { ...q, d };
+      }
+      return { threat: best };
+    }
+    if (p.ai?.mode === "ram") {
+      if (!p.aiTarget || p.aiTarget === "player") return { target: meCar };
+      if (this.car && this.carQuestId === p.aiTarget) return { target: meCar };
+      const o = this.parked.find((q) => q.questId === p.aiTarget);
+      return {
+        target: o ? { x: o.s.x, y: o.s.y, vx: o.s.vx, vy: o.s.vy } : null,
+      };
+    }
+    return {};
   }
 
   private bounce(
@@ -1266,6 +1385,29 @@ class Game implements GameHandle {
     this.flying = this.flying.filter((f) => f.t < 6);
     this.cargoMesh.count = n;
     this.cargoMesh.instanceMatrix.needsUpdate = true;
+  }
+
+  private blinkMesh: THREE.InstancedMesh | null = null;
+  /** Left turn signals that have been on since 2019. */
+  private drawBlinkers(list: { x: number; y: number; z: number }[]): void {
+    if (!this.blinkMesh) {
+      if (!list.length) return;
+      this.blinkMesh = new THREE.InstancedMesh(
+        new THREE.SphereGeometry(0.13, 8, 6),
+        new THREE.MeshBasicMaterial({ color: 0xffb020 }),
+        8,
+      );
+      this.blinkMesh.frustumCulled = false;
+      this.scene.add(this.blinkMesh);
+    }
+    const m4 = new THREE.Matrix4();
+    let n = 0;
+    for (const b of list.slice(0, 8)) {
+      m4.makeTranslation(b.x, b.z, -b.y);
+      this.blinkMesh.setMatrixAt(n++, m4);
+    }
+    this.blinkMesh.count = n;
+    this.blinkMesh.instanceMatrix.needsUpdate = true;
   }
 
   /** Where each quest tag-along riding in a car sits, this frame. */
@@ -2558,7 +2700,33 @@ class Game implements GameHandle {
         x: number,
         y: number,
         heading: number,
+        opts: QuestCarOpts = {},
       ) => {
+        const extra = (): Partial<Parked> => {
+          const dr = opts.drive;
+          const g = opts.driverAs
+            ? this.quests?.giverLook(opts.driverAs)
+            : null;
+          return {
+            ...(dr
+              ? {
+                  ai: newDriver(dr.mode, dr.speed ?? 14, dr.to ?? null),
+                  aiTarget: dr.target,
+                }
+              : {}),
+            ...(g
+              ? { driverLook: { look: g.look, colors: g.colors } }
+              : opts.driver
+                ? {
+                    driverLook: {
+                      look: Math.floor(Math.random() * 1e6),
+                      uniform: opts.driver === "goon" ? "goon" : undefined,
+                    },
+                  }
+                : {}),
+            blinker: opts.blinker,
+          };
+        };
         // on the nearest street's kerbside lane, facing along it
         const n = this.world.nearestRoad(x, y, 60);
         if (n) {
@@ -2579,6 +2747,7 @@ class Game implements GameHandle {
             s: newCar(q.x, q.y, q.h, along),
             spin: 0,
             questId: id,
+            ...extra(),
           });
           return;
         }
@@ -2589,6 +2758,7 @@ class Game implements GameHandle {
           s: newCar(x, y, this.world.surface(x, y, 50, 100).h, heading),
           spin: 0,
           questId: id,
+          ...extra(),
         });
       },
       questCars: () => {
@@ -2609,7 +2779,8 @@ class Game implements GameHandle {
               x: p.s.x,
               y: p.s.y,
               wrecked: p.s.hp <= 0 || p.s.sunk,
-              stopped: Math.abs(carSpeed(p.s)) < 1,
+              // a driven one's stopped when its driver's given up
+              stopped: p.ai ? p.ai.gaveUp : Math.abs(carSpeed(p.s)) < 1,
               speed: Math.abs(carSpeed(p.s)),
               impact: 0,
             };
@@ -2654,7 +2825,12 @@ class Game implements GameHandle {
         ]);
       },
       stowNpcs: (group: string) => this.npcs.stow(group),
-      cargoLost: (_car: string, left: number, what: string) => {
+      cargoLost: (_car: string, left: number, what: string, line?: string) => {
+        // somebody's patience: they say so
+        if (line) {
+          this.hud.toast(line, 3);
+          return;
+        }
         this.loseCargo();
         this.hud.toast(
           left > 0
@@ -3044,7 +3220,10 @@ class Game implements GameHandle {
       if (dx * dx + dy * dy < 90 * 90)
         this.people.add(this.driverAt(t, t.model, t.id * 7919));
     }
+    const blinks: { x: number; y: number; z: number }[] = [];
     for (const p of this.parked) {
+      const v = carSpeed(p.s);
+      if (p.ai) p.spin += (v * dt) / 0.36;
       this.cars.add({
         model: p.model,
         x: p.s.x,
@@ -3053,10 +3232,32 @@ class Game implements GameHandle {
         heading: p.s.heading,
         color: p.color,
         spin: p.spin,
-        steer: 0,
+        steer: p.s.steer,
         damage: 1 - p.s.hp / 100,
+        brake: !!p.ai && v < 1,
       });
+      // whoever's driving (a fleeing one who's given up has run off)
+      if (p.driverLook && !(p.ai?.gaveUp && p.ai.mode === "flee"))
+        this.people.add({
+          ...this.driverAt(p.s, p.model, p.driverLook.look, undefined),
+          colors: p.driverLook.colors,
+          uniform: p.driverLook.uniform,
+        });
+      if (p.blinker && this.clock % 0.8 < 0.45) {
+        const spec = CARS[p.model];
+        const c = Math.cos(p.s.heading);
+        const sn = Math.sin(p.s.heading);
+        const lx = -sn * (spec.wid / 2 - 0.05);
+        const ly = c * (spec.wid / 2 - 0.05);
+        for (const f of [spec.len / 2 - 0.1, -spec.len / 2 + 0.1])
+          blinks.push({
+            x: p.s.x + c * f + lx,
+            y: p.s.y + sn * f + ly,
+            z: p.s.z + 0.8,
+          });
+      }
     }
+    this.drawBlinkers(blinks);
     for (const c of this.police.cars) {
       this.cars.add({
         model: 6,
@@ -3689,6 +3890,8 @@ class Game implements GameHandle {
     this.scenery.dispose();
     this.sightCones.dispose();
     this.tallGrass.dispose();
+    this.blinkMesh?.removeFromParent();
+    this.blinkMesh?.geometry.dispose();
     this.cargoMesh?.removeFromParent();
     this.cargoMesh?.geometry.dispose();
     this.ropes?.removeFromParent();
