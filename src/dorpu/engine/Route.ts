@@ -62,10 +62,16 @@ export function planRoute(
   fy: number,
   tx: number,
   ty: number,
+  /** Up on the viaduct (I-4) at either end: start or finish on it, not under it. */
+  opts: { fromRaised?: boolean; toRaised?: boolean } = {},
 ): RoutePlan | null {
   const a =
-    world.nearestRoad(fx, fy, 400) ?? world.nearestRoad(fx, fy, 400, true);
-  const b = world.nearestRoad(tx, ty, 400);
+    (opts.fromRaised ? world.nearestRoad(fx, fy, 60, true) : null) ??
+    world.nearestRoad(fx, fy, 400) ??
+    world.nearestRoad(fx, fy, 400, true);
+  const b =
+    (opts.toRaised ? world.nearestRoad(tx, ty, 60, true) : null) ??
+    world.nearestRoad(tx, ty, 400);
   if (!a || !b) return null;
   const ea = world.edges[a.e];
   const eb = world.edges[b.e];

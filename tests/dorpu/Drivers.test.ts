@@ -9,6 +9,7 @@ import {
   newCar,
   stepCar,
 } from "../../src/dorpu/engine/Physics";
+import { planRoute } from "../../src/dorpu/engine/Route";
 import { World } from "../../src/dorpu/engine/World";
 import { testWorld } from "./Fixture";
 
@@ -94,5 +95,38 @@ describe("Quest drivers", () => {
       if (drive(w, sedan, s, d, DT).throttle < 0) reversed = t;
     expect(reversed).toBeGreaterThan(1.2);
     expect(reversed).toBeLessThan(2);
+  });
+});
+
+describe("Up on the viaduct", () => {
+  it("a route from the highway starts on it, and one to it ends on it", () => {
+    const w = world();
+    // the fixture's highway runs at y = 450, 7 m up; the streets below stop at y = 300
+    const up = planRoute(w, 150, 450, 300, 450, {
+      fromRaised: true,
+      toRaised: true,
+    });
+    expect(up).not.toBeNull();
+    // it starts up there (not on the street the viaduct runs over)
+    expect(up!.pts[1]).toBeCloseTo(450, 0);
+    const down = planRoute(w, 150, 450, 300, 450);
+    expect(down!.pts[1]).toBeLessThan(400);
+  });
+
+  it("a course: one place after another", () => {
+    const w = world();
+    const s = newCar(0, 5, 0, 0);
+    const d = newDriver("route", 14, { x: 100, y: 0 }, [
+      { x: 100, y: 100 },
+      { x: 0, y: 100 },
+    ]);
+    let passed = 0;
+    for (let t = 0; t < 80 && !d.arrived; t += DT) {
+      stepCar(w, sedan, s, drive(w, sedan, s, d, DT), DT);
+      if (Math.hypot(s.x - 100, s.y - 100) < 20) passed = 1;
+    }
+    expect(passed).toBe(1);
+    expect(d.arrived).toBe(true);
+    expect(Math.hypot(s.x - 0, s.y - 100)).toBeLessThan(16);
   });
 });

@@ -385,7 +385,11 @@ export class Police {
       c.routeAge += dt;
       if (c.routeAge > 2.5 || c.route.length === 0) {
         c.routeAge = 0;
-        const plan = planRoute(this.world, s.x, s.y, me.x, me.y);
+        // (up on the I-4 viaduct or under it: from and to the right one)
+        const plan = planRoute(this.world, s.x, s.y, me.x, me.y, {
+          fromRaised: s.z > 3,
+          toRaised: me.z > 3,
+        });
         c.route = plan ? plan.pts : [];
         c.routeI = 0;
       }

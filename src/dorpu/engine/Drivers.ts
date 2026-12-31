@@ -35,6 +35,8 @@ export interface Driver {
   /** Got there (route), or gave up (a wreck). */
   arrived: boolean;
   gaveUp: boolean;
+  /** A route through several places in turn (a race course): those still to come. */
+  via: { x: number; y: number }[];
 }
 
 /** Below this much health a driver pulls over and gives up. */
@@ -44,8 +46,10 @@ export function newDriver(
   mode: DriveMode,
   speed: number,
   dest: { x: number; y: number } | null = null,
+  via: { x: number; y: number }[] = [],
 ): Driver {
   return {
+    via,
     mode,
     speed,
     dest,
@@ -63,8 +67,8 @@ export function newDriver(
 export interface DriveContext {
   /** Fleeing: the nearest one chasing. */
   threat?: { x: number; y: number } | null;
-  /** Ramming: the car they're after. */
-  target?: { x: number; y: number; vx: number; vy: number } | null;
+  /** Ramming: the car they're after (z: up on the viaduct, or not). */
+  target?: { x: number; y: number; vx: number; vy: number; z?: number } | null;
 }
 
 /** This frame's controls for a quest car's driver. */
@@ -82,6 +86,13 @@ export function drive(
   const v = carSpeed(s);
   d.replan -= dt;
   // a plan: where to, by road
+  // a course: on to the next place as each is reached
+  if (d.mode === "route" && d.dest && d.via.length) {
+    if (Math.hypot(d.dest.x - s.x, d.dest.y - s.y) < 18) {
+      d.dest = d.via.shift()!;
+      d.path = [];
+    }
+  }
   if (d.mode === "route" && d.dest && !d.path.length) plan(world, s, d, d.dest);
   if (d.mode === "flee" && ctx.threat && (d.replan <= 0 || nearEnd(s, d))) {
     // somewhere well away from them, by road
@@ -101,7 +112,7 @@ export function drive(
     d.replan = 4;
   }
   if (d.mode === "ram" && ctx.target && d.replan <= 0) {
-    plan(world, s, d, ctx.target);
+    plan(world, s, d, ctx.target, (ctx.target.z ?? 0) > 3);
     d.replan = 1.2;
   }
   if (d.mode === "flee" && !ctx.threat && !d.path.length) return idle;
@@ -134,8 +145,8 @@ export function drive(
     aim = p.at;
     // slow down for a bend coming up
     want = Math.min(want, Math.max(6, d.speed * (1 - p.bend * 0.9)));
-    // a route driver slows to a stop at the end
-    if (d.mode === "route" && d.dest) {
+    // a route driver slows to a stop at the end (of the last leg)
+    if (d.mode === "route" && d.dest && !d.via.length) {
       const left = Math.hypot(d.dest.x - s.x, d.dest.y - s.y);
       if (left < 12) {
         d.arrived = true;
@@ -171,8 +182,12 @@ function plan(
   s: CarState,
   d: Driver,
   to: { x: number; y: number },
+  toRaised = false,
 ): void {
-  const r = planRoute(world, s.x, s.y, to.x, to.y);
+  const r = planRoute(world, s.x, s.y, to.x, to.y, {
+    fromRaised: s.z > 3,
+    toRaised,
+  });
   d.path = r ? r.pts : [];
   d.pi = 0;
 }

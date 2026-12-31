@@ -765,6 +765,7 @@ class Game implements GameHandle {
           me.y,
           this.waypoint.x,
           this.waypoint.y,
+          { fromRaised: me.z > 3 },
         );
         this.routeAge = 0;
       }
@@ -1023,11 +1024,14 @@ class Game implements GameHandle {
       return { threat: best };
     }
     if (p.ai?.mode === "ram") {
-      if (!p.aiTarget || p.aiTarget === "player") return { target: meCar };
+      if (!p.aiTarget || p.aiTarget === "player")
+        return { target: { ...meCar, z: me.z } };
       if (this.car && this.carQuestId === p.aiTarget) return { target: meCar };
       const o = this.parked.find((q) => q.questId === p.aiTarget);
       return {
-        target: o ? { x: o.s.x, y: o.s.y, vx: o.s.vx, vy: o.s.vy } : null,
+        target: o
+          ? { x: o.s.x, y: o.s.y, vx: o.s.vx, vy: o.s.vy, z: o.s.z }
+          : null,
       };
     }
     return {};
@@ -1715,7 +1719,9 @@ class Game implements GameHandle {
   private setWaypoint(x: number, y: number): void {
     const me = this.position();
     this.waypoint = { x, y };
-    this.route = planRoute(this.world, me.x, me.y, x, y);
+    this.route = planRoute(this.world, me.x, me.y, x, y, {
+      fromRaised: me.z > 3,
+    });
     this.routeAge = 0;
   }
 
