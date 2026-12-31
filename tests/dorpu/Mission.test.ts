@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import {
   available,
   MissionRun,
+  mowGrid,
+  spots,
   tally,
   type Command,
   type Facts,
@@ -41,6 +43,11 @@ const POIS: Record<string, { x: number; y: number }> = {
   grove_market_1: { x: 925, y: 276 },
   grove_market_2: { x: -515, y: -374 },
   grove_market_3: { x: -23, y: 596 },
+  pam_house: { x: 218, y: 802 },
+  park_gate: { x: -1571, y: -3851 },
+  coaster: { x: -1715, y: -4463 },
+  brenda_house: { x: 467, y: -569 },
+  lawn_42: { x: 585, y: -516 },
 };
 
 function facts(over: Partial<Facts> = {}): Facts {
@@ -721,5 +728,580 @@ describe("Big Earl and Darlene", () => {
     run.advance(facts());
     const cs = run.advance(facts(), 1);
     expect(kinds(cs)).toEqual(["weather", "objective"]);
+  });
+});
+
+describe("Work zones, barriers, guards and a runner", () => {
+  const def = (steps: MissionDef["steps"]): MissionDef => ({
+    id: "t",
+    giver: "t",
+    chain: "t",
+    order: 1,
+    title: "T",
+    blurb: "",
+    reward: { money: 10 },
+    steps,
+  });
+  const van = (x: number, y: number, speed: number) =>
+    facts({
+      players: [{ x, y, car: "van", air: 0 }],
+      cars: { van: { x, y, wrecked: false, stopped: false, speed } },
+    });
+
+  it("a work zone: a note going in, a star for speeding, one per zone", () => {
+    const run = new MissionRun(
+      def([
+        {
+          k: "goto",
+          text: "Go",
+          at: { x: 1000, y: 0 },
+          car: "van",
+          zones: {
+            at: [
+              { x: 100, y: 0 },
+              { x: 300, y: 0 },
+            ],
+            radius: 40,
+            maxSpeed: 20,
+          },
+        },
+        { k: "end" },
+      ]),
+    );
+    run.start(van(0, 0, 30));
+    // into the first zone, slowly: just the note
+    let out = run.update(0.1, van(80, 0, 15));
+    expect(out).toEqual([
+      { c: "note", text: "Work zone: 45 mph. Fines doubled." },
+    ]);
+    // speeding in it: one star, once
+    out = run.update(0.1, van(100, 0, 30));
+    expect(kinds(out)).toEqual(["wanted", "note"]);
+    expect(out[0]).toEqual({ c: "wanted", stars: 1 });
+    expect(run.update(0.1, van(110, 0, 30))).toEqual([]);
+    // out, and into the next: speeding there too makes two
+    expect(run.update(0.1, van(200, 0, 30))).toEqual([]);
+    out = run.update(0.1, van(290, 0, 30));
+    expect(kinds(out)).toEqual(["note", "wanted", "note"]);
+    expect(out[1]).toEqual({ c: "wanted", stars: 2 });
+    expect(run.tickets).toBe(2);
+    // and the trip still ends
+    expect(kinds(run.update(0.1, van(1000, 0, 30)))).toEqual(["passed"]);
+  });
+
+  it("a barrier only counts if you hit it fast", () => {
+    const run = new MissionRun(
+      def([
+        {
+          k: "goto",
+          text: "Through the gate",
+          at: { x: 50, y: 0 },
+          radius: 6,
+          car: "van",
+          minSpeed: 15,
+        },
+        { k: "end" },
+      ]),
+    );
+    run.start(van(0, 0, 0));
+    let out = run.update(0.1, van(50, 0, 8));
+    expect(kinds(out)).toEqual(["note"]);
+    expect(run.update(0.1, van(50, 0, 8))).toEqual([]);
+    expect(run.state).toBe("running");
+    out = run.update(0.1, van(50, 0, 18));
+    expect(kinds(out)).toEqual(["passed"]);
+  });
+
+  it("guards see you close by, or in front of them, not behind", () => {
+    const g = { x: 0, y: 0, h: 0 }; // facing +x
+    expect(spots(g, 2, 2, 3.5, 12)).toBe(true); // close: any side
+    expect(spots(g, 10, 1, 3.5, 12)).toBe(true); // in front
+    expect(spots(g, 8, 7, 3.5, 12)).toBe(true); // 41 degrees off
+    expect(spots(g, 5, 9, 3.5, 12)).toBe(false); // 61 degrees off
+    expect(spots(g, -8, 0, 3.5, 12)).toBe(false); // behind
+    expect(spots(g, 14, 0, 3.5, 12)).toBe(false); // too far
+    expect(spots({ x: 0, y: 0 }, 10, 0, 3.5, 12)).toBe(false); // no facing
+  });
+
+  it("sneaking: being seen fails it; getting there unseen passes", () => {
+    const steps: MissionDef["steps"] = [
+      {
+        k: "goto",
+        text: "Sneak to the door",
+        at: { x: 0, y: 40 },
+        radius: 3,
+        avoid: {
+          group: "guards",
+          radius: 3.5,
+          sight: 12,
+          failText: "Spotted.",
+        },
+      },
+      { k: "end" },
+    ];
+    const guards = { guards: [{ x: 0, y: 20, h: -Math.PI / 2 }] }; // facing -y
+    const me = (x: number, y: number) =>
+      facts({ players: [{ x, y, car: null, air: 0 }], npcs: guards });
+    let run = new MissionRun(def(steps));
+    run.start(me(0, 0));
+    expect(run.update(0.1, me(0, 0))).toEqual([]); // 20 m off: fine
+    expect(run.update(0.1, me(0, 10))).toEqual([
+      { c: "failed", why: "Spotted." },
+    ]);
+    // round the back of him
+    run = new MissionRun(def(steps));
+    run.start(me(0, 0));
+    for (const [x, y] of [
+      [-12, 5],
+      [-12, 25],
+      [-4, 28],
+      [0, 39],
+    ])
+      run.update(0.1, me(x, y));
+    expect(run.state).toBe("passed");
+  });
+
+  it("a runner: the marker follows him; knocked out passes, shot fails", () => {
+    const steps: MissionDef["steps"] = [
+      {
+        k: "defeat",
+        text: "Catch the thief",
+        group: "thief",
+        mark: true,
+        alive: true,
+        failText: "Over a pin?",
+      },
+      { k: "end" },
+    ];
+    let run = new MissionRun(def(steps));
+    const at = (x: number) =>
+      facts({ standing: { thief: 1 }, npcs: { thief: [{ x, y: 0 }] } });
+    const first = run.start(at(30));
+    expect(first[0]).toMatchObject({ c: "objective", marker: { x: 30, y: 0 } });
+    // the count first, then every half second, the marker's moved with him
+    expect(kinds(run.update(0.1, at(31)))).toEqual(["objective"]);
+    expect(run.update(0.2, at(32))).toEqual([]);
+    const out = run.update(0.4, at(35));
+    expect(out[0]).toMatchObject({ c: "objective", marker: { x: 35, y: 0 } });
+    // knocked out (not standing, not down for good): passed
+    expect(
+      kinds(run.update(0.1, facts({ standing: { thief: 0 }, downed: {} }))),
+    ).toEqual(["passed"]);
+    // shot: failed
+    run = new MissionRun(def(steps));
+    run.start(at(30));
+    expect(
+      run.update(0.1, facts({ standing: { thief: 0 }, downed: { thief: 1 } })),
+    ).toEqual([{ c: "failed", why: "Over a pin?" }]);
+  });
+
+  it("scenery goes out at once and the next step follows", () => {
+    const run = new MissionRun(
+      def([
+        {
+          k: "scenery",
+          items: [
+            { prop: "cone", at: { x: 1, y: 2 } },
+            { prop: "sign", at: { x: 3, y: 4 }, heading: 1, text: "HI" },
+          ],
+        },
+        { k: "goto", text: "Go", at: { x: 50, y: 0 } },
+        { k: "end" },
+      ]),
+    );
+    const out = run.start(facts());
+    expect(kinds(out)).toEqual(["scenery", "objective"]);
+  });
+});
+
+describe("Pass-Holder Pam", () => {
+  const pamAt = (x: number, y: number) => ({ pam: [{ x, y }] });
+
+  it("Rope Drop: Pam rides along through the work zones and gets there in time", () => {
+    const run = new MissionRun(load("pam_1"));
+    run.start(facts());
+    run.advance(facts());
+    let cs = run.advance(facts(), 1); // "Get in."
+    expect(kinds(cs)).toEqual([
+      "spawnCar",
+      "spawnNpcs",
+      "scenery",
+      "spawnNpcs",
+      "spawnNpcs",
+      "spawnNpcs",
+      "objective",
+    ]);
+    const scenery = cs.find((c) => c.c === "scenery");
+    expect(
+      scenery?.c === "scenery" && scenery.def.items.length,
+    ).toBeGreaterThan(60);
+    const van = (x: number, y: number, speed: number) =>
+      facts({
+        players: [{ x, y, car: "van", air: 0 }],
+        cars: { van: { x, y, wrecked: false, stopped: false, speed } },
+        npcs: pamAt(x, y),
+      });
+    expect(kinds(run.update(0.1, van(0, 0, 0)))).toEqual(["objective"]);
+    // speeding through the first work zone: a star
+    cs = run.update(0.1, van(-301, -900, 28));
+    expect(kinds(cs)).toEqual(["note", "wanted", "note"]);
+    // at the gate with Pam aboard: she's off through it, and paid
+    const gate = { x: -1571, y: -3851 + 14 };
+    cs = run.update(0.1, van(gate.x, gate.y, 5));
+    expect(kinds(cs)).toEqual(["stow", "say"]);
+    expect(kinds(run.advance(facts()))).toEqual(["passed"]);
+  });
+
+  it("Rope Drop: not without Pam", () => {
+    const run = new MissionRun(load("pam_1"));
+    run.start(facts());
+    run.advance(facts());
+    run.advance(facts(), 1);
+    const gate = { x: -1571, y: -3851 + 14 };
+    run.update(
+      0.1,
+      facts({
+        players: [{ x: 0, y: 0, car: "van", air: 0 }],
+        cars: { van: { x: 0, y: 0, wrecked: false, stopped: false } },
+      }),
+    );
+    const cs = run.update(
+      0.1,
+      facts({
+        players: [{ ...gate, car: "van", air: 0 }],
+        cars: { van: { ...gate, wrecked: false, stopped: false } },
+        npcs: pamAt(218, 802),
+      }),
+    );
+    expect(cs).toEqual([]);
+    expect(run.state).toBe("running");
+  });
+
+  it("Blackout Dates: the loud way smashes the toll gates, then the police", () => {
+    const run = new MissionRun(load("pam_3"));
+    run.start(facts());
+    run.advance(facts());
+    let cs = run.advance(facts(), 1); // "The other way."
+    expect(kinds(cs)).toEqual(["spawnCar", "spawnNpcs", "scenery", "say"]);
+    cs = run.advance(facts());
+    expect(kinds(cs)).toEqual(["objective"]);
+    const van = (x: number, y: number, speed: number, stars = 0) =>
+      facts({
+        players: [{ x, y, car: "van", air: 0 }],
+        cars: { van: { x, y, wrecked: false, stopped: false, speed } },
+        npcs: pamAt(x, y),
+        stars,
+      });
+    run.update(0.1, van(0, 0, 0));
+    // the toll plaza (park_lot dx 0, dy 38: the test map has no rotations)
+    cs = run.update(0.1, van(-1408, -3680 + 38, 20));
+    expect(kinds(cs)).toEqual(["wanted", "objective"]);
+    cs = run.update(0.1, van(-1571, -3851 + 6, 4, 2));
+    expect(kinds(cs)).toEqual(["stow", "say"]);
+    cs = run.advance(facts({ stars: 2 }));
+    expect(kinds(cs)).toEqual(["objective"]);
+    run.update(0.1, facts({ stars: 2 }));
+    expect(kinds(run.update(0.1, facts({ stars: 0 })))).toEqual(["say"]);
+    expect(kinds(run.advance(facts()))).toEqual(["passed"]);
+  });
+
+  it("Blackout Dates: the quiet way fails if a guard sees you", () => {
+    const run = new MissionRun(load("pam_3"));
+    run.start(facts());
+    run.advance(facts());
+    let cs = run.advance(facts(), 0);
+    expect(kinds(cs)).toEqual(["spawnCar", "spawnNpcs", "say"]);
+    run.advance(facts()); // enter the van
+    const back = { x: -1715, y: -4463 + 112 };
+    const inVan = facts({
+      players: [{ ...back, car: "van", air: 0 }],
+      cars: { van: { ...back, wrecked: false, stopped: false } },
+      npcs: pamAt(back.x, back.y),
+    });
+    run.update(0.1, inVan);
+    cs = run.update(0.1, inVan);
+    expect(kinds(cs)).toEqual([
+      "spawnNpcs",
+      "spawnNpcs",
+      "spawnNpcs",
+      "spawnNpcs",
+      "objective",
+    ]);
+    // a guard right in front of you
+    cs = run.update(
+      0.1,
+      facts({
+        players: [{ x: 0, y: 0, car: null, air: 0 }],
+        npcs: { guards: [{ x: 0, y: -8, h: Math.PI / 2 }] },
+      }),
+    );
+    expect(kinds(cs)).toEqual(["failed"]);
+  });
+});
+
+describe("Brenda's mechanics: notices, mowing, a branch's headline", () => {
+  const def = (steps: MissionDef["steps"]): MissionDef => ({
+    id: "t",
+    giver: "t",
+    chain: "t",
+    order: 1,
+    title: "T",
+    blurb: "",
+    reward: { money: 10, headline: "Default" },
+    steps,
+  });
+  const me = (x: number, y: number, more: Partial<Facts> = {}) =>
+    facts({ players: [{ x, y, car: null, air: 0 }], ...more });
+
+  it("dropping: every spot is shown, the ones done stay put", () => {
+    const run = new MissionRun(
+      def([
+        {
+          k: "collect",
+          text: "Tape them",
+          at: [
+            { x: 10, y: 0, h: 1 },
+            { x: 20, y: 0, h: 2 },
+          ],
+          radius: 1.5,
+          prop: "notice",
+          drop: true,
+        },
+        { k: "end" },
+      ]),
+    );
+    run.start(me(0, 0));
+    const place = (p: Place) => ("poi" in p ? { x: 0, y: 0 } : p);
+    expect(run.props(place)).toEqual([
+      { x: 10, y: 0, h: 1, prop: "notice", placed: false },
+      { x: 20, y: 0, h: 2, prop: "notice", placed: false },
+    ]);
+    // the count goes up once (no new objective every frame after)
+    expect(kinds(run.update(0.1, me(10, 0)))).toEqual(["objective"]);
+    expect(run.update(0.1, me(10, 0))).toEqual([]);
+    expect(run.props(place).map((p) => p.placed)).toEqual([true, false]);
+    expect(kinds(run.update(0.1, me(20, 0)))).toEqual(["passed"]);
+  });
+
+  it("what's been put down stays put through the next steps", () => {
+    const run = new MissionRun(
+      def([
+        {
+          k: "collect",
+          text: "Plant them",
+          at: [{ x: 10, y: 0 }],
+          prop: "flamingo",
+          drop: true,
+        },
+        { k: "goto", text: "Away", at: { x: 100, y: 0 } },
+        { k: "talk", lines: [{ who: "R", say: "Look at them." }] },
+        { k: "end" },
+      ]),
+    );
+    const place = (p: Place) => ("poi" in p ? { x: 0, y: 0 } : p);
+    run.start(me(0, 0));
+    run.update(0.1, me(10, 0));
+    const planted = [{ x: 10, y: 0, prop: "flamingo", placed: true }];
+    expect(run.props(place)).toEqual(planted); // on the way
+    run.update(0.1, me(100, 0));
+    expect(run.state).toBe("talking");
+    expect(run.props(place)).toEqual(planted); // and while they talk
+  });
+
+  it("dropping unseen: the watch spots you and it fails", () => {
+    const run = new MissionRun(
+      def([
+        {
+          k: "collect",
+          text: "Tape them",
+          at: [{ x: 10, y: 0 }],
+          prop: "notice",
+          drop: true,
+          avoid: { group: "watch", radius: 3, sight: 11, failText: "Seen." },
+        },
+        { k: "end" },
+      ]),
+    );
+    run.start(me(0, 0));
+    const watch = { watch: [{ x: 0, y: 8, h: -Math.PI / 2 }] };
+    expect(run.update(0.1, me(-20, 0, { npcs: watch }))).toEqual([]);
+    expect(run.update(0.1, me(0, 1, { npcs: watch }))).toEqual([
+      { c: "failed", why: "Seen." },
+    ]);
+  });
+
+  it("mowing: only the cells the mower passes over, and only on the mower", () => {
+    const lawn: MissionDef["steps"][number] = {
+      k: "mow",
+      text: "Mow it",
+      at: { x: 0, y: 0 },
+      w: 10,
+      d: 5,
+      need: 0.8,
+      car: "mower",
+    };
+    const run = new MissionRun(def([lawn, { k: "end" }]));
+    const g = mowGrid({ w: 10, d: 5 });
+    const on = (x: number, y: number, car: string | null = "mower") =>
+      facts({
+        players: [{ x, y, car, air: 0 }],
+        cars: { mower: { x, y, wrecked: false, stopped: false } },
+      });
+    run.start(on(-20, 0));
+    // walking over it doesn't count
+    expect(run.update(0.1, on(0, 0, null))).toEqual([]);
+    expect(run.mown!.reduce((a, b) => a + b, 0)).toBe(0);
+    // one pass down the middle cuts a strip
+    let out: Command[] = [];
+    for (let x = -5; x <= 5; x += 0.5) out = run.update(0.1, on(x, 0));
+    const cut = run.mown!.reduce((a, b) => a + b, 0);
+    expect(cut).toBeGreaterThan(g.cols);
+    expect(cut).toBeLessThan(g.cols * g.rows * 0.8);
+    expect(run.state).toBe("running");
+    void out;
+    // back and forth till it's done
+    let passed = false;
+    for (const y of [-2, -1, 1, 2])
+      for (let x = -5; x <= 5; x += 0.5)
+        if (run.update(0.1, on(x, y)).some((c) => c.c === "passed"))
+          passed = true;
+    expect(passed).toBe(true);
+  });
+
+  it("a mow step's lawn is turned with its landmark", () => {
+    const run = new MissionRun(
+      def([
+        {
+          k: "mow",
+          text: "Mow it",
+          at: { poi: "lawn_42", dx: 0, dy: 0 },
+          w: 10,
+          d: 4,
+          need: 0.9,
+        },
+        { k: "end" },
+      ]),
+    );
+    // the test map has no rotations: turn it a quarter by hand
+    const f = (x: number, y: number) =>
+      facts({
+        players: [{ x, y, car: null, air: 0 }],
+        rot: () => Math.PI / 2,
+      });
+    run.start(f(0, 0));
+    // along its width is along y now
+    for (let y = -5; y <= 5; y += 0.5) run.update(0.1, f(585, -516 + y));
+    // a whole row's worth (were it still across, it'd be a couple of cells)
+    const along = run.mown!.reduce((a, b) => a + b, 0);
+    expect(along).toBeGreaterThanOrEqual(mowGrid({ w: 10, d: 4 }).cols);
+    expect(
+      run.lawn({ place: f(0, 0).place, rot: () => Math.PI / 2 })?.rot,
+    ).toBe(Math.PI / 2);
+  });
+
+  it("a branch can end with a headline of its own", () => {
+    const run = new MissionRun(
+      def([
+        {
+          k: "talk",
+          lines: [{ who: "B", say: "?" }],
+          choices: [{ text: "a" }, { text: "b", goto: "b" }],
+        },
+        { k: "end" },
+        { k: "end", label: "b", headline: "Branch B" },
+      ]),
+    );
+    run.start(facts());
+    expect(run.advance(facts(), 1)).toEqual([
+      { c: "passed", money: 10, headline: "Branch B" },
+    ]);
+    const run2 = new MissionRun(run.def);
+    run2.start(facts());
+    expect(run2.advance(facts(), 0)).toEqual([
+      { c: "passed", money: 10, headline: "Default" },
+    ]);
+  });
+});
+
+describe("Brenda", () => {
+  it("Notices: ten doors, a notice on each, and back to Brenda", () => {
+    const run = new MissionRun(load("brenda_1"));
+    run.start(facts());
+    run.advance(facts());
+    let cs = run.advance(facts(), 1); // "Ten doors. Got it."
+    expect(kinds(cs)).toEqual([
+      "spawnNpcs",
+      "spawnNpcs",
+      "spawnNpcs",
+      "spawnNpcs",
+      "objective",
+    ]);
+    const doors = run.props((p) => ("poi" in p ? { x: 0, y: 0 } : p));
+    expect(doors).toHaveLength(10);
+    expect(doors.every((d) => d.prop === "notice" && d.placed === false)).toBe(
+      true,
+    );
+    // nobody watching: tape them all
+    for (const d of doors)
+      cs = run.update(
+        0.1,
+        facts({ players: [{ x: d.x, y: d.y, car: null, air: 0 }] }),
+      );
+    expect(kinds(cs)).toEqual(["objective"]); // now report back
+    const b = { x: 467 + 5, y: -569 + 7 };
+    cs = run.update(0.1, facts({ players: [{ ...b, car: null, air: 0 }] }));
+    expect(kinds(cs)).toEqual(["say"]);
+    expect(kinds(run.advance(facts()))).toEqual(["passed"]);
+  });
+
+  it("Three Inches Over: the mower, the lawn, mown", () => {
+    const run = new MissionRun(load("brenda_2"));
+    run.start(facts());
+    let cs = run.advance(facts());
+    expect(kinds(cs)).toEqual(["spawnCar", "scenery", "objective"]);
+    const at = { x: 585, y: -516 + 6 };
+    const on = (x: number, y: number) =>
+      facts({
+        players: [{ x, y, car: "mower", air: 0 }],
+        cars: { mower: { x, y, wrecked: false, stopped: false } },
+      });
+    run.update(0.1, on(at.x, at.y + 40));
+    // up and down the lawn (the test map isn't turned: rows run along y)
+    let passed = false;
+    for (let y = -10; y <= 10 && !passed; y += 1.6)
+      for (let x = -14; x <= 14 && !passed; x += 0.8) {
+        cs = run.update(0.05, on(at.x + x, at.y + y));
+        if (cs.some((c) => c.c === "say")) passed = true;
+      }
+    expect(passed).toBe(true);
+  });
+
+  it("The Flamingo War: each side has its own ending", () => {
+    for (const side of [0, 1]) {
+      const run = new MissionRun(load("brenda_3"));
+      run.start(facts());
+      run.advance(facts());
+      run.advance(facts());
+      const cs = run.advance(facts(), side);
+      const spots = run.props((p) =>
+        "poi" in p
+          ? {
+              x: (p.poi === "lawn_42" ? 585 : 467) + (p.dx ?? 0),
+              y: (p.poi === "lawn_42" ? -516 : -569) + (p.dy ?? 0),
+            }
+          : p,
+      );
+      if (side === 0) {
+        expect(kinds(cs)).toEqual(["spawnNpcs", "objective"]);
+        expect(spots.every((s) => s.placed === undefined)).toBe(true);
+      } else {
+        expect(kinds(cs)).toEqual(["spawnNpcs", "say"]);
+        run.advance(facts());
+        const plant = run.props((p) =>
+          "poi" in p ? { x: 467 + (p.dx ?? 0), y: -569 + (p.dy ?? 0) } : p,
+        );
+        expect(plant.every((s) => s.placed === false)).toBe(true);
+      }
+    }
   });
 });

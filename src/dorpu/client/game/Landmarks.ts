@@ -1069,6 +1069,302 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
         });
         break;
       }
+      case "fanhouse": {
+        // Pass-Holder Pam's: a house painted the park's pink, a giant
+        // inflatable flamingo nodding in the yard, the park's flag, a
+        // countdown sign that always says zero, a picket fence
+        const lawn = new THREE.MeshStandardMaterial({
+          color: 0x6f9e44,
+          roughness: 1,
+        });
+        const stucco = new THREE.MeshStandardMaterial({
+          color: 0xf7b8d2,
+          roughness: 0.9,
+        });
+        const blow = new THREE.MeshStandardMaterial({
+          color: 0xff7fb0,
+          roughness: 0.35,
+        });
+        mats.push(lawn, stucco, blow);
+        box(g, lawn, W, 0.08, D);
+        const hz = -D / 2 + 6;
+        box(g, stucco, 15, 3.4, 9, 0, 0, hz);
+        const roof = mesh(new THREE.ConeGeometry(10.2, 2.6, 4, 1), M.teal, g);
+        roof.rotation.y = Math.PI / 4;
+        roof.scale.set(1.05, 1, 0.65);
+        roof.position.set(0, 3.4 + 1.3, hz);
+        box(g, M.white, 1.2, 2.2, 0.2, 0, 0, hz + 4.55);
+        for (const x of [-4.5, 4.5])
+          box(g, M.glass, 2.2, 1.3, 0.2, x, 1.1, hz + 4.55);
+        signBoard(
+          g,
+          "PIN TRADING · NO LOWBALLS",
+          2.6,
+          0.45,
+          -4.5,
+          2.05,
+          hz + 4.68,
+          0,
+          {
+            bg: "#ffffff",
+            fg: "#d0357a",
+          },
+        );
+        // the inflatable: a fat pink flamingo three times your height,
+        // nodding in the breeze
+        const fl = new THREE.Group();
+        fl.position.set(6.5, 0, 4.5);
+        g.add(fl);
+        const nod = new THREE.Group();
+        fl.add(nod);
+        const fb = mesh(new THREE.SphereGeometry(1.1, 16, 12), blow, nod);
+        fb.scale.set(1.4, 1, 1);
+        fb.position.y = 2.4;
+        const fneck = mesh(
+          new THREE.TorusGeometry(0.8, 0.28, 8, 16, Math.PI * 1.15),
+          blow,
+          nod,
+        );
+        fneck.position.set(1.1, 3.4, 0);
+        const fhead = mesh(new THREE.SphereGeometry(0.45, 12, 10), blow, nod);
+        fhead.position.set(1.85, 4.2, 0);
+        const fbeak = mesh(new THREE.ConeGeometry(0.18, 0.7, 8), M.dark, nod);
+        fbeak.position.set(2.35, 4.05, 0);
+        fbeak.rotation.z = -2.1;
+        for (const lz of [-0.3, 0.3])
+          cyl(fl, blow, 0.09, 0.09, 1.5, 0, 0, lz, 6);
+        animated.push((c) => {
+          nod.rotation.z = Math.sin(c * 1.3) * 0.08;
+          nod.rotation.x = Math.sin(c * 0.9 + 1) * 0.05;
+        });
+        // the flag, the countdown
+        cyl(g, M.steel, 0.06, 0.08, 7, -11.5, 0, 9, 6);
+        signBoard(g, "WONDERWHELM", 3.6, 1.2, -9.6, 6.2, 9, 0, {
+          bg: "#f27aa8",
+          fg: "#ffffff",
+        });
+        cyl(g, M.wood, 0.07, 0.07, 1.6, -3.4, 0, D / 2 - 2.2, 5);
+        cyl(g, M.wood, 0.07, 0.07, 1.6, -1.2, 0, D / 2 - 2.2, 5);
+        signBoard(
+          g,
+          "DAYS UNTIL NEXT VISIT: 0",
+          2.6,
+          0.8,
+          -2.3,
+          1.6,
+          D / 2 - 2.1,
+          0,
+          {
+            bg: "#3fb8b0",
+            fg: "#ffffff",
+          },
+        );
+        // the picket fence across the front, a gap for the path
+        for (let x = -W / 2 + 0.5; x < W / 2; x += 0.6) {
+          if (Math.abs(x) < 1.4) continue;
+          const pk = box(g, M.white, 0.12, 0.95, 0.06, x, 0, D / 2 - 0.5);
+          pk.castShadow = false;
+        }
+        // a rail along each side of the gap
+        const rw = W / 2 - 1.9;
+        for (const sx of [-1, 1])
+          box(
+            g,
+            M.white,
+            rw,
+            0.08,
+            0.05,
+            sx * (1.4 + rw / 2),
+            0.7,
+            D / 2 - 0.5,
+          );
+        break;
+      }
+      case "hoa": {
+        // Brenda's: a two-storey house in Approved Palette Beige, a lawn
+        // mown in perfect stripes, hedges squared to the inch, and the
+        // community's stone entry sign on the corner
+        const lawnA = new THREE.MeshStandardMaterial({
+          color: 0x5f9a3a,
+          roughness: 1,
+        });
+        const lawnB = new THREE.MeshStandardMaterial({
+          color: 0x76b04a,
+          roughness: 1,
+        });
+        const beige = new THREE.MeshStandardMaterial({
+          color: 0xe9dcc0,
+          roughness: 0.9,
+        });
+        const stone = new THREE.MeshStandardMaterial({
+          color: 0xc9bfa8,
+          roughness: 1,
+        });
+        const hedge = new THREE.MeshStandardMaterial({
+          color: 0x3f6f2c,
+          roughness: 1,
+        });
+        mats.push(lawnA, lawnB, beige, stone, hedge);
+        // the stripes, across the front
+        const sw = W / 8;
+        for (let k = 0; k < 8; k++) {
+          const st = box(
+            g,
+            k % 2 ? lawnA : lawnB,
+            sw,
+            0.08,
+            D,
+            -W / 2 + sw * (k + 0.5),
+            0,
+            0,
+          );
+          st.castShadow = false;
+        }
+        const hz = -D / 2 + 7;
+        box(g, beige, 16, 6.2, 10, 0, 0, hz);
+        const roof = mesh(new THREE.ConeGeometry(11, 2.8, 4, 1), M.rock, g);
+        roof.rotation.y = Math.PI / 4;
+        roof.scale.set(1.05, 1, 0.68);
+        roof.position.set(0, 6.2 + 1.4, hz);
+        box(g, M.white, 1.3, 2.3, 0.2, 0, 0, hz + 5.05);
+        for (const x of [-5, 5])
+          for (const y of [1.0, 3.9])
+            box(g, M.glass, 2, 1.3, 0.2, x, y, hz + 5.05);
+        signBoard(
+          g,
+          "HOA OFFICE · BY APPOINTMENT · NO EXCEPTIONS",
+          3.4,
+          0.4,
+          0,
+          2.6,
+          hz + 5.17,
+          0,
+          {
+            bg: "#ffffff",
+            fg: "#2f3b6a",
+          },
+        );
+        // hedges, squared
+        for (const x of [-W / 2 + 2, W / 2 - 2])
+          box(g, hedge, 1.2, 1.1, D - 6, x, 0, 1);
+        box(g, hedge, 12, 0.9, 1, -2, 0, hz + 6.2);
+        // the entry sign on its stone wall at the front corner
+        const ex = -W / 2 + 6;
+        const ez = D / 2 - 2.5;
+        box(g, stone, 9, 1.6, 0.9, ex, 0, ez);
+        box(g, stone, 9.4, 0.25, 1.1, ex, 1.6, ez);
+        signBoard(
+          g,
+          "LAKESIDE POINTE PRESERVE ESTATES",
+          8,
+          0.7,
+          ex,
+          1.05,
+          ez + 0.47,
+          0,
+          {
+            bg: "#2f3b6a",
+            fg: "#f2e6c4",
+          },
+        );
+        signBoard(
+          g,
+          "A DEED-RESTRICTED COMMUNITY",
+          5,
+          0.32,
+          ex,
+          0.5,
+          ez + 0.47,
+          0,
+          {
+            bg: "#c9bfa8",
+            fg: "#2f3b6a",
+          },
+        );
+        for (const x of [ex - 4.2, ex + 4.2])
+          cyl(g, M.yellow, 0.18, 0.18, 0.4, x, 1.85, ez, 8);
+        // a flag, of course
+        cyl(g, M.steel, 0.06, 0.08, 7, W / 2 - 4, 0, D / 2 - 3, 6);
+        signBoard(g, "LPPE HOA", 2.6, 1, W / 2 - 5.4, 6.2, D / 2 - 3, 0, {
+          bg: "#2f3b6a",
+          fg: "#ffffff",
+        });
+        break;
+      }
+      case "overgrown": {
+        // number 42: Gary's. A bungalow, a lawn that's three inches over
+        // (darker, weedy), a recliner on the porch, a boat for sale, the
+        // mailbox, and his opinion of the HOA
+        const lawn = new THREE.MeshStandardMaterial({
+          color: 0x58803a,
+          roughness: 1,
+        });
+        const weed = new THREE.MeshStandardMaterial({
+          color: 0x6e8f2e,
+          roughness: 1,
+        });
+        const siding = new THREE.MeshStandardMaterial({
+          color: 0xcfd8c4,
+          roughness: 0.9,
+        });
+        mats.push(lawn, weed, siding);
+        box(g, lawn, W, 0.08, D);
+        const hz = -D / 2 + 6;
+        box(g, siding, 15, 3.4, 9, 0, 0, hz);
+        const roof = mesh(new THREE.ConeGeometry(10.2, 2.4, 4, 1), M.dark, g);
+        roof.rotation.y = Math.PI / 4;
+        roof.scale.set(1.05, 1, 0.65);
+        roof.position.set(0, 3.4 + 1.2, hz);
+        box(g, M.wood, 1.2, 2.2, 0.2, 0, 0, hz + 4.55);
+        for (const x of [-4.5, 4.5])
+          box(g, M.glass, 2.2, 1.3, 0.2, x, 1.1, hz + 4.55);
+        // the recliner on the porch
+        box(g, M.brick, 1.1, 0.5, 1.0, 3, 0.1, hz + 5.6);
+        const rb = box(g, M.brick, 1.1, 0.9, 0.3, 3, 0.5, hz + 5.15);
+        rb.rotation.x = -0.35;
+        // weeds round the edges (the lawn itself waits for the mower)
+        for (let k = 0; k < 18; k++) {
+          const a = (k / 18) * Math.PI * 2;
+          const x = Math.cos(a) * (W / 2 - 1.2);
+          const z = Math.sin(a) * (D / 2 - 1.2);
+          if (z < hz + 6) continue;
+          const t = mesh(new THREE.ConeGeometry(0.35, 0.8, 5), weed, g);
+          t.position.set(x, 0.4, z);
+        }
+        // the boat on its trailer, for sale
+        const bx = W / 2 - 4;
+        const bz = hz + 2;
+        box(g, M.white, 2, 0.9, 5.5, bx, 0.5, bz);
+        box(g, M.steel, 1.6, 0.15, 5.8, bx, 0.3, bz);
+        signBoard(g, "FOR SALE $500 OBO", 1.8, 0.5, bx, 1.05, bz + 2.8, 0, {
+          bg: "#ffffff",
+          fg: "#c0392b",
+        });
+        // the mailbox, the sign
+        cyl(g, M.wood, 0.06, 0.06, 1.1, -W / 2 + 2, 0, D / 2 - 0.6, 5);
+        box(g, M.dark, 0.3, 0.3, 0.55, -W / 2 + 2, 1.1, D / 2 - 0.6);
+        signBoard(g, "42", 0.3, 0.22, -W / 2 + 2, 1.25, D / 2 - 0.3, 0, {
+          bg: "#ffffff",
+          fg: "#1b1030",
+        });
+        cyl(g, M.wood, 0.05, 0.05, 1.3, W / 2 - 2.6, 0, D / 2 - 1, 4);
+        cyl(g, M.wood, 0.05, 0.05, 1.3, W / 2 - 1.2, 0, D / 2 - 1, 4);
+        signBoard(
+          g,
+          "NO SOLICITING · NO HOA",
+          2,
+          0.5,
+          W / 2 - 1.9,
+          1.15,
+          D / 2 - 0.95,
+          0,
+          {
+            bg: "#ffffff",
+            fg: "#c0392b",
+          },
+        );
+        break;
+      }
       case "market": {
         // a Grove Market: the store across the back (a glass front under a
         // canopy, the sign), the car park in front with its lines, a cart
@@ -1685,6 +1981,44 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
           const q = curve.getPoint(i / 48);
           cyl(g, M.steel, 0.25, 0.3, q.y, q.x, 0, q.z, 5);
         }
+        // the show building behind the track, on the park's outer side:
+        // beige, windowless, with the cast members' door into the tunnels
+        const beige = new THREE.MeshStandardMaterial({
+          color: 0xd9ccb0,
+          roughness: 0.95,
+        });
+        mats.push(beige);
+        const bz = D / 2 + 14;
+        box(g, beige, 34, 9, 12, 0, 0, bz);
+        box(g, M.concrete, 35, 0.4, 13, 0, 9, bz);
+        const dz = bz + 6.02;
+        box(g, M.dark, 1.5, 2.5, 0.1, 0, 0, dz);
+        box(g, M.steel, 0.12, 0.12, 0.1, 0.5, 1.2, dz + 0.06);
+        signBoard(g, "CAST MEMBERS ONLY", 3.6, 0.55, 0, 2.95, dz + 0.02, 0, {
+          bg: "#ffffff",
+          fg: "#b0352a",
+        });
+        signBoard(g, "THE UNDERWHELM", 6, 0.9, 0, 4.2, dz + 0.02, 0, {
+          bg: "#3fb8b0",
+          fg: "#ffffff",
+        });
+        signBoard(
+          g,
+          "SMILE! YOU'RE ON STAGE IN 50 FT",
+          4.6,
+          0.5,
+          8,
+          2.2,
+          dz + 0.02,
+          0,
+          { bg: "#f27aa8", fg: "#ffffff" },
+        );
+        // dumpsters, pallets, a lamp over the door
+        for (const x of [-11, -7.6])
+          box(g, M.teal, 3, 1.5, 1.8, x, 0, dz + 1.1);
+        for (let k = 0; k < 4; k++)
+          box(g, M.wood, 1.2, 0.14, 1.2, 12, k * 0.15, dz + 1.2);
+        box(g, M.dark, 0.6, 0.12, 0.4, 0, 3.4, dz + 0.2);
         const car = mesh(new THREE.BoxGeometry(5, 1.4, 2), M.yellow, g);
         animated.push((c) => {
           const t = (c * 0.04) % 1;
@@ -1710,6 +2044,29 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
       }
       case "parking": {
         box(g, M.asphalt, W, 0.06, D);
+        // the toll plaza at the entrance: four islands with booths, three
+        // lanes, a canopy with the prices on it
+        const tz = D / 2 - 3;
+        for (const x of [-9, -3, 3, 9]) {
+          box(g, M.concrete, 1.4, 0.2, 5, x, 0, tz);
+          box(g, M.white, 1.2, 2.3, 1.8, x, 0.2, tz - 0.6);
+          box(g, M.glass, 1.24, 0.9, 1.2, x, 1.25, tz - 0.6);
+          cyl(g, M.yellow, 0.12, 0.12, 1, x, 0.2, tz + 2.2, 8);
+        }
+        box(g, M.pink, 22, 0.5, 5.6, 0, 4.6, tz);
+        for (const x of [-9, 9])
+          cyl(g, M.white, 0.2, 0.2, 4.4, x, 0.2, tz + 2, 8);
+        signBoard(
+          g,
+          "PARKING $35 · PREFERRED $60 · PREFERRED PLUS $95",
+          20,
+          0.9,
+          0,
+          5.35,
+          tz + 2.82,
+          0,
+          { bg: "#ffffff", fg: "#d0357a" },
+        );
         signBoard(g, "PARKING: ZONE DESPAIR", 16, 2.2, W / 2 - 8, 4, D / 2, 0, {
           bg: "#3fb8b0",
           fg: "#ffffff",

@@ -1,0 +1,120 @@
+{
+  "id": "brenda_2",
+  "giver": "brenda",
+  "chain": "brenda",
+  "order": 2,
+  "title": "Three Inches Over",
+  "blurb": "The lawn at number 42 is three inches over regulation height. The inspection is at noon. Brenda has a riding mower and no sense of boundaries.",
+  "reward": {
+    "money": 950,
+    "headline": "Florida Man Mows Neighbour's Lawn at HOA's Insistence; Neighbour Was Home, Watching, Eating Cereal"
+  },
+  "steps": [
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Brenda",
+          "say": "Number forty-two. Gary. His lawn is three inches over. THREE. The bylaws say four inches maximum and his is seven. I measured. Twice. With a ruler I keep for this."
+        },
+        {
+          "who": "Brenda",
+          "say": "The county inspection is in two minutes and I will not have this community embarrassed by Gary's fescue."
+        },
+        {
+          "who": "Brenda",
+          "say": "My mower's at the curb. Mow that lawn. All of it. Mind his gnomes, he names them."
+        }
+      ]
+    },
+    {
+      "k": "spawnCar",
+      "id": "mower",
+      "model": 10,
+      "color": 12597547,
+      "at": {
+        "poi": "lawn_42",
+        "dx": -12,
+        "dy": 19
+      },
+      "heading": -1.5708
+    },
+    {
+      "k": "scenery",
+      "items": [
+        {
+          "prop": "gnome",
+          "at": {
+            "poi": "lawn_42",
+            "dx": -8,
+            "dy": 3
+          },
+          "heading": 1.2
+        },
+        {
+          "prop": "gnome",
+          "at": {
+            "poi": "lawn_42",
+            "dx": 6,
+            "dy": 9
+          },
+          "heading": -2.0
+        },
+        {
+          "prop": "gnome",
+          "at": {
+            "poi": "lawn_42",
+            "dx": 10,
+            "dy": 1
+          },
+          "heading": 2.6
+        }
+      ]
+    },
+    {
+      "k": "enter",
+      "text": "Get on Brenda's riding mower",
+      "car": "mower"
+    },
+    {
+      "k": "mow",
+      "text": "Mow Gary's lawn",
+      "at": {
+        "poi": "lawn_42",
+        "dx": 0,
+        "dy": 6
+      },
+      "w": 28,
+      "d": 20,
+      "need": 0.85,
+      "car": "mower",
+      "timer": 120,
+      "failText": "The inspector got there first. She measured. Gary got a fine and Brenda got a migraine."
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Gary (from his window)",
+          "say": "...Morning, Brenda."
+        }
+      ]
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Brenda",
+          "say": "Morning, Gary. Lovely lawn. Four inches. Regulation. You're welcome."
+        },
+        {
+          "who": "Brenda",
+          "say": "And you: that was very satisfying to watch. I've put a little something in your account. Don't tell Gary it came out of his dues."
+        }
+      ]
+    },
+    {
+      "k": "end"
+    }
+  ]
+}

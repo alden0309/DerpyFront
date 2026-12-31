@@ -1,0 +1,350 @@
+{
+  "id": "pam_3",
+  "giver": "pam",
+  "chain": "pam",
+  "order": 3,
+  "title": "Blackout Dates",
+  "blurb": "It's a blackout weekend and Pam's pass won't scan. Pam does not accept this. Pam has a laminated plan.",
+  "reward": {
+    "money": 1400,
+    "headline": "Florida Woman Gets Into Theme Park on Blackout Weekend; Park Calls It 'A Breach,' She Calls It 'A Visit'"
+  },
+  "steps": [
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Pam",
+          "say": "Blackout dates. BLACKOUT DATES. Nine years of Platinum Plus and they black me out on Fireworks Weekend? I paid for the plus! Where is my plus?"
+        },
+        {
+          "who": "Pam",
+          "say": "I'm going in. You're taking me. We can do it quietly: there's a cast members' door behind the Sunburn Coaster, and the tunnels go right under the park."
+        },
+        {
+          "who": "Pam",
+          "say": "Or we can do it the other way. The other way is my van, the parking toll gates, and the turnstiles. I've thought about the other way a lot. It's laminated."
+        }
+      ]
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Pam",
+          "say": "Your call. I'm good either way. I'm great the other way."
+        }
+      ],
+      "choices": [
+        {
+          "text": "The quiet way. Through the tunnels.",
+          "set": {
+            "loud": 0
+          }
+        },
+        {
+          "text": "The other way. Floor it.",
+          "set": {
+            "loud": 1
+          }
+        }
+      ]
+    },
+    {
+      "k": "if",
+      "flag": "loud",
+      "is": 1,
+      "then": "loud"
+    },
+    {
+      "k": "spawnCar",
+      "id": "van",
+      "model": 3,
+      "color": 11898098,
+      "at": {
+        "poi": "pam_house",
+        "dx": -9.5,
+        "dy": 7
+      },
+      "heading": -1.5708
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "pam",
+      "kind": "giver",
+      "as": "pam",
+      "count": 1,
+      "at": {
+        "poi": "pam_house",
+        "dx": 2.2,
+        "dy": 6.5
+      },
+      "spread": 0.3
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Pam",
+          "say": "The quiet way. Smart. Security walks a beat out back. Stay out of their sight: the red bits on the ground. And don't walk right past one; they can hear, too. Mostly."
+        }
+      ]
+    },
+    {
+      "k": "enter",
+      "text": "Get in Pam's van",
+      "car": "van"
+    },
+    {
+      "k": "goto",
+      "text": "Drive round to the back of the park",
+      "at": {
+        "poi": "coaster",
+        "dx": 0,
+        "dy": 112
+      },
+      "radius": 14,
+      "car": "van",
+      "with": {
+        "group": "pam",
+        "count": 1
+      }
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "guards",
+      "kind": "guard",
+      "count": 1,
+      "at": {
+        "poi": "coaster",
+        "dx": -15,
+        "dy": 61
+      },
+      "patrol": {
+        "poi": "coaster",
+        "dx": 15,
+        "dy": 61
+      },
+      "spread": 0.3
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "guards",
+      "kind": "guard",
+      "count": 1,
+      "at": {
+        "poi": "coaster",
+        "dx": 0,
+        "dy": 76
+      },
+      "patrol": {
+        "poi": "coaster",
+        "dx": 0,
+        "dy": 92
+      },
+      "spread": 0.3
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "guards",
+      "kind": "guard",
+      "count": 1,
+      "at": {
+        "poi": "coaster",
+        "dx": 26,
+        "dy": 70
+      },
+      "patrol": {
+        "poi": "coaster",
+        "dx": 26,
+        "dy": 96
+      },
+      "spread": 0.3
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "guards",
+      "kind": "guard",
+      "count": 1,
+      "at": {
+        "poi": "coaster",
+        "dx": -26,
+        "dy": 96
+      },
+      "patrol": {
+        "poi": "coaster",
+        "dx": -26,
+        "dy": 70
+      },
+      "spread": 0.3
+    },
+    {
+      "k": "goto",
+      "text": "Sneak Pam to the cast members' door (keep out of the red)",
+      "at": {
+        "poi": "coaster",
+        "dx": 0,
+        "dy": 51.6
+      },
+      "radius": 2.6,
+      "with": {
+        "group": "pam",
+        "count": 1,
+        "stow": true
+      },
+      "avoid": {
+        "group": "guards",
+        "radius": 3.5,
+        "sight": 12,
+        "failText": "Spotted! Security is walking Pam back to her van. She's crying into her lanyard."
+      }
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Pam (from the door)",
+          "say": "We're in. Oh my gosh. The Underwhelm. It smells like churros and fear. I love it."
+        },
+        {
+          "who": "Pam (from the door)",
+          "say": "Go, before somebody asks you to smile. Money's in your account. And you get a pin: Tunnel Rat, limited edition. I just made it up. It's yours."
+        }
+      ]
+    },
+    {
+      "k": "end"
+    },
+    {
+      "k": "spawnCar",
+      "id": "van",
+      "model": 3,
+      "color": 11898098,
+      "at": {
+        "poi": "pam_house",
+        "dx": -9.5,
+        "dy": 7
+      },
+      "heading": -1.5708,
+      "label": "loud"
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "pam",
+      "kind": "giver",
+      "as": "pam",
+      "count": 1,
+      "at": {
+        "poi": "pam_house",
+        "dx": 2.2,
+        "dy": 6.5
+      },
+      "spread": 0.3
+    },
+    {
+      "k": "scenery",
+      "items": [
+        {
+          "prop": "arm",
+          "at": {
+            "poi": "park_lot",
+            "dx": -9,
+            "dy": 39.5
+          }
+        },
+        {
+          "prop": "arm",
+          "at": {
+            "poi": "park_lot",
+            "dx": -3,
+            "dy": 39.5
+          }
+        },
+        {
+          "prop": "arm",
+          "at": {
+            "poi": "park_lot",
+            "dx": 3,
+            "dy": 39.5
+          }
+        }
+      ]
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Pam",
+          "say": "YES. Okay. Seatbelt. The toll arms are down for the blackout, so we're going through them. Don't slow down. They're mostly balsa. I asked."
+        }
+      ]
+    },
+    {
+      "k": "enter",
+      "text": "Get in Pam's van",
+      "car": "van"
+    },
+    {
+      "k": "goto",
+      "text": "Smash through the parking toll gates",
+      "at": {
+        "poi": "park_lot",
+        "dx": 0,
+        "dy": 38
+      },
+      "radius": 8,
+      "car": "van",
+      "minSpeed": 15,
+      "with": {
+        "group": "pam",
+        "count": 1
+      }
+    },
+    {
+      "k": "wanted",
+      "stars": 2
+    },
+    {
+      "k": "goto",
+      "text": "Get Pam to the turnstiles!",
+      "at": {
+        "poi": "park_gate",
+        "dx": 0,
+        "dy": 6
+      },
+      "radius": 9,
+      "car": "van",
+      "with": {
+        "group": "pam",
+        "count": 1,
+        "stow": true
+      }
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Pam",
+          "say": "TURNSTILES! I'm out! Love you! Lose the cops! BYE!"
+        }
+      ]
+    },
+    {
+      "k": "lose",
+      "text": "Lose the police",
+      "stars": 0
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Pam (texting)",
+          "say": "made it in. on the flume. security is looking for 'a woman in pink with a lanyard' which is half the park. money's in ur account. ur a legend"
+        }
+      ]
+    },
+    {
+      "k": "end"
+    }
+  ]
+}

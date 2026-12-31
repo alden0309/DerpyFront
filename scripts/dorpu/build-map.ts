@@ -1838,6 +1838,20 @@ pois.push(
     48,
     40,
   ),
+  // Pass-Holder Pam's house, painted the park's pink, north of downtown
+  lateBesideRoad("pam_house", "Pam's Place", "fanhouse", [250, 750], 30, 28),
+  // Lakeside Pointe Preserve Estates, by Lake Lancaster: the HOA
+  // president's house (with the entry sign), and number 42, whose lawn is
+  // three inches over
+  lateBesideRoad(
+    "brenda_house",
+    "Lakeside Pointe Preserve Estates",
+    "hoa",
+    [520, -545],
+    32,
+    30,
+  ),
+  lateBesideRoad("lawn_42", "42 Lakeside Pointe", "overgrown", [600, -610], 30, 34),
 );
 
 // The fountain stands out in the lake, at its middle (moved last, so the

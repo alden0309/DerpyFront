@@ -13,6 +13,7 @@ import {
   MissionRun,
   type NpcKindName,
   type Place,
+  type SceneryKind,
   tally,
 } from "../../engine/Mission";
 import type { DorpuEvent } from "../../engine/Protocol";
@@ -62,6 +63,8 @@ export interface QuestHost {
       spread?: number;
       big?: boolean;
       flee?: boolean;
+      as?: string;
+      patrol?: { x: number; y: number };
     },
     x: number,
     y: number,
@@ -75,7 +78,20 @@ export interface QuestHost {
   /** The weather a quest wants (null: the city's own again). */
   weather(storm: number | null): void;
   npcStanding(): Record<string, number>;
-  npcPositions(): Record<string, { x: number; y: number }[]>;
+  npcPositions(): Record<string, { x: number; y: number; h?: number }[]>;
+  npcDowned(): Record<string, number>;
+  /** Things a quest puts in the street (null: take them all away). */
+  scenery(
+    items:
+      | {
+          prop: SceneryKind;
+          x: number;
+          y: number;
+          heading: number;
+          text?: string;
+        }[]
+      | null,
+  ): void;
   /** A quest sets off the alarm: the wanted level goes to at least this. */
   raiseWanted(stars: number): void;
   pay(money: number): void;
@@ -155,8 +171,29 @@ export class Quests {
       : null;
   }
 
-  props(): { x: number; y: number; prop: string }[] {
+  /** A step to do unseen: the group watching, and how far they see. */
+  sneaking(): { group: string; radius: number; sight: number } | null {
+    const run = this.run;
+    if (!run || run.state !== "running") return null;
+    const s = run.def.steps[run.step];
+    return (s?.k === "goto" || s?.k === "collect") && s.avoid ? s.avoid : null;
+  }
+
+  props(): {
+    x: number;
+    y: number;
+    prop: string;
+    h?: number;
+    placed?: boolean;
+  }[] {
     return this.run ? this.run.props(this.place) : [];
+  }
+
+  /** A lawn to mow now: where, and which of its cells are cut. */
+  lawn(): ReturnType<MissionRun["lawn"]> {
+    return this.run && this.run.state === "running"
+      ? this.run.lawn({ place: this.place, rot: (p) => this.rotOf(p) })
+      : null;
   }
 
   get active(): boolean {
@@ -199,18 +236,27 @@ export class Quests {
     });
   }
 
-  giverDraws(clock: number): PersonDraw[] {
-    return this.giverSpots().map(({ g, x, y }) => ({
-      x,
-      y,
-      z: 0,
-      heading: -Math.PI / 2 + Math.sin(clock * 0.3) * 0.3,
-      phase: 0,
-      swing: 0,
-      pose: "stand" as const,
-      look: hashLook(g.id),
-      colors: g.look,
-    }));
+  /** The givers where they stand (not those out with you in person). */
+  giverDraws(clock: number, away: Set<string>): PersonDraw[] {
+    return this.giverSpots()
+      .filter(({ g }) => !away.has(g.id))
+      .map(({ g, x, y }) => ({
+        x,
+        y,
+        z: 0,
+        heading: -Math.PI / 2 + Math.sin(clock * 0.3) * 0.3,
+        phase: 0,
+        swing: 0,
+        pose: "stand" as const,
+        look: hashLook(g.id),
+        colors: g.look,
+      }));
+  }
+
+  /** How a giver out in person looks (by id; null if there's no such giver). */
+  giverLook(id: string): { look: number; colors: GiverDef["look"] } | null {
+    const g = this.givers.find((x) => x.id === id);
+    return g ? { look: hashLook(g.id), colors: g.look } : null;
   }
 
   /** The giver within reach, for the "E: talk" prompt. */
@@ -267,8 +313,10 @@ export class Quests {
       cars: this.host.questCars(),
       standing: this.host.npcStanding(),
       npcs: this.host.npcPositions(),
+      downed: this.host.npcDowned(),
       stars: this.host.stars(),
       place: this.place,
+      rot: (p: Place) => this.rotOf(p),
     };
   }
 
@@ -353,9 +401,27 @@ export class Quests {
           break;
         case "spawnNpcs": {
           const at = this.place(c.def.at);
-          this.host.spawnNpcs(c.def, at.x, at.y);
+          const { patrol, ...def } = c.def;
+          this.host.spawnNpcs(
+            { ...def, ...(patrol ? { patrol: this.place(patrol) } : {}) },
+            at.x,
+            at.y,
+          );
           break;
         }
+        case "scenery":
+          this.host.scenery(
+            c.def.items.map((it) => ({
+              prop: it.prop,
+              ...this.place(it.at),
+              heading: (it.heading ?? 0) + this.rotOf(it.at),
+              text: it.text,
+            })),
+          );
+          break;
+        case "note":
+          this.host.hud.toast(c.text, 2.5);
+          break;
         case "wanted":
           this.host.raiseWanted(c.stars);
           break;
@@ -423,6 +489,7 @@ export class Quests {
     this.host.setTarget(null);
     this.host.clearQuestCars();
     this.host.weather(null);
+    this.host.scenery(null);
     if (!def) return;
     this.banner(ok, def.title, sub, headline);
     this.host.send({

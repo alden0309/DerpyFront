@@ -1,0 +1,265 @@
+{
+  "id": "brenda_3",
+  "giver": "brenda",
+  "chain": "brenda",
+  "order": 3,
+  "title": "The Flamingo War",
+  "blurb": "Somebody has put plastic flamingos on half the lawns in Lakeside Pointe. Brenda has declared war. So have the flamingos.",
+  "reward": {
+    "money": 1400,
+    "headline": "Florida HOA Wins 'Flamingo War'; Residents Vow Appeal to 'Higher Flamingo Authority'"
+  },
+  "steps": [
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Brenda",
+          "say": "Look. LOOK. Plastic flamingos. On lawns. In MY community. Section nine, paragraph three B: one lawn ornament per thousand square feet, earth tones only."
+        },
+        {
+          "who": "Brenda",
+          "say": "Those are not earth tones. That is aggressive pink. It's the Delgados. Rita Delgado has been 'expressing herself' since the pool vote."
+        },
+        {
+          "who": "Brenda",
+          "say": "Pull every one of them. Every. One."
+        }
+      ]
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Rita Delgado (over the hedge)",
+          "say": "Psst. Hey. Don't. It's a flamingo, Brenda's not a monarch. Help us out instead: we're putting a few on HER lawn tonight. A few hundred. You in?"
+        }
+      ]
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Brenda",
+          "say": "Who are you talking to? Never mind. Well? Are you with me?"
+        }
+      ],
+      "choices": [
+        {
+          "text": "I'm with you, Brenda. Pull the flamingos.",
+          "set": {
+            "side": 0
+          }
+        },
+        {
+          "text": "Sorry, Brenda. Team Flamingo.",
+          "set": {
+            "side": 1
+          }
+        }
+      ]
+    },
+    {
+      "k": "if",
+      "flag": "side",
+      "is": 1,
+      "then": "flock"
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "coalition",
+      "kind": "snowbird",
+      "count": 4,
+      "hostile": true,
+      "at": {
+        "poi": "lawn_42",
+        "dx": 0,
+        "dy": 18
+      },
+      "spread": 6
+    },
+    {
+      "k": "collect",
+      "text": "Pull the flamingos (the Flamingo Coalition will try to stop you)",
+      "at": [
+        {
+          "poi": "lawn_42",
+          "dx": -9,
+          "dy": 8
+        },
+        {
+          "poi": "lawn_42",
+          "dx": 4,
+          "dy": 12
+        },
+        {
+          "poi": "lawn_42",
+          "dx": 9,
+          "dy": 4
+        },
+        {
+          "x": 541.5,
+          "y": -482
+        },
+        {
+          "x": 564,
+          "y": -548
+        },
+        {
+          "x": 564,
+          "y": -588
+        },
+        {
+          "x": 541.5,
+          "y": -561
+        },
+        {
+          "x": 504,
+          "y": -568
+        }
+      ],
+      "radius": 2,
+      "prop": "flamingo"
+    },
+    {
+      "k": "goto",
+      "text": "Bring the flamingos to Brenda",
+      "at": {
+        "poi": "brenda_house",
+        "dx": 5,
+        "dy": 6
+      },
+      "radius": 3
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Brenda",
+          "say": "Eight flamingos. Confiscated. They'll be returned at the end of the quarter, in accordance with procedure, after a hearing, which I will chair."
+        },
+        {
+          "who": "Brenda",
+          "say": "You've done this community a great service. I'd give you a plaque, but plaques need approval. Take this instead."
+        }
+      ]
+    },
+    {
+      "k": "end"
+    },
+    {
+      "k": "spawnNpcs",
+      "label": "flock",
+      "group": "brenda",
+      "kind": "guard",
+      "as": "brenda",
+      "count": 1,
+      "at": {
+        "poi": "brenda_house",
+        "dx": -6,
+        "dy": -1.5
+      },
+      "patrol": {
+        "poi": "brenda_house",
+        "dx": 6,
+        "dy": -1.5
+      },
+      "spread": 0.2
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Rita Delgado",
+          "say": "YES. Okay. The flamingos are in my garage. Brenda walks her porch till eleven, like a lighthouse with opinions. Keep out of her eyeline and plant 'em."
+        },
+        {
+          "who": "Rita Delgado",
+          "say": "Eight's enough to start. The rest of the flock comes at dawn."
+        }
+      ]
+    },
+    {
+      "k": "collect",
+      "text": "Plant flamingos on Brenda's lawn (keep out of her sight)",
+      "at": [
+        {
+          "poi": "brenda_house",
+          "dx": -11,
+          "dy": 12
+        },
+        {
+          "poi": "brenda_house",
+          "dx": -6,
+          "dy": 7
+        },
+        {
+          "poi": "brenda_house",
+          "dx": -2,
+          "dy": 13
+        },
+        {
+          "poi": "brenda_house",
+          "dx": 2,
+          "dy": 7
+        },
+        {
+          "poi": "brenda_house",
+          "dx": 6,
+          "dy": 13
+        },
+        {
+          "poi": "brenda_house",
+          "dx": 10,
+          "dy": 8
+        },
+        {
+          "poi": "brenda_house",
+          "dx": -12,
+          "dy": 6
+        },
+        {
+          "poi": "brenda_house",
+          "dx": 12,
+          "dy": 12
+        }
+      ],
+      "radius": 1.8,
+      "prop": "flamingo",
+      "drop": true,
+      "avoid": {
+        "group": "brenda",
+        "radius": 3,
+        "sight": 12,
+        "failText": "Brenda saw you. She's drafting a notice with your name on it. In bold."
+      }
+    },
+    {
+      "k": "goto",
+      "text": "Get back to Rita's before Brenda looks out",
+      "at": {
+        "poi": "lawn_42",
+        "dx": 0,
+        "dy": 16
+      },
+      "radius": 4
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Rita Delgado",
+          "say": "Beautiful. Look at them. Pink as a sunburn. Tomorrow morning she opens her blinds and BOOM. Flamingos as far as the eye can see."
+        },
+        {
+          "who": "Rita Delgado",
+          "say": "Here, from the Coalition. We passed a hat. Mostly it was coupons, but there's real money in there too."
+        }
+      ]
+    },
+    {
+      "k": "end",
+      "headline": "Florida HOA President Wakes to 300 Plastic Flamingos on Regulation Lawn; 'This Means War,' She Says, Again"
+    }
+  ]
+}

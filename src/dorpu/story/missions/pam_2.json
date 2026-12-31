@@ -1,0 +1,162 @@
+{
+  "id": "pam_2",
+  "giver": "pam",
+  "chain": "pam",
+  "order": 2,
+  "title": "The Pin",
+  "blurb": "Somebody swiped Pam's one-of-a-kind Founder's Day pin at the pin-trading bench. He's still in the park, and he's quick.",
+  "reward": {
+    "money": 900,
+    "headline": "Florida Woman's Rare Theme Park Pin Recovered After Foot Chase Past Coaster; Suspect 'Just Wanted to Trade'"
+  },
+  "steps": [
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Pam",
+          "say": "It's gone. My Founder's Day flamingo pin, glow-in-the-dark variant, the one with the misprint. GONE."
+        },
+        {
+          "who": "Pam",
+          "say": "Some guy at the pin bench offered me a trade, and while I looked at his lanyard, he just... unclipped it. Who does that? It's like stealing a kidney. A shiny kidney."
+        },
+        {
+          "who": "Pam",
+          "say": "He's still in the park: the app says he's checked in at the Sunburn Coaster. Go get it back. Don't hurt him. Much."
+        }
+      ]
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Pam",
+          "say": "Well? Every minute he's in there, he's trading it up."
+        }
+      ],
+      "choices": [
+        {
+          "text": "How do I spot him?",
+          "set": {
+            "q": 1
+          }
+        },
+        {
+          "text": "On my way.",
+          "set": {
+            "q": 0
+          }
+        }
+      ]
+    },
+    {
+      "k": "if",
+      "flag": "q",
+      "is": 0,
+      "then": "go"
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Pam",
+          "say": "He'll be the one running. Nobody runs in Wonderwhelm. It's too hot and the churros are too heavy."
+        }
+      ]
+    },
+    {
+      "k": "spawnNpcs",
+      "label": "go",
+      "group": "thief",
+      "kind": "goon",
+      "hostile": false,
+      "flee": true,
+      "count": 1,
+      "at": {
+        "poi": "coaster",
+        "dx": -18,
+        "dy": -40
+      },
+      "spread": 1
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "guests",
+      "kind": "snowbird",
+      "count": 7,
+      "at": {
+        "poi": "coaster",
+        "dx": 8,
+        "dy": -36
+      },
+      "spread": 9
+    },
+    {
+      "k": "goto",
+      "text": "Find the pin thief at the Sunburn Coaster",
+      "at": {
+        "poi": "coaster",
+        "dx": -18,
+        "dy": -40
+      },
+      "radius": 45
+    },
+    {
+      "k": "defeat",
+      "text": "Catch the pin thief (fists: Pam said don't hurt him much)",
+      "group": "thief",
+      "mark": true,
+      "alive": true,
+      "failText": "You flattened a man over a pin. Pam is horrified. She's also a little impressed. Still a no."
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Pin thief",
+          "say": "Okay, OKAY! Here! Take it! It's not even the real misprint! ...It is. It's the real misprint."
+        }
+      ]
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "pam",
+      "kind": "giver",
+      "as": "pam",
+      "count": 1,
+      "at": {
+        "poi": "park_gate",
+        "dx": 5,
+        "dy": 7
+      },
+      "spread": 0.3
+    },
+    {
+      "k": "goto",
+      "text": "Take the pin to Pam at the front gate",
+      "at": {
+        "poi": "park_gate",
+        "dx": 5,
+        "dy": 7
+      },
+      "radius": 4
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Pam",
+          "say": "My baby! Look at her. Glowing! ...She only glows in the dark. Trust me, she's glowing."
+        },
+        {
+          "who": "Pam",
+          "say": "You're a good egg. A Founder's Day egg. That's a pin too. I don't have it yet. Here's your money."
+        }
+      ]
+    },
+    {
+      "k": "end"
+    }
+  ]
+}

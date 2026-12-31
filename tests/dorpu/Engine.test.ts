@@ -134,6 +134,80 @@ describe("World", () => {
     expect(w.solidAt(yard.x, yard.y, 1)).toBe(false);
   });
 
+  it("Brenda's and Gary's houses are solid; their lawns aren't", () => {
+    const data = testWorld();
+    const hoa = {
+      id: "brenda_house",
+      name: "LPPE",
+      kind: "hoa",
+      x: 150,
+      y: 150,
+      w: 32,
+      d: 30,
+      rot: 1.6,
+    };
+    const gary = {
+      id: "lawn_42",
+      name: "42",
+      kind: "overgrown",
+      x: 300,
+      y: 300,
+      w: 30,
+      d: 34,
+      rot: -1.6,
+    };
+    data.pois.push(hoa, gary);
+    const w = new World(data);
+    const a = poiPoint(hoa, 0, hoa.d / 2 - 7);
+    expect(w.solidAt(a.x, a.y, 3)).toBe(true);
+    const b = poiPoint(gary, 0, gary.d / 2 - 6);
+    expect(w.solidAt(b.x, b.y, 2)).toBe(true);
+    for (const [p, v] of [
+      [hoa, -8],
+      [gary, -10],
+    ] as const) {
+      const lawn = poiPoint(p, 0, v);
+      expect(w.solidAt(lawn.x, lawn.y, 1)).toBe(false);
+    }
+  });
+
+  it("Pam's house and the coaster's show building are solid", () => {
+    const data = testWorld();
+    const pam = {
+      id: "pam_house",
+      name: "Pam's Place",
+      kind: "fanhouse",
+      x: 150,
+      y: 150,
+      w: 30,
+      d: 28,
+      rot: 1.5,
+    };
+    const coaster = {
+      id: "coaster",
+      name: "The Sunburn Coaster",
+      kind: "coaster",
+      x: 300,
+      y: 300,
+      w: 120,
+      d: 60,
+      rot: -0.6,
+    };
+    data.pois.push(pam, coaster);
+    const w = new World(data);
+    const house = poiPoint(pam, 0, pam.d / 2 - 6);
+    expect(w.solidAt(house.x, house.y, 2)).toBe(true);
+    const lawn = poiPoint(pam, 0, -8);
+    expect(w.solidAt(lawn.x, lawn.y, 1)).toBe(false);
+    // the show building on the track's outer side; the track itself is open
+    const show = poiPoint(coaster, 10, -(coaster.d / 2 + 14));
+    expect(w.solidAt(show.x, show.y, 5)).toBe(true);
+    const door = poiPoint(coaster, 0, -(coaster.d / 2 + 21.5));
+    expect(w.solidAt(door.x, door.y, 1)).toBe(false);
+    const track = poiPoint(coaster, 0, 0);
+    expect(w.solidAt(track.x, track.y, 1)).toBe(false);
+  });
+
   it("names where you are", () => {
     const w = world();
     expect(w.districtAt(150, 150)).toBe("Downtown");

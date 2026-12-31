@@ -64,6 +64,13 @@ import { Post } from "./Post";
 import { QuestNpcs, type Npc, type NpcKind } from "./QuestNpcs";
 import { Quests } from "./Quests";
 import { SaveSync } from "./Save";
+import {
+  QuestScenery,
+  SightCones,
+  TallGrass,
+  type Bumper,
+  type SceneryItem,
+} from "./Scenery";
 import { clockText, SkyRig } from "./Sky";
 import { toV3 } from "./Three";
 
@@ -136,10 +143,21 @@ const KO_SECONDS = 8;
 const PED_HP = 40;
 
 /** Quest NPCs' kinds, by the index the room sees. */
-const NPC_KINDS: NpcKind[] = ["goon", "worker", "snowbird", "tourist", "gator"];
+// sent by index: only ever add to the end
+const NPC_KINDS: NpcKind[] = [
+  "goon",
+  "worker",
+  "snowbird",
+  "tourist",
+  "gator",
+  "giver",
+  "guard",
+];
 
 /** The mini golf ball's entity id (one per player). */
 const GOLF_BALL_ID = 4000;
+/** A quest's tag-along, sitting in someone's car (sent as their anim). */
+const RIDE_ANIM = 98;
 
 /** Entities that are cars (the rest are people and golf balls). */
 function carEnt(kind: number): boolean {
@@ -164,6 +182,9 @@ class Game implements GameHandle {
   private peds!: Pedestrians;
   private effects!: Effects;
   private gators!: GatorRenderer;
+  private scenery!: QuestScenery;
+  private sightCones!: SightCones;
+  private tallGrass!: TallGrass;
   /** How hard the car hit something this frame (a load can come off). */
   private carImpact = 0;
   /** A quest's load on the back of the truck, and pieces of it in the air. */
@@ -353,6 +374,9 @@ class Game implements GameHandle {
     this.cars = new CarRenderer(this.scene, 70, this.shadows);
     this.effects = new Effects(this.scene);
     this.gators = new GatorRenderer(this.scene, 24, this.shadows);
+    this.scenery = new QuestScenery(this.scene, this.world, this.shadows);
+    this.sightCones = new SightCones(this.scene);
+    this.tallGrass = new TallGrass(this.scene, this.world, this.shadows);
     this.effects.blood = this.settings.blood;
     this.police = new Police(this.world);
     this.npcs = new QuestNpcs(this.world);
@@ -653,7 +677,12 @@ class Game implements GameHandle {
       live ? dt : 0,
       this.clock,
       meT,
-      this.remotes.map((r) => ({ pid: r.pid, x: r.s.x, y: r.s.y })),
+      this.remotes.map((r) => ({
+        pid: r.pid,
+        x: r.s.x,
+        y: r.s.y,
+        driving: r.s.mode === NetMode.Drive,
+      })),
     ))
       this.copShot(sh.from, sh.to, sh.hit, sh.weapon, sh.damage);
     const frame = this.police.update(
@@ -849,7 +878,7 @@ class Game implements GameHandle {
         }
       }
       for (const n of this.npcs.list) {
-        if (n.state === "down" || n.state === "ko") continue;
+        if (n.state === "down" || n.state === "ko" || n.riding) continue;
         if (
           circles.some((c) => Math.hypot(c.x - n.w.x, c.y - n.w.y) < c.r + 0.35)
         )
@@ -1239,6 +1268,71 @@ class Game implements GameHandle {
     this.cargoMesh.instanceMatrix.needsUpdate = true;
   }
 
+  /** Where each quest tag-along riding in a car sits, this frame. */
+  private riderSeats(): Map<Npc, PersonDraw> {
+    const out = new Map<Npc, PersonDraw>();
+    for (const r of this.npcs.riders()) {
+      let car: { x: number; y: number; z: number; h: number } | null = null;
+      let model = -1;
+      if (r.leader === 0) {
+        if (this.mode === "drive" && this.car) {
+          car = {
+            x: this.car.x,
+            y: this.car.y,
+            z: this.car.z,
+            h: this.car.heading,
+          };
+          model = this.carModel;
+        }
+      } else {
+        const s = this.remote(r.leader)?.s;
+        if (s && s.car >= 0) {
+          car = s;
+          model = s.car;
+        }
+      }
+      if (car && model >= 0)
+        out.set(r.n, this.seatAt(car, model, r.n.look, r.seat));
+    }
+    return out;
+  }
+
+  /** A step to do unseen: the red fans in front of whoever's watching. */
+  private drawSightCones(): void {
+    const sneak = this.quests?.sneaking();
+    const list = sneak
+      ? this.npcs.list
+          .filter(
+            (n) =>
+              n.group === sneak.group && n.state !== "down" && n.state !== "ko",
+          )
+          .map((n) => ({ x: n.w.x, y: n.w.y, z: n.w.z, h: n.w.heading }))
+      : [];
+    this.sightCones.update(list, sneak?.radius ?? 0, sneak?.sight ?? 0);
+  }
+
+  /** The quest's cones and barrels: knocked flying by whoever drives into them. */
+  private drawScenery(dt: number): void {
+    const cars: Bumper[] = [];
+    if (this.mode === "drive" && this.car) {
+      const spec = CARS[this.carModel];
+      cars.push({
+        x: this.car.x,
+        y: this.car.y,
+        heading: this.car.heading,
+        vx: this.car.vx,
+        vy: this.car.vy,
+        hl: spec.len / 2,
+        hw: spec.wid / 2,
+      });
+    }
+    if (this.scenery.update(dt, cars) > 0) this.audio.crash(4);
+  }
+
+  private setScenery(items: SceneryItem[] | null): void {
+    this.scenery.set(items);
+  }
+
   /** A sheet off the top of the load, into the wind. */
   private loseCargo(): void {
     const s = this.car;
@@ -1298,6 +1392,12 @@ class Game implements GameHandle {
         0.25,
         0,
       );
+      // a violation notice: a sheet of paper, at door height (it faces +x)
+      const notice = new THREE.BoxGeometry(0.03, 0.5, 0.38).translate(
+        0,
+        1.45,
+        0,
+      );
       const mk = (g: THREE.BufferGeometry, color: number) => {
         const m = new THREE.InstancedMesh(
           g,
@@ -1316,6 +1416,7 @@ class Game implements GameHandle {
         box: mk(crate, 0xb08a5a),
         flamingo: mk(flamingo, 0xf27aa8),
         groceries: mk(groceries, 0xd9c7a0),
+        notice: mk(notice, 0xfff1a8),
       };
     }
     const n: Record<string, number> = {
@@ -1324,6 +1425,7 @@ class Game implements GameHandle {
       box: 0,
       flamingo: 0,
       groceries: 0,
+      notice: 0,
     };
     const m4 = new THREE.Matrix4();
     for (const p of list) {
@@ -1332,19 +1434,28 @@ class Game implements GameHandle {
       const h = this.world.surface(p.x, p.y, 50).h;
       // a stack: five cones, one on another
       const parts = p.prop === "cone" ? 5 : 1;
+      // something still to put down: it hovers and turns where it goes
+      const ghost = p.placed === false;
       for (let k = 0; k < parts && n[p.prop] < 32; k++) {
-        const bob = p.prop === "book" ? Math.sin(this.clock * 3) * 0.08 : 0;
+        const bob = ghost
+          ? 0.3 + Math.sin(this.clock * 3 + p.x) * 0.12
+          : p.prop === "book"
+            ? Math.sin(this.clock * 3) * 0.08
+            : 0;
         // flamingos in a storm wind: they rock and turn
         const wind =
           p.prop === "flamingo"
             ? Math.sin(this.clock * 4 + p.x) * 0.25 * (0.3 + this.sky.storm)
             : 0;
         m4.makeRotationY(
-          p.prop === "book"
-            ? this.clock
-            : p.prop === "flamingo"
-              ? p.x + wind
-              : 0,
+          ghost
+            ? this.clock * 1.5 + p.x
+            : (p.h ??
+                (p.prop === "book"
+                  ? this.clock
+                  : p.prop === "flamingo"
+                    ? p.x + wind
+                    : 0)),
         ).setPosition(p.x, h + k * 0.14 + bob, -p.y);
         mesh.setMatrixAt(n[p.prop]++, m4);
       }
@@ -1534,7 +1645,12 @@ class Game implements GameHandle {
       return;
     }
     for (const n of this.npcs.list) {
-      if (n.state === "down" || n.state === "ko" || !inFront(n.w.x, n.w.y))
+      if (
+        n.state === "down" ||
+        n.state === "ko" ||
+        n.riding ||
+        !inFront(n.w.x, n.w.y)
+      )
         continue;
       this.hurtNpc(n, w.damage, false, fx, fy);
       return;
@@ -1759,6 +1875,9 @@ class Game implements GameHandle {
     const out = this.npcs.hurt(n, damage, gun, dx, dy, this.clock);
     if (out === "down")
       setTimeout(() => this.effects.pool(n.w.x, n.w.y, n.w.z), 600);
+    // a gator, or a thief on the run, stopped without a gun: a citizen's
+    // arrest (Florida allows it, probably); anything else is a crime
+    if ((n.kind === "gator" || n.flee) && !gun) return;
     // shooting at a crowd of goons is still a crime in Orlando-ish
     if (out) this.crime(out === "down" ? "downed" : "knockout", false);
     else this.crime("assault", false);
@@ -2206,7 +2325,7 @@ class Game implements GameHandle {
     const cop = this.police.cops.find((p) => p.id === ent);
     if (cop) this.hurtCop(cop, d, !spec.melee, 0, 0);
     const npc = this.npcs.list.find((n) => n.id === ent);
-    if (npc) this.hurtNpc(npc, d, !spec.melee, 0, 0);
+    if (npc && !npc.riding) this.hurtNpc(npc, d, !spec.melee, 0, 0);
   }
 
   private sendEvent(e: DorpuEvent): void {
@@ -2311,28 +2430,42 @@ class Game implements GameHandle {
         p.model,
         p.color,
       ]);
+    const seats = this.riderSeats();
     for (const n of this.npcs.list) {
       const down = n.state === "down" || n.state === "ko";
       const sp2 = Math.hypot(n.w.vx, n.w.vy);
+      // riding: sent sitting in their seat
+      const seat = seats.get(n);
       e.push([
         n.id,
         EntKind.Goon,
-        n.w.x,
-        n.w.y,
-        n.w.z,
-        n.w.heading,
-        down
-          ? 99
-          : n.aiming
-            ? Anim.Aim
-            : sp2 > 4
-              ? Anim.Run
-              : sp2 > 0.3
-                ? Anim.Walk
-                : Anim.Idle,
+        seat ? seat.x : n.w.x,
+        seat ? seat.y : n.w.y,
+        seat ? seat.z : n.w.z,
+        seat ? seat.heading : n.w.heading,
+        seat
+          ? RIDE_ANIM
+          : down
+            ? 99
+            : n.aiming
+              ? Anim.Aim
+              : sp2 > 4
+                ? Anim.Run
+                : sp2 > 0.3
+                  ? Anim.Walk
+                  : Anim.Idle,
         n.state === "down" ? 0 : Math.max(1, n.hp),
         NPC_KINDS.indexOf(n.kind),
-        n.kind === "gator" ? (n.big ? 1 : 0) : n.look,
+        n.kind === "gator"
+          ? n.big
+            ? 1
+            : 0
+          : n.kind === "giver"
+            ? Math.max(
+                0,
+                this.quests?.givers.findIndex((g) => g.id === n.as) ?? 0,
+              )
+            : n.look,
       ]);
     }
     const ball = this.golf?.myBall();
@@ -2507,6 +2640,8 @@ class Game implements GameHandle {
           spread?: number;
           big?: boolean;
           flee?: boolean;
+          as?: string;
+          patrol?: { x: number; y: number };
         },
         x: number,
         y: number,
@@ -2533,6 +2668,8 @@ class Game implements GameHandle {
       },
       npcStanding: () => this.npcs.standing(),
       npcPositions: () => this.npcs.positions(),
+      npcDowned: () => this.npcs.downed(),
+      scenery: (items: SceneryItem[] | null) => this.setScenery(items),
       raiseWanted: (stars: number) => {
         if (this.wanted.stars < stars) {
           this.wanted.stars = stars;
@@ -2822,9 +2959,22 @@ class Game implements GameHandle {
       });
     }
     this.gators.begin(dt);
+    const seats = this.riderSeats();
     for (const n of this.npcs.list) {
       const sp = Math.hypot(n.w.vx, n.w.vy);
       const down = n.state === "down" || n.state === "ko";
+      const seat = seats.get(n);
+      // a giver in person (or anyone a quest dresses as one)
+      const giver = n.as ? (this.quests?.giverLook(n.as) ?? null) : null;
+      if (seat) {
+        this.people.add({
+          ...seat,
+          ...(giver ?? { look: n.look }),
+          uniform: n.kind === "tourist" ? "tourist" : undefined,
+        });
+        continue;
+      }
+      if (n.riding) continue;
       if (n.kind === "gator") {
         this.gators.add({
           x: n.w.x,
@@ -2848,13 +2998,23 @@ class Game implements GameHandle {
         pose: down ? "down" : n.aiming ? "aim" : "stand",
         fall: down ? Math.min(1, (this.clock - n.downAt) / 0.55) : 1,
         fallDir: n.fallDir,
-        look: n.look,
-        uniform: n.kind === "snowbird" ? undefined : n.kind,
+        look: giver ? giver.look : n.look,
+        colors: giver?.colors,
+        uniform:
+          n.kind === "snowbird" || n.kind === "giver" || giver
+            ? undefined
+            : n.kind,
         punch: n.punch > 0 ? 1 - n.punch : undefined,
       });
     }
-    if (this.quests)
-      for (const g of this.quests.giverDraws(this.clock)) this.people.add(g);
+    if (this.quests) {
+      const away = new Set(this.npcs.list.filter((n) => n.as).map((n) => n.as));
+      for (const g of this.quests.giverDraws(this.clock, away))
+        this.people.add(g);
+    }
+    this.drawSightCones();
+    this.drawScenery(dt);
+    this.tallGrass.update(this.quests?.lawn() ?? null);
     this.drawProps();
     this.drawBeacon();
     // cars
@@ -3041,6 +3201,8 @@ class Game implements GameHandle {
         });
       } else if (e.kind === EntKind.Goon) {
         const kind = NPC_KINDS[e.model] ?? "goon";
+        const g = kind === "giver" ? this.quests?.givers[e.color] : undefined;
+        const giver = g ? this.quests?.giverLook(g.id) : null;
         this.people.add({
           x: e.x,
           y: e.y,
@@ -3048,11 +3210,22 @@ class Game implements GameHandle {
           heading: e.h,
           phase: this.clock * 6 + e.id,
           swing: e.anim === Anim.Run ? 1 : e.anim === Anim.Walk ? 0.4 : 0,
-          pose: e.anim === 99 ? "down" : e.anim === Anim.Aim ? "aim" : "stand",
+          pose:
+            e.anim === RIDE_ANIM
+              ? "sit"
+              : e.anim === 99
+                ? "down"
+                : e.anim === Anim.Aim
+                  ? "aim"
+                  : "stand",
           fall: 1,
           fallDir: 1,
-          look: e.color,
-          uniform: kind === "snowbird" || kind === "gator" ? undefined : kind,
+          look: giver ? giver.look : e.color,
+          colors: giver?.colors,
+          uniform:
+            kind === "snowbird" || kind === "gator" || kind === "giver"
+              ? undefined
+              : kind,
         });
       } else if (carEnt(e.kind)) {
         this.cars.add({
@@ -3169,12 +3342,15 @@ class Game implements GameHandle {
     const spec = CARS[model];
     const lx = -Math.sin(c.heading);
     const ly = Math.cos(c.heading);
-    const side = spec.wid * 0.22;
+    // on a mower: in the middle, over the back wheels, up on the seat
+    const mower = spec.kind === "mower";
+    const side = mower ? 0 : spec.wid * 0.22;
+    const back = mower ? 0.42 : 0.15;
     return {
-      x: c.x + lx * side - Math.cos(c.heading) * 0.15,
-      y: c.y + ly * side - Math.sin(c.heading) * 0.15,
+      x: c.x + lx * side - Math.cos(c.heading) * back,
+      y: c.y + ly * side - Math.sin(c.heading) * back,
       // seated so the head sits just under the roof
-      z: c.z + Math.min(0.3, spec.height - 1.48),
+      z: c.z + (mower ? 0.22 : Math.min(0.3, spec.height - 1.48)),
       heading: c.heading,
       phase: 0,
       swing: 0,
@@ -3510,6 +3686,9 @@ class Game implements GameHandle {
     clearCityEnv();
     this.effects.dispose();
     this.gators.dispose();
+    this.scenery.dispose();
+    this.sightCones.dispose();
+    this.tallGrass.dispose();
     this.cargoMesh?.removeFromParent();
     this.cargoMesh?.geometry.dispose();
     this.ropes?.removeFromParent();

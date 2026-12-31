@@ -10,7 +10,8 @@
 
 export type Place =
   | { poi: string; dx?: number; dy?: number }
-  | { x: number; y: number };
+  /** (h: which way something put there faces, a notice on a door, say) */
+  | { x: number; y: number; h?: number };
 
 export interface Line {
   who: string;
@@ -50,9 +51,13 @@ export type StepDef =
       hostile?: boolean;
       /** Spread them out this far round the place (m). */
       spread?: number;
-      /** Gators: a big one (Big Tony), and one that runs from you. */
+      /** Gators: a big one (Big Tony); one (or anyone) that runs from you. */
       big?: boolean;
       flee?: boolean;
+      /** A quest giver in person (their id): looks like them, tags along like a tourist. */
+      as?: string;
+      /** Guards: pace between where they stand and here, looking about. */
+      patrol?: Place;
     }
   | { k: "enter"; label?: string; text: string; car: string }
   | {
@@ -72,6 +77,23 @@ export type StepDef =
        * something: one piece each time (the quest fails if it's all gone).
        */
       cargo?: { count: number; maxSpeed: number; what: string };
+      /**
+       * Work zones on the way: over `maxSpeed` (m/s) inside one, in the
+       * car, and the police hear of it (a star for each zone).
+       */
+      zones?: { at: Place[]; radius: number; maxSpeed: number };
+      /** Get there at least this fast (m/s), in the car: through the barrier, say. */
+      minSpeed?: number;
+      /**
+       * Not seen on the way by any of this group: nobody within `radius`
+       * of one, or within `sight` in front of one (see `spots`).
+       */
+      avoid?: {
+        group: string;
+        radius: number;
+        sight: number;
+        failText?: string;
+      };
     }
   | {
       k: "chase";
@@ -81,7 +103,17 @@ export type StepDef =
       timer?: number;
       failText?: string;
     }
-  | { k: "defeat"; label?: string; text: string; group: string }
+  | {
+      k: "defeat";
+      label?: string;
+      text: string;
+      group: string;
+      /** A marker on the nearest of them (someone running away). */
+      mark?: boolean;
+      /** Knocked out only: if one of them goes down for good, the quest fails. */
+      alive?: boolean;
+      failText?: string;
+    }
   | {
       k: "collect";
       label?: string;
@@ -90,6 +122,34 @@ export type StepDef =
       radius?: number;
       /** What lies there to pick up (drawn by the game). */
       prop?: PropKind;
+      /**
+       * The other way round: something to put at each place (a notice, a
+       * flamingo), which stays there once it's put.
+       */
+      drop?: boolean;
+      /** Not seen doing it (as for a goto). */
+      avoid?: {
+        group: string;
+        radius: number;
+        sight: number;
+        failText?: string;
+      };
+    }
+  /**
+   * Mow a lawn (a w x d rectangle round `at`, turned as its landmark is):
+   * drive over this much of it (0..1), in the car if one's given.
+   */
+  | {
+      k: "mow";
+      label?: string;
+      text: string;
+      at: Place;
+      w: number;
+      d: number;
+      need: number;
+      car?: string;
+      timer?: number;
+      failText?: string;
     }
   /**
    * Get a noose on one of a group (a gator): stay this close to one for
@@ -106,6 +166,17 @@ export type StepDef =
       radius?: number;
       into?: string;
       failText?: string;
+    }
+  /** Things put in the street until the quest's over (cones, barrels, a barrier arm...). */
+  | {
+      k: "scenery";
+      label?: string;
+      items: {
+        prop: SceneryKind;
+        at: Place;
+        heading?: number;
+        text?: string;
+      }[];
     }
   /** The weather turns (0 clear .. 1 a full storm) until the quest's over. */
   | { k: "weather"; label?: string; storm: number }
@@ -150,11 +221,34 @@ export type StepDef =
       then: string;
       else?: string;
     }
-  | { k: "end"; label?: string };
+  /** The end (a branch's own headline, if it has one). */
+  | { k: "end"; label?: string; headline?: string };
 
-export type NpcKindName = "goon" | "worker" | "snowbird" | "tourist" | "gator";
+export type NpcKindName =
+  | "goon"
+  | "worker"
+  | "snowbird"
+  | "tourist"
+  | "gator"
+  | "giver"
+  | "guard";
 
-export type PropKind = "cone" | "book" | "box" | "flamingo" | "groceries";
+/** What a scenery step can put out: road works, a toll barrier, a sign. */
+export type SceneryKind =
+  | "cone"
+  | "barrel"
+  | "arrowboard"
+  | "sign"
+  | "arm"
+  | "gnome";
+
+export type PropKind =
+  | "cone"
+  | "book"
+  | "box"
+  | "flamingo"
+  | "groceries"
+  | "notice";
 
 export interface MissionDef {
   id: string;
@@ -187,11 +281,15 @@ export interface Facts {
   >;
   /** Quest NPCs left standing, by group. */
   standing: Record<string, number>;
-  /** Where each group's standing NPCs are. */
-  npcs?: Record<string, { x: number; y: number }[]>;
+  /** Where each group's standing NPCs are (and which way they face). */
+  npcs?: Record<string, { x: number; y: number; h?: number }[]>;
+  /** How many of each group are down for good. */
+  downed?: Record<string, number>;
   stars: number;
   /** Place lookup (POIs and offsets). */
   place(p: Place): { x: number; y: number };
+  /** Which way a place's landmark is turned (radians; 0 if it isn't one). */
+  rot?(p: Place): number;
 }
 
 /** What the game should do now. */
@@ -216,8 +314,54 @@ export type Command =
   /** A piece of the load's come off (`left` still on). */
   | { c: "cargo"; car: string; left: number; what: string }
   | { c: "weather"; storm: number }
+  | { c: "scenery"; def: Extract<StepDef, { k: "scenery" }> }
+  /** A word on screen (a toast). */
+  | { c: "note"; text: string }
+  /** A lawn's been mown this much (0..1): the game redraws the grass. */
+  | { c: "mown"; part: number }
   | { c: "passed"; money: number; headline: string | null }
   | { c: "failed"; why: string };
+
+/** How far each side of the mower's middle it cuts (m), and a lawn's cells. */
+export const MOW_REACH = 1.1;
+const MOW_CELL = 1.25;
+export function mowGrid(s: { w: number; d: number }): {
+  cols: number;
+  rows: number;
+  cell: number;
+} {
+  return {
+    cols: Math.max(1, Math.round(s.w / MOW_CELL)),
+    rows: Math.max(1, Math.round(s.d / MOW_CELL)),
+    cell: MOW_CELL,
+  };
+}
+
+/** Half the width of a guard's view (radians): about 50 degrees each side. */
+export const SIGHT_HALF = 0.87;
+
+/**
+ * Whether someone at (px, py) is seen by a guard at (n.x, n.y) facing
+ * n.h: anywhere within `radius`, or within `sight` and in front.
+ */
+export function spots(
+  n: { x: number; y: number; h?: number },
+  px: number,
+  py: number,
+  radius: number,
+  sight: number,
+): boolean {
+  const dx = px - n.x;
+  const dy = py - n.y;
+  const d = Math.hypot(dx, dy);
+  if (d <= radius) return true;
+  if (d > sight || n.h === undefined) return false;
+  let a = Math.atan2(dy, dx) - n.h;
+  a = Math.atan2(Math.sin(a), Math.cos(a));
+  return Math.abs(a) <= SIGHT_HALF;
+}
+
+const mph = (ms: number) => Math.round((ms * 2.237) / 5) * 5;
 
 export type RunState = "running" | "talking" | "cutscene" | "passed" | "failed";
 
@@ -229,6 +373,8 @@ export class MissionRun {
   timer: number | null = null;
   /** Collect steps: which items are taken. */
   private taken = new Set<number>();
+  /** What earlier steps put down (notices, flamingos): it stays till the quest's over. */
+  private leftProps: { prop: string; at: Place[] }[] = [];
   private entered = false;
   private bestAir = 0;
   private lastLeft = -1;
@@ -238,6 +384,16 @@ export class MissionRun {
   cargoLeft = 0;
   private cargoGrace = 0;
   private overFor = 0;
+  /** Goto steps through work zones: the one we're in (-1 none), and the tickets. */
+  private zoneIn = -1;
+  private ticketed = new Set<number>();
+  tickets = 0;
+  private slowNoted = false;
+  private sinceMark = 0;
+  /** Mow steps: which cells of the lawn are cut (1), row by row. */
+  mown: Uint8Array | null = null;
+  private mownCount = 0;
+  private lastPct = -1;
 
   constructor(readonly def: MissionDef) {}
 
@@ -266,13 +422,27 @@ export class MissionRun {
       this.held = 0;
       this.cargoGrace = 0;
       this.overFor = 0;
+      this.zoneIn = -1;
+      this.ticketed = new Set();
+      this.slowNoted = false;
+      this.mown = null;
+      this.mownCount = 0;
+      this.lastPct = -1;
+      if (s && s.k === "mow") {
+        const g = mowGrid(s);
+        this.mown = new Uint8Array(g.cols * g.rows);
+        this.lastPct = 0;
+      }
       if (s && s.k === "goto" && s.cargo) this.cargoLeft = s.cargo.count;
       if (!s || s.k === "end") {
         this.state = "passed";
         out.push({
           c: "passed",
           money: this.def.reward.money,
-          headline: this.def.reward.headline ?? null,
+          headline:
+            (s?.k === "end" ? s.headline : undefined) ??
+            this.def.reward.headline ??
+            null,
         });
         return out;
       }
@@ -295,6 +465,10 @@ export class MissionRun {
           continue;
         case "weather":
           out.push({ c: "weather", storm: s.storm });
+          this.step++;
+          continue;
+        case "scenery":
+          out.push({ c: "scenery", def: s });
           this.step++;
           continue;
         case "if":
@@ -329,15 +503,65 @@ export class MissionRun {
   }
 
   /** What's lying about to pick up now (a collect step with a prop): where, and what. */
-  props(
-    place: (p: Place) => { x: number; y: number },
-  ): { x: number; y: number; prop: string }[] {
+  props(place: (p: Place) => { x: number; y: number }): {
+    x: number;
+    y: number;
+    prop: string;
+    h?: number;
+    placed?: boolean;
+  }[] {
+    if (this.state !== "running" && this.state !== "talking") return [];
+    const h = (p: Place) => ("h" in p && p.h !== undefined ? { h: p.h } : {});
+    // what earlier steps put down stays where it was put
+    const before = this.leftProps.flatMap((l) =>
+      l.at.map((p) => ({ ...place(p), ...h(p), prop: l.prop, placed: true })),
+    );
     const s = this.def.steps[this.step];
-    if (this.state !== "running" || s?.k !== "collect" || !s.prop) return [];
-    return s.at
-      .map((p, i) => ({ p, i }))
-      .filter((x) => !this.taken.has(x.i))
-      .map((x) => ({ ...place(x.p), prop: s.prop! }));
+    if (s?.k !== "collect" || !s.prop || this.state !== "running")
+      return before;
+    // things to put down: where they go (and those put there already)
+    if (s.drop)
+      return [
+        ...before,
+        ...s.at.map((p, i) => ({
+          ...place(p),
+          ...h(p),
+          prop: s.prop!,
+          placed: this.taken.has(i),
+        })),
+      ];
+    return [
+      ...before,
+      ...s.at
+        .map((p, i) => ({ p, i }))
+        .filter((x) => !this.taken.has(x.i))
+        .map((x) => ({ ...place(x.p), ...h(x.p), prop: s.prop! })),
+    ];
+  }
+
+  /** A mow step's lawn: its middle, how it's turned, its cells. */
+  lawn(f: Pick<Facts, "place" | "rot">): {
+    x: number;
+    y: number;
+    rot: number;
+    w: number;
+    d: number;
+    cols: number;
+    rows: number;
+    cell: number;
+    mown: Uint8Array;
+  } | null {
+    const s = this.def.steps[this.step];
+    if (s?.k !== "mow" || !this.mown) return null;
+    const g = mowGrid(s);
+    return {
+      ...f.place(s.at),
+      rot: f.rot?.(s.at) ?? 0,
+      w: s.w,
+      d: s.d,
+      ...g,
+      mown: this.mown,
+    };
   }
 
   /** The current objective, with its marker. */
@@ -354,18 +578,8 @@ export class MissionRun {
         break;
       case "noose": {
         // the nearest of them that's free
-        const list = f.npcs?.[s.group] ?? [];
-        const me = f.players[0];
-        let best: { x: number; y: number } | null = null;
-        for (const n of list)
-          if (
-            !best ||
-            (me &&
-              Math.hypot(n.x - me.x, n.y - me.y) <
-                Math.hypot(best.x - me.x, best.y - me.y))
-          )
-            best = n;
-        marker = best ? { ...best, r: s.radius ?? 2.6 } : null;
+        const best = this.nearest(f, s.group);
+        marker = best ? { x: best.x, y: best.y, r: s.radius ?? 2.6 } : null;
         text =
           this.held > 0
             ? `${s.text} (${Math.max(0, Math.ceil(s.seconds - this.held))}s)`
@@ -396,6 +610,16 @@ export class MissionRun {
         text = `${s.text} (${s.at.length - left.length}/${s.at.length})`;
         break;
       }
+      case "mow": {
+        const at = f.place(s.at);
+        // (a small marker: the lawn itself shows what's left)
+        marker = { ...at, r: 3 };
+        const pct = this.mown
+          ? Math.floor((this.mownCount / this.mown.length) * 100)
+          : 0;
+        text = `${s.text} (${pct}% of ${Math.round(s.need * 100)}%)`;
+        break;
+      }
       case "stunt":
         marker = s.ramp ? { ...f.place(s.ramp), r: 8 } : null;
         text = s.text;
@@ -408,11 +632,30 @@ export class MissionRun {
       }
       case "defeat": {
         const left = f.standing[s.group] ?? 0;
-        text = left > 0 ? `${s.text} (${left} left)` : s.text;
+        text = left > 0 && !s.mark ? `${s.text} (${left} left)` : s.text;
+        if (s.mark) {
+          const n = this.nearest(f, s.group);
+          marker = n ? { x: n.x, y: n.y, r: 2 } : null;
+        }
         break;
       }
     }
     return { c: "objective", text, marker, timer: this.timer };
+  }
+
+  /** The one of a group nearest this player (the first in the facts). */
+  private nearest(f: Facts, group: string): { x: number; y: number } | null {
+    const me = f.players[0];
+    let best: { x: number; y: number } | null = null;
+    let bd = Infinity;
+    for (const n of f.npcs?.[group] ?? []) {
+      const d = me ? Math.hypot(n.x - me.x, n.y - me.y) : 0;
+      if (d < bd) {
+        bd = d;
+        best = n;
+      }
+    }
+    return best;
   }
 
   /** Each frame: checks the current step; returns any commands. */
@@ -435,6 +678,8 @@ export class MissionRun {
       );
     };
     let done = false;
+    // things to say on the way (a work zone, a ticket), whatever else happens
+    const extra: Command[] = [];
     switch (s.k) {
       case "enter":
         if (f.cars[s.car]?.wrecked) return this.fail("The car's wrecked.");
@@ -472,10 +717,59 @@ export class MissionRun {
             ];
           }
         }
-        if (s.car && !f.players.some((p) => p.car === s.car) && this.entered) {
-          // out of the quest car: point back at it
+        if (s.car && s.zones) {
+          const c = f.cars[s.car];
+          const z = s.zones;
+          const inZone = c
+            ? z.at.findIndex((p) => {
+                const a = f.place(p);
+                return Math.hypot(c.x - a.x, c.y - a.y) <= z.radius;
+              })
+            : -1;
+          if (inZone !== this.zoneIn) {
+            this.zoneIn = inZone;
+            if (inZone >= 0)
+              extra.push({
+                c: "note",
+                text: `Work zone: ${mph(z.maxSpeed)} mph. Fines doubled.`,
+              });
+          }
+          if (
+            c &&
+            inZone >= 0 &&
+            !this.ticketed.has(inZone) &&
+            (c.speed ?? 0) > z.maxSpeed
+          ) {
+            this.ticketed.add(inZone);
+            this.tickets++;
+            extra.push(
+              { c: "wanted", stars: Math.min(5, this.tickets) },
+              {
+                c: "note",
+                text: "Speeding in a work zone! Somebody called it in.",
+              },
+            );
+          }
+        }
+        if (s.avoid) {
+          const a = s.avoid;
+          const seen = (f.npcs?.[a.group] ?? []).some((n) =>
+            f.players.some((p) => spots(n, p.x, p.y, a.radius, a.sight)),
+          );
+          if (seen) return this.fail(a.failText ?? "Spotted.");
         }
         done = near(s.at, s.radius ?? 12, s.car);
+        if (done && s.minSpeed && s.car) {
+          const fast = (f.cars[s.car]?.speed ?? 0) >= s.minSpeed;
+          if (!fast && !this.slowNoted) {
+            this.slowNoted = true;
+            extra.push({
+              c: "note",
+              text: `Faster! (${mph(s.minSpeed)} mph or more)`,
+            });
+          }
+          done = fast;
+        }
         if (done && s.with) {
           const at = f.place(s.at);
           const r = (s.radius ?? 12) + 6;
@@ -486,7 +780,11 @@ export class MissionRun {
         }
         if (done && s.with?.stow) {
           this.step++;
-          return [{ c: "stow", group: s.with.group }, ...this.enter(f)];
+          return [
+            ...extra,
+            { c: "stow", group: s.with.group },
+            ...this.enter(f),
+          ];
         }
         break;
       case "noose": {
@@ -522,20 +820,78 @@ export class MissionRun {
         break;
       }
       case "defeat": {
+        if (s.alive && (f.downed?.[s.group] ?? 0) > 0)
+          return this.fail(s.failText ?? "They were wanted alive.");
         const left = f.standing[s.group] ?? 0;
         done = left === 0;
-        if (!done && left !== this.lastLeft) {
+        // a marker that moves: a fresh one now and then (it goes to friends too)
+        this.sinceMark += dt;
+        const moved = !!s.mark && this.sinceMark >= 0.5;
+        if (!done && (left !== this.lastLeft || moved)) {
           this.lastLeft = left;
+          this.sinceMark = 0;
           return [this.objective(f)];
         }
         break;
       }
       case "collect": {
+        if (s.avoid) {
+          const a = s.avoid;
+          const seen = (f.npcs?.[a.group] ?? []).some((n) =>
+            f.players.some((p) => spots(n, p.x, p.y, a.radius, a.sight)),
+          );
+          if (seen) return this.fail(a.failText ?? "Spotted.");
+        }
+        const before = this.taken.size;
         s.at.forEach((p, i) => {
           if (!this.taken.has(i) && near(p, s.radius ?? 3)) this.taken.add(i);
         });
         done = this.taken.size === s.at.length;
-        if (!done) return [this.objective(f)];
+        if (done && s.drop && s.prop)
+          this.leftProps.push({ prop: s.prop, at: s.at });
+        // (a new objective only when the count changes: it goes to friends too)
+        if (!done && this.taken.size !== before) return [this.objective(f)];
+        break;
+      }
+      case "mow": {
+        if (s.car && f.cars[s.car]?.wrecked)
+          return this.fail("The mower's wrecked.");
+        const g = mowGrid(s);
+        const at = f.place(s.at);
+        const rot = f.rot?.(s.at) ?? 0;
+        const c = Math.cos(rot);
+        const sn = Math.sin(rot);
+        for (const p of f.players) {
+          if (s.car && p.car !== s.car) continue;
+          // into the lawn's frame (dx along its width, dy out of its front)
+          const ox = p.x - at.x;
+          const oy = p.y - at.y;
+          const u = ox * c + oy * sn + s.w / 2;
+          const v = ox * sn - oy * c + s.d / 2;
+          const r = MOW_REACH / g.cell;
+          const i0 = Math.floor(u / g.cell - r);
+          const i1 = Math.floor(u / g.cell + r);
+          const j0 = Math.floor(v / g.cell - r);
+          const j1 = Math.floor(v / g.cell + r);
+          for (let j = Math.max(0, j0); j <= Math.min(g.rows - 1, j1); j++)
+            for (let i = Math.max(0, i0); i <= Math.min(g.cols - 1, i1); i++) {
+              const cu = (i + 0.5) * g.cell - u;
+              const cv = (j + 0.5) * g.cell - v;
+              if (cu * cu + cv * cv > MOW_REACH * MOW_REACH) continue;
+              const k = j * g.cols + i;
+              if (!this.mown![k]) {
+                this.mown![k] = 1;
+                this.mownCount++;
+              }
+            }
+        }
+        const part = this.mownCount / this.mown!.length;
+        done = part >= s.need;
+        const pct = Math.floor(part * 100);
+        if (!done && pct !== this.lastPct) {
+          this.lastPct = pct;
+          return [{ c: "mown", part }, this.objective(f)];
+        }
         break;
       }
       case "hold": {
@@ -559,9 +915,9 @@ export class MissionRun {
         if (!this.entered && s.stars === 0) done = true;
         break;
     }
-    if (!done) return [];
+    if (!done) return extra;
     this.step++;
-    return this.enter(f);
+    return [...extra, ...this.enter(f)];
   }
 
   /** The talk (or cutscene) finished, with the choice made (index), if any. */
