@@ -53,6 +53,8 @@ export class SkyRig {
   private readonly sunDir = new THREE.Vector3();
   night = 0;
   storm = 0;
+  /** A quest's weather (0..1), or null for the city's own. */
+  stormOverride: number | null = null;
   /** The golden hour, sunrise and sunset (0..1). */
   golden = 0;
   /** The shadow box: its half-width (m) and map size (texels). */
@@ -90,6 +92,23 @@ export class SkyRig {
     u.rayleigh.value = 1.6;
     u.mieCoefficient.value = 0.004;
     u.mieDirectionalG.value = 0.8;
+    // at night the scattering model goes a muddy brown: a Florida night
+    // instead, deep navy overhead and a hazy glow of city light low down
+    u.uNight = env.uNight;
+    const mat = this.sky.material;
+    mat.fragmentShader = mat.fragmentShader
+      .replace("void main() {", "uniform float uNight;\nvoid main() {")
+      .replace(
+        "gl_FragColor = vec4( texColor, 1.0 );",
+        `gl_FragColor = vec4( texColor, 1.0 );
+        {
+          vec3 zen = vec3(0.0024, 0.0050, 0.0175);
+          vec3 low = vec3(0.034, 0.030, 0.050);
+          vec3 night = mix(low, zen, smoothstep(-0.02, 0.4, direction.y));
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, night, smoothstep(0.35, 0.95, uNight));
+        }`,
+      );
+    mat.needsUpdate = true;
     scene.add(this.sky);
     scene.fog = this.fog;
     this.sun.castShadow = !!shadows;
@@ -241,7 +260,12 @@ export class SkyRig {
       )
       .normalize();
     this.sky.material.uniforms.sunPosition.value.copy(this.sunDir);
-    this.storm = stormAt(hour);
+    // a quest can bring a storm in (or hold one off); it eases in and out
+    const want = this.stormOverride ?? stormAt(hour);
+    this.storm =
+      this.stormOverride === null && Math.abs(this.storm - want) < 0.02
+        ? want
+        : this.storm + (want - this.storm) * Math.min(1, dt * 0.6);
     const elevDeg = (Math.asin(this.sunDir.y) * 180) / Math.PI;
     this.night = 1 - smooth(-7, 5, elevDeg);
     const golden = smooth(-4, 3, elevDeg) * (1 - smooth(8, 22, elevDeg));

@@ -4,6 +4,7 @@
 // Coming Soon never fetches it.
 
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { GolfMode } from "../../engine/Golf";
 import {
   personCapsule,
@@ -49,6 +50,7 @@ import { Crowd } from "./Crowd";
 import { Dialogue } from "./Dialogue";
 import { Effects } from "./Effects";
 import { clearCityEnv, env, setCityEnv } from "./Env";
+import { GatorRenderer } from "./Gators";
 import { GolfGame } from "./GolfGame";
 import { tierConfig, type TierConfig } from "./Graphics";
 import { headline, type HeadlineCause } from "./Headlines";
@@ -134,7 +136,7 @@ const KO_SECONDS = 8;
 const PED_HP = 40;
 
 /** Quest NPCs' kinds, by the index the room sees. */
-const NPC_KINDS: NpcKind[] = ["goon", "worker", "snowbird", "tourist"];
+const NPC_KINDS: NpcKind[] = ["goon", "worker", "snowbird", "tourist", "gator"];
 
 /** The mini golf ball's entity id (one per player). */
 const GOLF_BALL_ID = 4000;
@@ -161,6 +163,23 @@ class Game implements GameHandle {
   private traffic!: Traffic;
   private peds!: Pedestrians;
   private effects!: Effects;
+  private gators!: GatorRenderer;
+  /** How hard the car hit something this frame (a load can come off). */
+  private carImpact = 0;
+  /** A quest's load on the back of the truck, and pieces of it in the air. */
+  private cargoMesh: THREE.InstancedMesh | null = null;
+  private flying: {
+    x: number;
+    y: number;
+    z: number;
+    vx: number;
+    vy: number;
+    vz: number;
+    spin: number;
+    t: number;
+  }[] = [];
+  /** Ropes: on the gators someone's caught, and the noose going on one. */
+  private ropes: THREE.LineSegments | null = null;
   private police!: Police;
   private readonly audio = new Audio();
   private readonly wanted = new Wanted();
@@ -333,6 +352,7 @@ class Game implements GameHandle {
     this.people = new Crowd(this.scene, 440, this.shadows, this.gfx.peopleNear);
     this.cars = new CarRenderer(this.scene, 70, this.shadows);
     this.effects = new Effects(this.scene);
+    this.gators = new GatorRenderer(this.scene, 24, this.shadows);
     this.effects.blood = this.settings.blood;
     this.police = new Police(this.world);
     this.npcs = new QuestNpcs(this.world);
@@ -674,6 +694,7 @@ class Game implements GameHandle {
     this.effects.update(dt);
     this.dialogue.update(dt);
     this.quests?.update(live ? dt : 0);
+    this.carImpact = 0;
     // money and quests: kept a few seconds after they change
     this.save?.update(this.money, null);
     this.save?.tick(dt);
@@ -728,6 +749,7 @@ class Game implements GameHandle {
       );
       this.carSpin += (carSpeed(this.car) * dt) / 0.36;
       if (r.impact > 6) this.audio.crash(r.impact);
+      this.carImpact = Math.max(this.carImpact, r.impact);
       if (r.impact > 18) this.hurt((r.impact - 18) * 2.5, "car");
       this.collideCar(spec, this.car);
       if (this.car.sunk && this.car.hp > 0) {
@@ -1062,6 +1084,179 @@ class Game implements GameHandle {
   }
 
   /** Draws what the quest step has lying about, bobbing a little. */
+  /**
+   * The ropes: from whoever's pulling each caught gator to its snout, and
+   * the noose going on, from your hand to the nearest gator in reach.
+   */
+  private drawRopes(): void {
+    const segs: number[] = [];
+    const rope = (
+      ax: number,
+      ay: number,
+      az: number,
+      bx: number,
+      by: number,
+      bz: number,
+    ) => {
+      const n = 6;
+      for (let k = 0; k < n; k++) {
+        const t0 = k / n;
+        const t1 = (k + 1) / n;
+        const sag = (t: number) => 4 * t * (1 - t) * 0.3;
+        segs.push(
+          ax + (bx - ax) * t0,
+          az + (bz - az) * t0 - sag(t0),
+          -(ay + (by - ay) * t0),
+          ax + (bx - ax) * t1,
+          az + (bz - az) * t1 - sag(t1),
+          -(ay + (by - ay) * t1),
+        );
+      }
+    };
+    const me = this.position();
+    const snout = (n: {
+      w: { x: number; y: number; z: number; heading: number };
+      big: boolean;
+    }) => {
+      const s = n.big ? 1.45 : 1;
+      return {
+        x: n.w.x + Math.cos(n.w.heading) * 1.2 * s,
+        y: n.w.y + Math.sin(n.w.heading) * 1.2 * s,
+        z: n.w.z + 0.3 * s,
+      };
+    };
+    for (const { leader, n } of this.npcs.roped()) {
+      const L =
+        leader === 0 ? me : this.remotes.find((r) => r.pid === leader)?.s;
+      if (!L) continue;
+      const a = snout(n);
+      rope(L.x, L.y, L.z + 1.0, a.x, a.y, a.z);
+    }
+    const noose = this.quests?.noosing();
+    if (noose && this.mode === "foot") {
+      let best: (typeof this.npcs.list)[number] | null = null;
+      let bd = noose.radius + 0.6;
+      for (const n of this.npcs.list) {
+        if (n.group !== noose.group || n.state === "down") continue;
+        const d = Math.hypot(n.w.x - me.x, n.w.y - me.y);
+        if (d < bd) {
+          bd = d;
+          best = n;
+        }
+      }
+      if (best) {
+        const a = snout(best);
+        rope(me.x, me.y, me.z + 1.3, a.x, a.y, a.z);
+      }
+    }
+    if (!this.ropes) {
+      if (!segs.length) return;
+      this.ropes = new THREE.LineSegments(
+        new THREE.BufferGeometry(),
+        new THREE.LineBasicMaterial({ color: 0xc9b48a }),
+      );
+      this.ropes.frustumCulled = false;
+      this.scene.add(this.ropes);
+    }
+    this.ropes.geometry.setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute(segs, 3),
+    );
+    this.ropes.visible = segs.length > 0;
+  }
+
+  /**
+   * A quest's load (plywood) stacked in the truck's bed while it's on, and
+   * the sheets that blow off, tumbling away down the road.
+   */
+  private drawCargo(dt: number): void {
+    const load = this.quests?.cargo();
+    if (!this.cargoMesh) {
+      if (!load && !this.flying.length) return;
+      this.cargoMesh = new THREE.InstancedMesh(
+        new THREE.BoxGeometry(1.2, 0.04, 1.8),
+        new THREE.MeshStandardMaterial({ color: 0xc9a66b, roughness: 0.9 }),
+        40,
+      );
+      this.cargoMesh.castShadow = this.shadows;
+      this.cargoMesh.frustumCulled = false;
+      this.scene.add(this.cargoMesh);
+    }
+    const m4 = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const e = new THREE.Euler();
+    let n = 0;
+    // on the truck (yours, or parked)
+    if (load) {
+      const s =
+        this.car && this.carQuestId === load.car
+          ? this.car
+          : this.parked.find((p) => p.questId === load.car)?.s;
+      if (s) {
+        const spec =
+          CARS[
+            this.car && this.carQuestId === load.car
+              ? this.carModel
+              : (this.parked.find((p) => p.questId === load.car)?.model ?? 2)
+          ];
+        const back = -spec.len * 0.25;
+        for (let k = 0; k < Math.min(load.left, 20); k++) {
+          const x = s.x + Math.cos(s.heading) * back;
+          const y = s.y + Math.sin(s.heading) * back;
+          e.set(0, s.heading + Math.PI / 2 + (k % 3) * 0.03, 0, "YXZ");
+          q.setFromEuler(e);
+          m4.compose(
+            new THREE.Vector3(x, s.z + 1.05 + k * 0.05, -y),
+            q,
+            new THREE.Vector3(1, 1, 1),
+          );
+          this.cargoMesh.setMatrixAt(n++, m4);
+        }
+      }
+    }
+    // the ones in the air
+    for (const f of this.flying) {
+      f.t += dt;
+      f.vz -= 9.8 * dt * (f.z > 0.05 ? 1 : 0);
+      f.x += f.vx * dt;
+      f.y += f.vy * dt;
+      f.z = Math.max(0.05, f.z + f.vz * dt);
+      if (f.z <= 0.05) {
+        f.vx *= 1 - Math.min(1, dt * 3);
+        f.vy *= 1 - Math.min(1, dt * 3);
+      }
+      e.set(f.t * f.spin, f.t * f.spin * 0.6, 0, "YXZ");
+      q.setFromEuler(e);
+      m4.compose(
+        new THREE.Vector3(f.x, f.z, -f.y),
+        q,
+        new THREE.Vector3(1, 1, 1),
+      );
+      if (n < 40) this.cargoMesh.setMatrixAt(n++, m4);
+    }
+    this.flying = this.flying.filter((f) => f.t < 6);
+    this.cargoMesh.count = n;
+    this.cargoMesh.instanceMatrix.needsUpdate = true;
+  }
+
+  /** A sheet off the top of the load, into the wind. */
+  private loseCargo(): void {
+    const s = this.car;
+    if (!s) return;
+    const sp = carSpeed(s);
+    this.flying.push({
+      x: s.x - Math.cos(s.heading) * 1.2,
+      y: s.y - Math.sin(s.heading) * 1.2,
+      z: s.z + 1.6,
+      vx: Math.cos(s.heading) * sp * 0.6 + (Math.random() - 0.5) * 4,
+      vy: Math.sin(s.heading) * sp * 0.6 + (Math.random() - 0.5) * 4,
+      vz: 5 + Math.random() * 3,
+      spin: (Math.random() - 0.5) * 12,
+      t: 0,
+    });
+    this.audio.crash(8);
+  }
+
   private drawProps(): void {
     const list = this.quests?.props() ?? [];
     if (!this.propMeshes) {
@@ -1073,6 +1268,36 @@ class Game implements GameHandle {
       );
       const book = new THREE.BoxGeometry(0.45, 0.12, 0.6).translate(0, 0.9, 0);
       const crate = new THREE.BoxGeometry(0.7, 0.6, 0.7).translate(0, 0.3, 0);
+      // a lawn flamingo: a pink body on a neck, a head, two wire legs
+      const flamingo = mergeGeometries(
+        [
+          new THREE.SphereGeometry(0.22, 10, 8)
+            .scale(1.5, 1, 0.9)
+            .translate(0, 0.75, 0),
+          new THREE.TorusGeometry(0.2, 0.045, 6, 12, Math.PI * 1.2).translate(
+            0.25,
+            1.0,
+            0,
+          ),
+          new THREE.SphereGeometry(0.09, 8, 6).translate(0.44, 1.18, 0),
+          new THREE.CylinderGeometry(0.012, 0.012, 0.62, 4).translate(
+            0,
+            0.31,
+            0.05,
+          ),
+          new THREE.CylinderGeometry(0.012, 0.012, 0.62, 4).translate(
+            0,
+            0.31,
+            -0.05,
+          ),
+        ].map((g) => (g.index ? g.toNonIndexed() : g)),
+      )!;
+      // a bag of groceries: water, bread, batteries
+      const groceries = new THREE.BoxGeometry(0.45, 0.5, 0.3).translate(
+        0,
+        0.25,
+        0,
+      );
       const mk = (g: THREE.BufferGeometry, color: number) => {
         const m = new THREE.InstancedMesh(
           g,
@@ -1089,9 +1314,17 @@ class Game implements GameHandle {
         cone: mk(coneStack, 0xff6a1a),
         book: mk(book, 0x7a2b2b),
         box: mk(crate, 0xb08a5a),
+        flamingo: mk(flamingo, 0xf27aa8),
+        groceries: mk(groceries, 0xd9c7a0),
       };
     }
-    const n: Record<string, number> = { cone: 0, book: 0, box: 0 };
+    const n: Record<string, number> = {
+      cone: 0,
+      book: 0,
+      box: 0,
+      flamingo: 0,
+      groceries: 0,
+    };
     const m4 = new THREE.Matrix4();
     for (const p of list) {
       const mesh = this.propMeshes[p.prop];
@@ -1101,11 +1334,18 @@ class Game implements GameHandle {
       const parts = p.prop === "cone" ? 5 : 1;
       for (let k = 0; k < parts && n[p.prop] < 32; k++) {
         const bob = p.prop === "book" ? Math.sin(this.clock * 3) * 0.08 : 0;
-        m4.makeRotationY(p.prop === "book" ? this.clock : 0).setPosition(
-          p.x,
-          h + k * 0.14 + bob,
-          -p.y,
-        );
+        // flamingos in a storm wind: they rock and turn
+        const wind =
+          p.prop === "flamingo"
+            ? Math.sin(this.clock * 4 + p.x) * 0.25 * (0.3 + this.sky.storm)
+            : 0;
+        m4.makeRotationY(
+          p.prop === "book"
+            ? this.clock
+            : p.prop === "flamingo"
+              ? p.x + wind
+              : 0,
+        ).setPosition(p.x, h + k * 0.14 + bob, -p.y);
         mesh.setMatrixAt(n[p.prop]++, m4);
       }
     }
@@ -2090,9 +2330,9 @@ class Game implements GameHandle {
               : sp2 > 0.3
                 ? Anim.Walk
                 : Anim.Idle,
-        down ? 0 : Math.max(1, n.hp),
+        n.state === "down" ? 0 : Math.max(1, n.hp),
         NPC_KINDS.indexOf(n.kind),
-        n.look,
+        n.kind === "gator" ? (n.big ? 1 : 0) : n.look,
       ]);
     }
     const ball = this.golf?.myBall();
@@ -2221,7 +2461,14 @@ class Game implements GameHandle {
       questCars: () => {
         const out: Record<
           string,
-          { x: number; y: number; wrecked: boolean; stopped: boolean }
+          {
+            x: number;
+            y: number;
+            wrecked: boolean;
+            stopped: boolean;
+            speed: number;
+            impact: number;
+          }
         > = {};
         for (const p of this.parked)
           if (p.questId)
@@ -2230,6 +2477,8 @@ class Game implements GameHandle {
               y: p.s.y,
               wrecked: p.s.hp <= 0 || p.s.sunk,
               stopped: Math.abs(carSpeed(p.s)) < 1,
+              speed: Math.abs(carSpeed(p.s)),
+              impact: 0,
             };
         if (this.car && this.carQuestId)
           out[this.carQuestId] = {
@@ -2237,6 +2486,8 @@ class Game implements GameHandle {
             y: this.car.y,
             wrecked: this.car.hp <= 0 || this.car.sunk,
             stopped: Math.abs(carSpeed(this.car)) < 1,
+            speed: Math.abs(carSpeed(this.car)),
+            impact: this.carImpact,
           };
         return out;
       },
@@ -2254,10 +2505,32 @@ class Game implements GameHandle {
           armed?: boolean;
           hostile?: boolean;
           spread?: number;
+          big?: boolean;
+          flee?: boolean;
         },
         x: number,
         y: number,
       ) => this.npcs.spawn(def, x, y),
+      catchNpc: (group: string, into: string) => {
+        const me = this.position();
+        this.npcs.catch(group, into, [
+          { pid: 0, x: me.x, y: me.y },
+          ...this.remotes.map((r) => ({ pid: r.pid, x: r.s.x, y: r.s.y })),
+        ]);
+      },
+      stowNpcs: (group: string) => this.npcs.stow(group),
+      cargoLost: (_car: string, left: number, what: string) => {
+        this.loseCargo();
+        this.hud.toast(
+          left > 0
+            ? `Lost one! ${left} ${what} left`
+            : `That was the last of the ${what}`,
+          2,
+        );
+      },
+      weather: (storm: number | null) => {
+        this.sky.stormOverride = storm;
+      },
       npcStanding: () => this.npcs.standing(),
       npcPositions: () => this.npcs.positions(),
       raiseWanted: (stars: number) => {
@@ -2548,9 +2821,23 @@ class Game implements GameHandle {
         punch: cop.punch > 0 ? 1 - cop.punch : undefined,
       });
     }
+    this.gators.begin(dt);
     for (const n of this.npcs.list) {
       const sp = Math.hypot(n.w.vx, n.w.vy);
       const down = n.state === "down" || n.state === "ko";
+      if (n.kind === "gator") {
+        this.gators.add({
+          x: n.w.x,
+          y: n.w.y,
+          z: n.w.z,
+          heading: n.w.heading,
+          scale: n.big ? 1.45 : 1,
+          speed: sp,
+          ko: down,
+          seed: n.id,
+        });
+        continue;
+      }
       this.people.add({
         x: n.w.x,
         y: n.w.y,
@@ -2648,6 +2935,9 @@ class Game implements GameHandle {
     }
     this.cars.end();
     this.people.end();
+    this.gators.end();
+    this.drawRopes();
+    this.drawCargo(dt);
     this.drawPickups();
 
     this.renderer.info.reset();
@@ -2738,6 +3028,17 @@ class Game implements GameHandle {
           look: e.color,
           uniform: "cop",
         });
+      } else if (e.kind === EntKind.Goon && NPC_KINDS[e.model] === "gator") {
+        this.gators.add({
+          x: e.x,
+          y: e.y,
+          z: e.z,
+          heading: e.h,
+          scale: e.color === 1 ? 1.45 : 1,
+          speed: e.anim === Anim.Run ? 6 : e.anim === Anim.Walk ? 1.5 : 0,
+          ko: e.anim === 99,
+          seed: e.id,
+        });
       } else if (e.kind === EntKind.Goon) {
         const kind = NPC_KINDS[e.model] ?? "goon";
         this.people.add({
@@ -2751,7 +3052,7 @@ class Game implements GameHandle {
           fall: 1,
           fallDir: 1,
           look: e.color,
-          uniform: kind === "snowbird" ? undefined : kind,
+          uniform: kind === "snowbird" || kind === "gator" ? undefined : kind,
         });
       } else if (carEnt(e.kind)) {
         this.cars.add({
@@ -3208,6 +3509,11 @@ class Game implements GameHandle {
     this.post?.dispose();
     clearCityEnv();
     this.effects.dispose();
+    this.gators.dispose();
+    this.cargoMesh?.removeFromParent();
+    this.cargoMesh?.geometry.dispose();
+    this.ropes?.removeFromParent();
+    this.ropes?.geometry.dispose();
     this.audio.dispose();
     this.net?.close();
     this.quests?.dispose();

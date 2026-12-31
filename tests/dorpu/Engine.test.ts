@@ -100,6 +100,40 @@ describe("World", () => {
     expect(w.solidAt(lawn.x, lawn.y, 1)).toBe(false);
   });
 
+  it("a supermarket's store and Earl's shack are solid; the car park and the yard aren't", () => {
+    const data = testWorld();
+    const market = {
+      id: "grove_market_1",
+      name: "Grove Market",
+      kind: "market",
+      x: 150,
+      y: 150,
+      w: 48,
+      d: 40,
+      rot: 0.4,
+    };
+    const shack = {
+      id: "earl_shack",
+      name: "Big Earl's",
+      kind: "shack",
+      x: 250,
+      y: 250,
+      w: 34,
+      d: 26,
+      rot: -0.3,
+    };
+    data.pois.push(market, shack);
+    const w = new World(data);
+    const store = poiPoint(market, 0, market.d / 2 - 9);
+    expect(w.solidAt(store.x, store.y, 2)).toBe(true);
+    const lot = poiPoint(market, 0, -12);
+    expect(w.solidAt(lot.x, lot.y, 1)).toBe(false);
+    const hut = poiPoint(shack, -shack.w / 4, shack.d / 2 - 5);
+    expect(w.solidAt(hut.x, hut.y, 2)).toBe(true);
+    const yard = poiPoint(shack, shack.w / 4, -5);
+    expect(w.solidAt(yard.x, yard.y, 1)).toBe(false);
+  });
+
   it("names where you are", () => {
     const w = world();
     expect(w.districtAt(150, 150)).toBe("Downtown");

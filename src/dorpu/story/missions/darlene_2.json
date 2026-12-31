@@ -1,0 +1,80 @@
+{
+  "id": "darlene_2",
+  "giver": "darlene",
+  "chain": "darlene",
+  "order": 2,
+  "title": "Plywood Run",
+  "blurb": "Darlene's plywood is waiting at the Grove Market lot. It's not tied down, and Darlene doesn't own rope that isn't for something else.",
+  "reward": {
+    "money": 900,
+    "headline": "Florida Woman Boards Up House for Storm That Is Now 'Mostly Theoretical'"
+  },
+  "steps": [
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Darlene",
+          "say": "Plywood's in a truck at the Grove Market in Parramore. Eight sheets. Don't tie it down, the rope's for the generator."
+        },
+        {
+          "who": "Darlene",
+          "say": "Just don't drive like you drive. Anything over forty-five and the wind takes a sheet. Hit anything and you lose one too."
+        },
+        {
+          "who": "Darlene",
+          "say": "I need at least one sheet. Ideally eight. Emotionally, eight."
+        }
+      ]
+    },
+    {
+      "k": "spawnCar",
+      "id": "truck",
+      "model": 2,
+      "color": 10181034,
+      "at": {
+        "poi": "grove_market_2",
+        "dx": -14.3,
+        "dy": -9.6
+      },
+      "heading": 3.11
+    },
+    {
+      "k": "enter",
+      "text": "Take the truck with the plywood at the Grove Market in Parramore",
+      "car": "truck"
+    },
+    {
+      "k": "goto",
+      "text": "Get the plywood to Darlene's, gently",
+      "at": {
+        "poi": "darlene_house",
+        "dx": 9,
+        "dy": -0.3
+      },
+      "radius": 12,
+      "car": "truck",
+      "cargo": {
+        "count": 8,
+        "maxSpeed": 20,
+        "what": "sheets"
+      }
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Darlene",
+          "say": "That'll do. That'll do nicely. 'GO AWAY' on the left window, 'WE'RE OPEN' on the right. Keeps people guessing."
+        },
+        {
+          "who": "Darlene",
+          "say": "Storm's a tropical depression now. Barely a breeze. I'm leaving the boards up anyway. You don't take a seatbelt off because you haven't crashed yet."
+        }
+      ]
+    },
+    {
+      "k": "end"
+    }
+  ]
+}

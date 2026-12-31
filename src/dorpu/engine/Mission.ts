@@ -44,12 +44,15 @@ export type StepDef =
       group: string;
       at: Place;
       count: number;
-      kind: "goon" | "worker" | "snowbird" | "tourist";
+      kind: NpcKindName;
       armed?: boolean;
       /** They come for the players (goons always do). */
       hostile?: boolean;
       /** Spread them out this far round the place (m). */
       spread?: number;
+      /** Gators: a big one (Big Tony), and one that runs from you. */
+      big?: boolean;
+      flee?: boolean;
     }
   | { k: "enter"; label?: string; text: string; car: string }
   | {
@@ -61,8 +64,14 @@ export type StepDef =
       car?: string;
       timer?: number;
       failText?: string;
-      /** Bring them along: this many of a group of NPCs must be there too. */
-      with?: { group: string; count: number };
+      /** Bring them along: this many of a group of NPCs must be there too
+       * (`stow`: and they go in the back of the truck when you get there). */
+      with?: { group: string; count: number; stow?: boolean };
+      /**
+       * A load on the car that comes off if you drive too fast or hit
+       * something: one piece each time (the quest fails if it's all gone).
+       */
+      cargo?: { count: number; maxSpeed: number; what: string };
     }
   | {
       k: "chase";
@@ -80,8 +89,26 @@ export type StepDef =
       at: Place[];
       radius?: number;
       /** What lies there to pick up (drawn by the game). */
-      prop?: "cone" | "book" | "box";
+      prop?: PropKind;
     }
+  /**
+   * Get a noose on one of a group (a gator): stay this close to one for
+   * this long (only the time someone's that close counts). Then it's
+   * caught: it follows whoever caught it, in group `into` (its own if not
+   * given). If none of the group is left alive, the quest fails.
+   */
+  | {
+      k: "noose";
+      label?: string;
+      text: string;
+      group: string;
+      seconds: number;
+      radius?: number;
+      into?: string;
+      failText?: string;
+    }
+  /** The weather turns (0 clear .. 1 a full storm) until the quest's over. */
+  | { k: "weather"; label?: string; storm: number }
   /** Stay in a place this long (only the time someone's in it counts). */
   | {
       k: "hold";
@@ -125,6 +152,10 @@ export type StepDef =
     }
   | { k: "end"; label?: string };
 
+export type NpcKindName = "goon" | "worker" | "snowbird" | "tourist" | "gator";
+
+export type PropKind = "cone" | "book" | "box" | "flamingo" | "groceries";
+
 export interface MissionDef {
   id: string;
   giver: string;
@@ -141,10 +172,18 @@ export interface MissionDef {
 export interface Facts {
   /** Every player in the quest (this one and friends): where they are, and the quest car they're in. */
   players: { x: number; y: number; car: string | null; air: number }[];
-  /** Quest cars: where they are and whether they're wrecked or stopped. */
+  /** Quest cars: where they are and whether they're wrecked or stopped;
+   * how fast (m/s) and how hard it hit something this frame (0: nothing). */
   cars: Record<
     string,
-    { x: number; y: number; wrecked: boolean; stopped: boolean }
+    {
+      x: number;
+      y: number;
+      wrecked: boolean;
+      stopped: boolean;
+      speed?: number;
+      impact?: number;
+    }
   >;
   /** Quest NPCs left standing, by group. */
   standing: Record<string, number>;
@@ -170,6 +209,13 @@ export type Command =
   /** Raise the wanted level to at least this. */
   | { c: "wanted"; stars: number }
   | { c: "cutscene"; def: Extract<StepDef, { k: "cutscene" }> }
+  /** Those of a group someone's noosed: they follow whoever did it (now in group `into`). */
+  | { c: "caught"; group: string; into: string }
+  /** A group's gone in the back of the truck: take them out of the world. */
+  | { c: "stow"; group: string }
+  /** A piece of the load's come off (`left` still on). */
+  | { c: "cargo"; car: string; left: number; what: string }
+  | { c: "weather"; storm: number }
   | { c: "passed"; money: number; headline: string | null }
   | { c: "failed"; why: string };
 
@@ -186,8 +232,12 @@ export class MissionRun {
   private entered = false;
   private bestAir = 0;
   private lastLeft = -1;
-  /** Hold steps: the seconds held so far. */
+  /** Hold and noose steps: the seconds held so far. */
   held = 0;
+  /** Goto steps with cargo: pieces left, and a moment's grace after one comes off. */
+  cargoLeft = 0;
+  private cargoGrace = 0;
+  private overFor = 0;
 
   constructor(readonly def: MissionDef) {}
 
@@ -214,6 +264,9 @@ export class MissionRun {
       this.bestAir = 0;
       this.lastLeft = -1;
       this.held = 0;
+      this.cargoGrace = 0;
+      this.overFor = 0;
+      if (s && s.k === "goto" && s.cargo) this.cargoLeft = s.cargo.count;
       if (!s || s.k === "end") {
         this.state = "passed";
         out.push({
@@ -238,6 +291,10 @@ export class MissionRun {
           continue;
         case "wanted":
           out.push({ c: "wanted", stars: s.stars });
+          this.step++;
+          continue;
+        case "weather":
+          out.push({ c: "weather", storm: s.storm });
           this.step++;
           continue;
         case "if":
@@ -291,8 +348,30 @@ export class MissionRun {
     switch (s?.k) {
       case "goto":
         marker = { ...f.place(s.at), r: s.radius ?? 12 };
-        text = s.text;
+        text = s.cargo
+          ? `${s.text} (${this.cargoLeft} ${s.cargo.what} on)`
+          : s.text;
         break;
+      case "noose": {
+        // the nearest of them that's free
+        const list = f.npcs?.[s.group] ?? [];
+        const me = f.players[0];
+        let best: { x: number; y: number } | null = null;
+        for (const n of list)
+          if (
+            !best ||
+            (me &&
+              Math.hypot(n.x - me.x, n.y - me.y) <
+                Math.hypot(best.x - me.x, best.y - me.y))
+          )
+            best = n;
+        marker = best ? { ...best, r: s.radius ?? 2.6 } : null;
+        text =
+          this.held > 0
+            ? `${s.text} (${Math.max(0, Math.ceil(s.seconds - this.held))}s)`
+            : s.text;
+        break;
+      }
       case "lose":
         text = s.text;
         break;
@@ -364,6 +443,35 @@ export class MissionRun {
       case "goto":
         if (s.car && f.cars[s.car]?.wrecked)
           return this.fail("The car's wrecked.");
+        if (s.car && s.cargo) {
+          const c = f.cars[s.car];
+          this.cargoGrace = Math.max(0, this.cargoGrace - dt);
+          const over = (c?.speed ?? 0) > s.cargo.maxSpeed;
+          this.overFor = over ? this.overFor + dt : 0;
+          if (
+            c &&
+            this.cargoGrace <= 0 &&
+            (this.overFor > 0.6 || (c.impact ?? 0) > 5)
+          ) {
+            this.cargoLeft--;
+            this.cargoGrace = 1.4;
+            this.overFor = 0;
+            if (this.cargoLeft <= 0)
+              return [
+                { c: "cargo", car: s.car, left: 0, what: s.cargo.what },
+                ...this.fail(`The last of the ${s.cargo.what} blew off.`),
+              ];
+            return [
+              {
+                c: "cargo",
+                car: s.car,
+                left: this.cargoLeft,
+                what: s.cargo.what,
+              },
+              this.objective(f),
+            ];
+          }
+        }
         if (s.car && !f.players.some((p) => p.car === s.car) && this.entered) {
           // out of the quest car: point back at it
         }
@@ -376,7 +484,38 @@ export class MissionRun {
           ).length;
           done = here >= s.with.count;
         }
+        if (done && s.with?.stow) {
+          this.step++;
+          return [{ c: "stow", group: s.with.group }, ...this.enter(f)];
+        }
         break;
+      case "noose": {
+        if ((f.standing[s.group] ?? 0) === 0)
+          return this.fail(
+            s.failText ?? "That one was meant to go home alive.",
+          );
+        const r = s.radius ?? 2.6;
+        const close = (f.npcs?.[s.group] ?? []).some((n) =>
+          f.players.some((p) => Math.hypot(p.x - n.x, p.y - n.y) <= r),
+        );
+        const before = Math.ceil(s.seconds - this.held);
+        if (close) this.held += dt;
+        else this.held = Math.max(0, this.held - dt * 0.5);
+        done = this.held >= s.seconds;
+        if (done) {
+          this.step++;
+          return [
+            { c: "caught", group: s.group, into: s.into ?? s.group },
+            ...this.enter(f),
+          ];
+        }
+        if (
+          Math.ceil(s.seconds - this.held) !== before ||
+          (close && this.held < dt * 1.5)
+        )
+          return [this.objective(f)];
+        break;
+      }
       case "chase": {
         const c = f.cars[s.car];
         done = !c || c.wrecked || c.stopped;

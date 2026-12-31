@@ -863,6 +863,268 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
         void ci;
         break;
       }
+      case "shack": {
+        // Big Earl's: a plank shack with a tin roof at the back on one side,
+        // a gravel yard, an airboat on its trailer, a pen of lazy gators,
+        // coolers, and the signs
+        const gravel = new THREE.MeshStandardMaterial({
+          color: 0xb9ab8c,
+          roughness: 1,
+        });
+        const plank = new THREE.MeshStandardMaterial({
+          color: 0x7a5a3c,
+          roughness: 0.95,
+        });
+        const tin = new THREE.MeshStandardMaterial({
+          color: 0x9aa3a8,
+          roughness: 0.5,
+          metalness: 0.6,
+        });
+        const gator = new THREE.MeshStandardMaterial({
+          color: 0x3d4a2a,
+          roughness: 0.8,
+        });
+        mats.push(gravel, plank, tin, gator);
+        box(g, gravel, W, 0.06, D);
+        const sx = -W / 4;
+        const sz = -D / 2 + 5;
+        box(g, plank, 12, 3.4, 8, sx, 0, sz);
+        // the tin roof, sloping to the back, with an overhang for the porch
+        const roof = box(g, tin, 13.4, 0.12, 11, sx, 3.7, sz + 1.2);
+        roof.rotation.x = -0.12;
+        for (const x of [sx - 6, sx + 6])
+          cyl(g, M.wood, 0.1, 0.1, 3.4, x, 0, sz + 6.3, 6);
+        box(g, M.dark, 1.1, 2.2, 0.12, sx + 2, 0, sz + 4.03);
+        box(g, M.glass, 2, 1.1, 0.12, sx - 3, 1.2, sz + 4.03);
+        box(g, plank, 3, 0.45, 0.8, sx - 3, 0, sz + 5.2); // the porch bench
+        signBoard(
+          g,
+          "BIG EARL'S NUISANCE GATOR REMOVAL",
+          12,
+          1.3,
+          sx,
+          4.6,
+          sz + 4.4,
+          0,
+          {
+            bg: "#2f4a2a",
+            fg: "#f2c14e",
+          },
+        );
+        signBoard(
+          g,
+          "LIVE BAIT · COLD DRINKS · NO REFUNDS",
+          6,
+          0.6,
+          sx,
+          2.75,
+          sz + 4.1,
+          0,
+          {
+            bg: "#f6f3ec",
+            fg: "#7a3b1a",
+          },
+        );
+        // the airboat on its trailer: a flat hull, a seat up high, the big fan in a cage
+        const bx = W / 4;
+        const bz = -D / 2 + 6;
+        box(g, M.steel, 2.6, 0.5, 6.2, bx, 0.5, bz);
+        box(g, M.white, 2.4, 0.45, 5.8, bx, 1.0, bz);
+        box(g, M.dark, 0.8, 0.9, 0.8, bx, 1.45, bz - 0.6);
+        const fan = mesh(
+          new THREE.TorusGeometry(1.25, 0.06, 6, 24),
+          M.steel,
+          g,
+        );
+        fan.position.set(bx, 2.6, bz - 2.6);
+        const blade = box(g, M.dark, 2.2, 0.18, 0.08, bx, 2.5, bz - 2.65);
+        animated.push((c) => (blade.rotation.z = c * 0.6));
+        for (const x of [bx - 1.1, bx + 1.1])
+          for (const z of [bz - 2, bz + 2])
+            cyl(g, M.dark, 0.35, 0.35, 0.25, x, 0.35, z, 10).rotation.z =
+              Math.PI / 2;
+        // the pen: chain-link (posts and rails), two gators sunning in it
+        const px = W / 4;
+        const pz = D / 2 - 6;
+        for (const [x, z, w2, d2] of [
+          [px, pz - 3, 9, 0.08],
+          [px, pz + 3, 9, 0.08],
+          [px - 4.5, pz, 0.08, 6],
+          [px + 4.5, pz, 0.08, 6],
+        ]) {
+          box(g, M.steel, w2, 0.06, d2, x, 1.25, z);
+          box(g, M.steel, w2, 0.06, d2, x, 0.1, z);
+          const fence = box(g, M.spray, w2, 1.2, d2 + 0.01, x, 0.1, z);
+          fence.castShadow = false;
+        }
+        for (const [x, z, a] of [
+          [px - 1.5, pz - 0.5, 0.4],
+          [px + 1.8, pz + 1, -2.6],
+        ]) {
+          const gg = new THREE.Group();
+          box(gg, gator, 1.6, 0.3, 0.5, 0, 0, 0);
+          box(gg, gator, 0.7, 0.2, 0.32, 1.1, 0.02, 0);
+          const tail = box(gg, gator, 1.4, 0.18, 0.28, -1.4, 0.02, 0);
+          tail.rotation.y = 0.25;
+          for (const lx of [-0.5, 0.5])
+            for (const lz of [-0.32, 0.32])
+              box(gg, gator, 0.22, 0.12, 0.18, lx, 0, lz);
+          gg.position.set(x, 0, z);
+          gg.rotation.y = a;
+          g.add(gg);
+        }
+        signBoard(g, "DO NOT FEED THE STAFF", 3, 0.5, px, 1.6, pz + 3.06, 0, {
+          bg: "#ffd27a",
+          fg: "#1b1030",
+        });
+        // coolers by the porch
+        for (const [x, c] of [
+          [sx + 4.2, M.white],
+          [sx + 5.2, M.teal],
+        ] as const)
+          box(g, c, 0.8, 0.5, 0.5, x, 0, sz + 5.4);
+        break;
+      }
+      case "prepper": {
+        // Darlene's: a stucco house at the back with its windows boarded,
+        // sandbags along the front, a generator, a pyramid of water jugs,
+        // a hurricane flag
+        const lawn = new THREE.MeshStandardMaterial({
+          color: 0x7c9a48,
+          roughness: 1,
+        });
+        const stucco = new THREE.MeshStandardMaterial({
+          color: 0xe8d9b5,
+          roughness: 0.95,
+        });
+        const ply = new THREE.MeshStandardMaterial({
+          color: 0xc9a66b,
+          roughness: 0.9,
+        });
+        const sand = new THREE.MeshStandardMaterial({
+          color: 0xa8956a,
+          roughness: 1,
+        });
+        const jug = new THREE.MeshStandardMaterial({
+          color: 0x9fd3f0,
+          roughness: 0.2,
+          transparent: true,
+          opacity: 0.85,
+        });
+        mats.push(lawn, stucco, ply, sand, jug);
+        box(g, lawn, W, 0.08, D);
+        const hz = -D / 2 + 6;
+        box(g, stucco, 15, 3.4, 9, 0, 0, hz);
+        const roof = mesh(new THREE.ConeGeometry(10.2, 2.6, 4, 1), M.brick, g);
+        roof.rotation.y = Math.PI / 4;
+        roof.scale.set(1.05, 1, 0.65);
+        roof.position.set(0, 3.4 + 1.3, hz);
+        box(g, M.dark, 1.2, 2.2, 0.2, 0, 0, hz + 4.55);
+        for (const x of [-4.5, 4.5]) {
+          box(g, ply, 2.5, 1.6, 0.12, x, 0.95, hz + 4.6);
+          // "GO AWAY IRMA", spray-painted
+        }
+        signBoard(g, "GO AWAY", 2.2, 0.5, -4.5, 1.6, hz + 4.68, 0, {
+          bg: "#c9a66b",
+          fg: "#1b1030",
+        });
+        signBoard(g, "WE'RE OPEN", 2.2, 0.5, 4.5, 1.6, hz + 4.68, 0, {
+          bg: "#c9a66b",
+          fg: "#b0352a",
+        });
+        // sandbags: a low wall across the front, a gap for the path
+        for (let row = 0; row < 3; row++)
+          for (let k = 0; k < 14; k++) {
+            const x = -W / 2 + 1 + k * 2.1 + (row % 2) * 1.05;
+            if (Math.abs(x) < 1.6 || x > W / 2 - 1) continue;
+            const bag = mesh(
+              new THREE.CapsuleGeometry(0.22, 1.2, 3, 6),
+              sand,
+              g,
+            );
+            bag.rotation.z = Math.PI / 2;
+            bag.scale.set(1, 1, 0.75);
+            bag.position.set(x, 0.2 + row * 0.33, D / 2 - 2);
+          }
+        // the generator, the water jugs, the flag
+        box(g, M.yellow, 1.4, 0.9, 0.8, 7, 0, hz + 6);
+        box(g, M.dark, 0.3, 0.3, 0.3, 7.5, 0.9, hz + 6);
+        for (let row = 0; row < 4; row++)
+          for (let k = 0; k <= 3 - row; k++)
+            cyl(
+              g,
+              jug,
+              0.2,
+              0.2,
+              0.42,
+              -8 + (k - (3 - row) / 2) * 0.44,
+              row * 0.42,
+              hz + 6.5,
+              10,
+            );
+        cyl(g, M.steel, 0.05, 0.07, 6.5, -11, 0, 8, 6);
+        signBoard(g, "STORM READY 365", 3.4, 1.2, -9.2, 5.6, 8, 0, {
+          bg: "#c0392b",
+          fg: "#ffffff",
+        });
+        break;
+      }
+      case "market": {
+        // a Grove Market: the store across the back (a glass front under a
+        // canopy, the sign), the car park in front with its lines, a cart
+        // corral, light poles
+        const lot = new THREE.MeshStandardMaterial({
+          color: 0x3a3c40,
+          roughness: 0.95,
+        });
+        const green = new THREE.MeshStandardMaterial({
+          color: 0x2f8f5a,
+          roughness: 0.6,
+        });
+        mats.push(lot, green);
+        box(g, lot, W, 0.06, D);
+        const sz = -D / 2 + 9;
+        windowed(g, W - 2, 8, 16, 0, 0, sz, 2, 0xf1e6cf);
+        // the canopy over the doors, green, on posts
+        box(g, green, W * 0.6, 0.4, 3, 0, 4.2, sz + 9.4);
+        for (const x of [-W * 0.28, -W * 0.1, W * 0.1, W * 0.28])
+          cyl(g, M.white, 0.15, 0.15, 4.2, x, 0, sz + 10.6, 8);
+        signBoard(g, "GROVE MARKET", 16, 2.2, 0, 6.2, sz + 8.05, 0, {
+          bg: "#2f8f5a",
+          fg: "#ffffff",
+        });
+        signBoard(g, "HOME OF THE TWO-HAND SUB", 9, 0.8, 0, 4.9, sz + 11.1, 0, {
+          bg: "#f6f3ec",
+          fg: "#2f8f5a",
+        });
+        // stall lines
+        for (let k = -6; k <= 6; k++) {
+          const ln = box(g, M.white, 0.12, 0.02, 5, k * 3, 0.06, D / 2 - 7);
+          ln.castShadow = false;
+        }
+        // the cart corral and some carts
+        box(g, M.steel, 4, 0.08, 0.06, W / 2 - 6, 1.0, D / 2 - 14);
+        box(g, M.steel, 4, 0.08, 0.06, W / 2 - 6, 1.0, D / 2 - 15.2);
+        for (let k = 0; k < 3; k++) {
+          const c = box(
+            g,
+            M.steel,
+            0.9,
+            0.7,
+            0.55,
+            W / 2 - 7.5 + k * 0.5,
+            0.35,
+            D / 2 - 14.6,
+          );
+          c.castShadow = false;
+        }
+        // light poles
+        for (const x of [-W / 4, W / 4]) {
+          cyl(g, M.steel, 0.12, 0.15, 8, x, 0, D / 2 - 7, 8);
+          box(g, M.white, 1.4, 0.25, 0.6, x, 8, D / 2 - 7);
+        }
+        break;
+      }
       case "opera": {
         box(g, M.glass, W, 22, D);
         const r = box(g, M.white, W * 1.3, 1.5, D * 1.2, 0, 22);

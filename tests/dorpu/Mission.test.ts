@@ -33,6 +33,14 @@ const POIS: Record<string, { x: number; y: number }> = {
   spinster_plaza: { x: -420, y: 180 },
   duane_house: { x: 300, y: -300 },
   church_street: { x: 600, y: 600 },
+  earl_shack: { x: -17, y: -1276 },
+  darlene_house: { x: -526, y: 1090 },
+  bongo_golf: { x: -2256, y: -2286 },
+  lazy_river: { x: -2088, y: -4170 },
+  park_lot: { x: -1408, y: -3680 },
+  grove_market_1: { x: 925, y: 276 },
+  grove_market_2: { x: -515, y: -374 },
+  grove_market_3: { x: -23, y: 596 },
 };
 
 function facts(over: Partial<Facts> = {}): Facts {
@@ -490,5 +498,228 @@ describe("Quests", () => {
     cs = run.update(1, inYard);
     expect(kinds(cs)).toEqual(["say"]);
     expect(kinds(run.advance(facts()))).toEqual(["passed"]);
+  });
+});
+
+describe("Gators, loads and weather", () => {
+  const def = (steps: MissionDef["steps"]): MissionDef => ({
+    id: "t",
+    giver: "t",
+    chain: "t",
+    order: 1,
+    title: "T",
+    blurb: "",
+    reward: { money: 10 },
+    steps,
+  });
+
+  it("nooses a gator by staying close long enough, then it's caught", () => {
+    const run = new MissionRun(
+      def([
+        {
+          k: "noose",
+          text: "Noose it",
+          group: "g",
+          seconds: 3,
+          into: "caught",
+        },
+        { k: "end" },
+      ]),
+    );
+    const at = { g: [{ x: 10, y: 0 }] };
+    run.start(facts({ standing: { g: 1 }, npcs: at }));
+    // far off: nothing
+    for (let k = 0; k < 20; k++)
+      run.update(0.25, facts({ standing: { g: 1 }, npcs: at }));
+    expect(run.state).toBe("running");
+    // close: three seconds of it
+    let out: Command[] = [];
+    for (let k = 0; k < 13 && run.state === "running"; k++)
+      out = run.update(
+        0.25,
+        facts({
+          players: [{ x: 9, y: 0, car: null, air: 0 }],
+          standing: { g: 1 },
+          npcs: at,
+        }),
+      );
+    expect(kinds(out)).toEqual(["caught", "passed"]);
+    expect(out[0]).toEqual({ c: "caught", group: "g", into: "caught" });
+  });
+
+  it("fails if the gator it was after is dead", () => {
+    const run = new MissionRun(
+      def([
+        { k: "noose", text: "Noose it", group: "g", seconds: 3 },
+        { k: "end" },
+      ]),
+    );
+    run.start(facts({ standing: { g: 1 } }));
+    const out = run.update(0.1, facts({ standing: { g: 0 } }));
+    expect(kinds(out)).toEqual(["failed"]);
+  });
+
+  it("stows the caught ones in the truck when they're brought to it", () => {
+    const run = new MissionRun(
+      def([
+        {
+          k: "goto",
+          text: "To the truck",
+          at: { x: 0, y: 0 },
+          radius: 5,
+          with: { group: "caught", count: 2, stow: true },
+        },
+        { k: "end" },
+      ]),
+    );
+    run.start(facts());
+    // one with you: not yet
+    expect(
+      run.update(0.1, facts({ npcs: { caught: [{ x: 2, y: 0 }] } })),
+    ).toEqual([]);
+    const out = run.update(
+      0.1,
+      facts({
+        npcs: {
+          caught: [
+            { x: 2, y: 0 },
+            { x: 0, y: 3 },
+          ],
+        },
+      }),
+    );
+    expect(kinds(out)).toEqual(["stow", "passed"]);
+  });
+
+  it("loses a piece of the load for speeding or a bump, and fails when it's all gone", () => {
+    const run = new MissionRun(
+      def([
+        {
+          k: "goto",
+          text: "Get the plywood home",
+          at: { x: 1000, y: 0 },
+          car: "truck",
+          cargo: { count: 2, maxSpeed: 20, what: "sheets" },
+        },
+        { k: "end" },
+      ]),
+    );
+    const car = (speed: number, impact = 0) =>
+      facts({
+        players: [{ x: 0, y: 0, car: "truck", air: 0 }],
+        cars: {
+          truck: { x: 0, y: 0, wrecked: false, stopped: false, speed, impact },
+        },
+      });
+    run.start(car(0));
+    // under the limit: fine
+    for (let k = 0; k < 20; k++) expect(run.update(0.1, car(18))).toEqual([]);
+    // a blip over it isn't enough; keeping it up is
+    expect(run.update(0.3, car(25))).toEqual([]);
+    const out = run.update(0.4, car(25));
+    expect(out[0]).toEqual({
+      c: "cargo",
+      car: "truck",
+      left: 1,
+      what: "sheets",
+    });
+    // a moment's grace, then a bump takes the last one
+    expect(run.update(0.5, car(10, 9))).toEqual([]);
+    run.update(1.0, car(10));
+    const last = run.update(0.1, car(10, 9));
+    expect(kinds(last)).toEqual(["cargo", "failed"]);
+  });
+
+  it("turns the weather", () => {
+    const run = new MissionRun(
+      def([
+        { k: "weather", storm: 1 },
+        { k: "goto", text: "Go", at: { x: 50, y: 0 } },
+        { k: "end" },
+      ]),
+    );
+    const out = run.start(facts());
+    expect(kinds(out)).toEqual(["weather", "objective"]);
+    expect(out[0]).toEqual({ c: "weather", storm: 1 });
+  });
+});
+
+describe("Big Earl and Darlene", () => {
+  const at = (x: number, y: number, car: string | null = null) => ({
+    x,
+    y,
+    car,
+    air: 0,
+  });
+
+  it("Retention Pond Patrol: three nooses, then all three to the truck", () => {
+    const run = new MissionRun(load("earl_1"));
+    expect(kinds(run.start(facts()))).toEqual(["say"]);
+    expect(kinds(run.advance(facts()))).toEqual(["say"]);
+    // "Let's go."
+    let cs = run.advance(facts(), 2);
+    expect(kinds(cs)).toEqual([
+      "spawnCar",
+      "spawnNpcs",
+      "spawnNpcs",
+      "spawnNpcs",
+      "objective",
+    ]);
+    const ponds = {
+      g1: [{ x: -25, y: -1570 }],
+      g2: [{ x: -138, y: -1626 }],
+      g3: [{ x: -253, y: -1508 }],
+    };
+    const standing = { g1: 1, g2: 1, g3: 1, caught: 0 };
+    for (const g of ["g1", "g2", "g3"] as const) {
+      const p = ponds[g][0];
+      let out: Command[] = [];
+      for (let k = 0; k < 20 && !out.some((c) => c.c === "caught"); k++)
+        out = run.update(
+          0.25,
+          facts({ players: [at(p.x + 1, p.y)], standing, npcs: ponds }),
+        );
+      expect(out[0]).toEqual({ c: "caught", group: g, into: "caught" });
+    }
+    // back at the truck with the three behind on their ropes
+    const truck = { x: POIS.earl_shack.x - 6.5, y: POIS.earl_shack.y + 8.4 };
+    const behind = [0, 1, 2].map((k) => ({ x: truck.x + k, y: truck.y + 2 }));
+    cs = run.update(
+      0.1,
+      facts({ players: [at(truck.x, truck.y)], npcs: { caught: behind } }),
+    );
+    expect(kinds(cs)).toEqual(["stow", "say"]);
+    cs = run.advance(facts());
+    expect(kinds(cs)).toEqual(["passed"]);
+  });
+
+  it("Plywood Run: drive gently and the plywood arrives", () => {
+    const run = new MissionRun(load("darlene_2"));
+    run.start(facts());
+    let cs = run.advance(facts());
+    expect(kinds(cs)).toEqual(["spawnCar", "objective"]);
+    const truck = (x: number, y: number, speed: number) =>
+      facts({
+        players: [at(x, y, "truck")],
+        cars: {
+          truck: { x, y, wrecked: false, stopped: speed < 1, speed, impact: 0 },
+        },
+      });
+    cs = run.update(0.1, truck(0, 0, 0));
+    expect(kinds(cs)).toEqual(["objective"]);
+    expect(run.cargoLeft).toBe(8);
+    for (let k = 0; k < 50; k++) run.update(0.1, truck(k, 0, 15));
+    expect(run.cargoLeft).toBe(8);
+    const home = { x: POIS.darlene_house.x + 9, y: POIS.darlene_house.y - 0.3 };
+    cs = run.update(0.1, truck(home.x, home.y, 2));
+    expect(kinds(cs)).toEqual(["say"]);
+  });
+
+  it("Flamingo Recovery brings the storm in", () => {
+    const run = new MissionRun(load("darlene_3"));
+    run.start(facts());
+    run.advance(facts());
+    const cs = run.advance(facts(), 1);
+    expect(kinds(cs)).toEqual(["weather", "objective"]);
   });
 });

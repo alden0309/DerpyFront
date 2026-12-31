@@ -1,0 +1,121 @@
+{
+  "id": "darlene_1",
+  "giver": "darlene",
+  "chain": "darlene",
+  "order": 1,
+  "title": "Water, Bread, Batteries",
+  "blurb": "A storm is four days out. Darlene needs water, bread and batteries from three Grove Markets before the panic-buyers clean them out.",
+  "reward": {
+    "money": 650,
+    "headline": "Florida Woman Beats Panic-Buyers to Last Bread in County; Storm Still Four Days Out"
+  },
+  "steps": [
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Darlene",
+          "say": "There's a storm out past the Bahamas. Four days out. Could go anywhere. Could go nowhere."
+        },
+        {
+          "who": "Darlene",
+          "say": "Which means every person in this county is about to buy every loaf of bread in this county. I need water, bread and batteries. Three Grove Markets. Go now."
+        },
+        {
+          "who": "Darlene",
+          "say": "And watch yourself in there. People get strange in the bread aisle. I saw a man trade a jet ski for a baguette in '17."
+        }
+      ]
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "buyers1",
+      "kind": "snowbird",
+      "count": 3,
+      "hostile": true,
+      "at": {
+        "poi": "grove_market_1",
+        "dx": 0.2,
+        "dy": -3
+      },
+      "spread": 8
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "buyers2",
+      "kind": "snowbird",
+      "count": 3,
+      "hostile": true,
+      "at": {
+        "poi": "grove_market_2",
+        "dx": -3,
+        "dy": 0.1
+      },
+      "spread": 8
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "buyers3",
+      "kind": "snowbird",
+      "count": 3,
+      "hostile": true,
+      "at": {
+        "poi": "grove_market_3",
+        "dx": -2.9,
+        "dy": 0.7
+      },
+      "spread": 8
+    },
+    {
+      "k": "collect",
+      "text": "Beat the panic-buyers to three Grove Markets",
+      "prop": "groceries",
+      "radius": 4,
+      "at": [
+        {
+          "poi": "grove_market_1",
+          "dx": 0.2,
+          "dy": -3
+        },
+        {
+          "poi": "grove_market_2",
+          "dx": -3,
+          "dy": 0.1
+        },
+        {
+          "poi": "grove_market_3",
+          "dx": -2.9,
+          "dy": 0.7
+        }
+      ]
+    },
+    {
+      "k": "goto",
+      "text": "Bring it all back to Darlene's",
+      "at": {
+        "poi": "darlene_house",
+        "dx": 9,
+        "dy": -0.3
+      },
+      "radius": 9,
+      "timer": 240,
+      "failText": "The bread went stale. It's been that kind of week."
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Darlene",
+          "say": "Forty-eight bottles of water, nine loaves, every size of battery they make. And one sub. Two-hand. For the road."
+        },
+        {
+          "who": "Darlene",
+          "say": "Storm's turned north, by the way. It's going to miss us entirely. Doesn't matter. Next one won't."
+        }
+      ]
+    },
+    {
+      "k": "end"
+    }
+  ]
+}

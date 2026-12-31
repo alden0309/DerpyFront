@@ -7,12 +7,13 @@
 
 import {
   available,
-  MissionRun,
-  tally,
   type Command,
   type Facts,
   type MissionDef,
+  MissionRun,
+  type NpcKindName,
   type Place,
+  tally,
 } from "../../engine/Mission";
 import type { DorpuEvent } from "../../engine/Protocol";
 import type { World } from "../../engine/World";
@@ -41,21 +42,38 @@ export interface QuestHost {
   ): void;
   questCars(): Record<
     string,
-    { x: number; y: number; wrecked: boolean; stopped: boolean }
+    {
+      x: number;
+      y: number;
+      wrecked: boolean;
+      stopped: boolean;
+      speed?: number;
+      impact?: number;
+    }
   >;
   clearQuestCars(): void;
   spawnNpcs(
     def: {
       group: string;
-      kind: "goon" | "worker" | "snowbird" | "tourist";
+      kind: NpcKindName;
       count: number;
       armed?: boolean;
       hostile?: boolean;
       spread?: number;
+      big?: boolean;
+      flee?: boolean;
     },
     x: number,
     y: number,
   ): void;
+  /** Someone got a noose on one of a group: it follows them now (as group `into`). */
+  catchNpc(group: string, into: string): void;
+  /** A group's gone in the back of the truck. */
+  stowNpcs(group: string): void;
+  /** A piece of a car's load blew off (`left` still on). */
+  cargoLost(car: string, left: number, what: string): void;
+  /** The weather a quest wants (null: the city's own again). */
+  weather(storm: number | null): void;
   npcStanding(): Record<string, number>;
   npcPositions(): Record<string, { x: number; y: number }[]>;
   /** A quest sets off the alarm: the wanted level goes to at least this. */
@@ -117,6 +135,26 @@ export class Quests {
   }
 
   /** Things lying about for the current step to pick up (cones, a book). */
+  /** A noose step under way: the group, and how close you have to be. */
+  noosing(): { group: string; radius: number } | null {
+    const run = this.run;
+    if (!run || run.state !== "running") return null;
+    const s = run.def.steps[run.step];
+    return s?.k === "noose"
+      ? { group: s.group, radius: s.radius ?? 2.6 }
+      : null;
+  }
+
+  /** A load on the quest car now: how much is left, and on which car. */
+  cargo(): { car: string; left: number; what: string } | null {
+    const run = this.run;
+    if (!run || run.state !== "running") return null;
+    const s = run.def.steps[run.step];
+    return s?.k === "goto" && s.cargo && s.car
+      ? { car: s.car, left: run.cargoLeft, what: s.cargo.what }
+      : null;
+  }
+
   props(): { x: number; y: number; prop: string }[] {
     return this.run ? this.run.props(this.place) : [];
   }
@@ -321,6 +359,19 @@ export class Quests {
         case "wanted":
           this.host.raiseWanted(c.stars);
           break;
+        case "caught":
+          this.host.catchNpc(c.group, c.into);
+          this.host.hud.toast("Got him!", 2);
+          break;
+        case "stow":
+          this.host.stowNpcs(c.group);
+          break;
+        case "cargo":
+          this.host.cargoLost(c.car, c.left, c.what);
+          break;
+        case "weather":
+          this.host.weather(c.storm);
+          break;
       }
     }
   }
@@ -371,6 +422,7 @@ export class Quests {
     this.timer = null;
     this.host.setTarget(null);
     this.host.clearQuestCars();
+    this.host.weather(null);
     if (!def) return;
     this.banner(ok, def.title, sub, headline);
     this.host.send({
