@@ -1855,6 +1855,9 @@ class Game implements GameHandle {
     const out = this.npcs.hurt(n, damage, gun, dx, dy, this.clock);
     if (out === "down")
       setTimeout(() => this.effects.pool(n.w.x, n.w.y, n.w.z), 600);
+    // a gator, or a thief on the run, stopped without a gun: a citizen's
+    // arrest (Florida allows it, probably); anything else is a crime
+    if ((n.kind === "gator" || n.flee) && !gun) return;
     // shooting at a crowd of goons is still a crime in Orlando-ish
     if (out) this.crime(out === "down" ? "downed" : "knockout", false);
     else this.crime("assault", false);

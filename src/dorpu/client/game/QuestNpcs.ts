@@ -141,7 +141,9 @@ export class QuestNpcs {
             ? 300
             : def.kind === "goon" && !def.flee
               ? 70
-              : 40,
+              : def.flee
+                ? 24
+                : 40,
         state: "idle",
         leader: -1,
         home: { x: px, y: py },
@@ -574,7 +576,7 @@ export class QuestNpcs {
     if (n.stamina <= 0) {
       // winded: a stop to pant a while
       n.stamina = gator ? 16 : 10;
-      n.restUntil = clock + (gator ? 6 : 3.5);
+      n.restUntil = clock + (gator ? 6 : 4);
       return { mx: 0, my: 0, run: false };
     }
     const away = Math.atan2(n.w.y - near.y, n.w.x - near.x);
@@ -639,6 +641,8 @@ export class QuestNpcs {
     }
     n.hp -= damage;
     if (n.hostile) n.state = "fight";
+    // a runner who takes a swing stumbles a moment
+    if (n.flee && n.hp > 0) n.restUntil = Math.max(n.restUntil, clock + 1.2);
     if (n.hp > 0) return null;
     n.fallDir =
       Math.cos(n.w.heading) * dx + Math.sin(n.w.heading) * dy > 0 ? -1 : 1;

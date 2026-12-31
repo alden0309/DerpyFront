@@ -846,7 +846,7 @@
       },
       "radius": 14,
       "car": "van",
-      "timer": 330,
+      "timer": 360,
       "failText": "The rope dropped without Pam. She's lying face down in Zone Despair. She says she's fine. She is not fine.",
       "with": {
         "group": "pam",

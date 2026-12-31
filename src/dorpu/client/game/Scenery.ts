@@ -314,14 +314,11 @@ export class QuestScenery {
       }
     }
     if (moved) this.draw();
-    // the arrow board's lamps chase along the arrow
-    const step = Math.floor(this.animT * 3) % 5;
+    // the arrow boards flash
+    const on = this.animT % 1 < 0.6;
     for (const p of this.items) {
       if (p.item.prop !== "arrowboard") continue;
-      p.obj.traverse((o) => {
-        if (o instanceof THREE.Mesh && o.userData.lamp !== undefined)
-          o.visible = o.userData.lamp <= step;
-      });
+      for (const o of p.obj.children) if (o.userData.lamp) o.visible = on;
     }
     return hits;
   }
@@ -372,12 +369,6 @@ export class QuestScenery {
     return Math.abs(u) <= c.hl + m && Math.abs(v) <= c.hw + m;
   }
 
-  private mat(color: number) {
-    const m = new THREE.MeshStandardMaterial({ color, roughness: 0.7 });
-    this.mats.push(m);
-    return m;
-  }
-
   private geo<T extends THREE.BufferGeometry>(g: T): T {
     this.geos.push(g);
     return g;
@@ -422,60 +413,86 @@ export class QuestScenery {
 
   private build(it: SceneryItem): THREE.Object3D {
     const g = new THREE.Group();
-    const add = (geo: THREE.BufferGeometry, m: THREE.Material) => {
-      const mesh = new THREE.Mesh(this.geo(geo), m);
-      g.add(mesh);
-      return mesh;
-    };
-    const orange = this.mat(ORANGE);
-    const dark = this.mat(DARK);
     if (it.prop === "arrowboard") {
-      // a little trailer, a mast, a black board of amber lamps in an arrow
-      // (the board faces the way it's turned: +x)
-      add(new THREE.BoxGeometry(1.2, 0.35, 2.0), orange).position.y = 0.55;
-      for (const z of [-0.65, 0.65]) {
-        const w = add(new THREE.CylinderGeometry(0.28, 0.28, 0.2, 12), dark);
-        w.rotation.x = Math.PI / 2;
-        w.position.set(0, 0.28, z);
-      }
-      add(new THREE.BoxGeometry(0.12, 1.6, 0.12), dark).position.set(0, 1.5, 0);
-      add(new THREE.BoxGeometry(0.12, 1.2, 2.4), dark).position.set(0, 2.7, 0);
-      const lamp = new THREE.MeshBasicMaterial({ color: 0xffb020 });
-      this.mats.push(lamp);
-      const lg = this.geo(new THREE.CircleGeometry(0.07, 8));
-      // a shaft along the board, then the head: lit in a chase, tail to tip
-      const pts: [number, number, number][] = [];
-      for (let k = 0; k < 7; k++)
-        pts.push([0, 0.9 - k * 0.27, Math.floor(k / 2)]);
+      // a little trailer, a mast, a black board of amber lamps in an
+      // arrow (the board faces the way it's turned: +x); one mesh for the
+      // trailer and board, one for the lamps, which flash
+      const body = mergeGeometries([
+        part(new THREE.BoxGeometry(1.2, 0.35, 2.0), ORANGE, 0, 0.55),
+        part(
+          new THREE.CylinderGeometry(0.28, 0.28, 0.2, 12),
+          DARK,
+          0,
+          0.28,
+          -0.65,
+          Math.PI / 2,
+        ),
+        part(
+          new THREE.CylinderGeometry(0.28, 0.28, 0.2, 12),
+          DARK,
+          0,
+          0.28,
+          0.65,
+          Math.PI / 2,
+        ),
+        part(new THREE.BoxGeometry(0.12, 1.6, 0.12), DARK, 0, 1.5),
+        part(new THREE.BoxGeometry(0.12, 1.2, 2.4), DARK, 0, 2.7),
+      ])!;
+      g.add(new THREE.Mesh(this.geo(body), this.vmat));
+      const lamps: THREE.BufferGeometry[] = [];
+      const pts: [number, number][] = [];
+      for (let k = 0; k < 7; k++) pts.push([0, 0.9 - k * 0.27]);
       for (let k = 1; k <= 3; k++) {
-        pts.push([k * 0.15, -0.75 + k * 0.17, 4]);
-        pts.push([-k * 0.15, -0.75 + k * 0.17, 4]);
+        pts.push([k * 0.15, -0.75 + k * 0.17]);
+        pts.push([-k * 0.15, -0.75 + k * 0.17]);
       }
-      for (const [y, z, stage] of pts) {
-        const m = new THREE.Mesh(lg, lamp);
-        m.position.set(0.07, 2.7 + y, z);
-        m.rotation.y = Math.PI / 2;
-        m.userData.lamp = stage;
-        g.add(m);
-      }
+      for (const [y, z] of pts)
+        lamps.push(
+          new THREE.CircleGeometry(0.07, 8)
+            .rotateY(Math.PI / 2)
+            .translate(0.07, 2.7 + y, z),
+        );
+      const lampGeo = mergeGeometries(lamps)!;
+      for (const l of lamps) l.dispose();
+      const lampMat = new THREE.MeshBasicMaterial({ color: 0xffb020 });
+      this.mats.push(lampMat);
+      const lampMesh = new THREE.Mesh(this.geo(lampGeo), lampMat);
+      lampMesh.userData.lamp = true;
+      g.add(lampMesh);
     } else {
-      // an orange diamond on a folding stand, facing the way it's turned
-      const plate = add(
-        new THREE.PlaneGeometry(1.2, 1.2),
+      // an orange diamond on a folding stand, facing the way it's turned:
+      // the face, and one mesh for its back and legs
+      const plate = new THREE.Mesh(
+        this.geo(new THREE.PlaneGeometry(1.1, 1.1)),
         this.face(it.text ?? "ROAD\nWORK\nAHEAD", "#ff8a1a", "#1b1b1b"),
       );
       plate.position.set(0.03, 1.45, 0);
       plate.rotation.set(0, Math.PI / 2, Math.PI / 4, "YXZ");
-      plate.scale.setScalar(0.92);
-      const back = add(new THREE.PlaneGeometry(1.2, 1.2), dark);
-      back.position.set(0.02, 1.45, 0);
-      back.rotation.set(0, -Math.PI / 2, Math.PI / 4, "YXZ");
-      back.scale.setScalar(0.92);
-      for (const s of [-1, 1]) {
-        const leg = add(new THREE.BoxGeometry(0.05, 1.5, 0.05), dark);
-        leg.position.set(-0.1, 0.72, s * 0.35);
-        leg.rotation.x = s * 0.12;
-      }
+      g.add(plate);
+      const back = new THREE.PlaneGeometry(1.1, 1.1)
+        .rotateZ(Math.PI / 4)
+        .rotateY(-Math.PI / 2)
+        .translate(0.02, 1.45, 0);
+      const body = mergeGeometries([
+        part(back, DARK),
+        part(
+          new THREE.BoxGeometry(0.05, 1.5, 0.05),
+          DARK,
+          -0.1,
+          0.72,
+          0.35,
+          0.12,
+        ),
+        part(
+          new THREE.BoxGeometry(0.05, 1.5, 0.05),
+          DARK,
+          -0.1,
+          0.72,
+          -0.35,
+          -0.12,
+        ),
+      ])!;
+      g.add(new THREE.Mesh(this.geo(body), this.vmat));
     }
     return g;
   }
