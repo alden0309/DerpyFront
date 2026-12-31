@@ -1,0 +1,173 @@
+{
+  "id": "walt_2",
+  "giver": "walt_doris",
+  "chain": "walt_doris",
+  "order": 2,
+  "title": "Blinker",
+  "blurb": "Walt's license is up for renewal and he's driving to the tag office himself. Up I-4. In the left lane. His blinker has been on since 2019.",
+  "reward": {
+    "money": 1000,
+    "headline": "Florida Man, 81, Drives I-4 With Left Blinker On For Entire Trip; 'It Was Already On,' He Explains"
+  },
+  "steps": [
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Doris",
+          "say": "Walter's driving himself to the tag office. Downtown. On I-4. I can't stop him. Nobody's stopped him since the Carter administration."
+        },
+        {
+          "who": "Doris",
+          "say": "He drives in the left lane at forty, with his blinker on. It's been on since 2019. He says it's 'a precaution'."
+        },
+        {
+          "who": "Doris",
+          "say": "People get angry. Some of them get very angry. Take my car and follow him. Keep the angry ones off him."
+        }
+      ]
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Walt",
+          "say": "I can hear you, Doris. I've been driving since Eisenhower. I'll be fine. The blinker is a precaution."
+        }
+      ]
+    },
+    {
+      "k": "spawnCar",
+      "id": "ride",
+      "model": 0,
+      "color": 3829720,
+      "at": {
+        "poi": "sunset_shuffle",
+        "dx": 10,
+        "dy": 17
+      },
+      "heading": -1.5708
+    },
+    {
+      "k": "enter",
+      "text": "Get in Doris's car (she isn't allowed to drive it since the incident)",
+      "car": "ride"
+    },
+    {
+      "k": "spawnCar",
+      "id": "walt",
+      "model": 8,
+      "color": 14207400,
+      "at": {
+        "poi": "sunset_shuffle",
+        "dx": -10,
+        "dy": 17
+      },
+      "heading": -1.5708,
+      "driverAs": "walt_doris",
+      "blinker": true,
+      "drive": {
+        "mode": "route",
+        "to": {
+          "poi": "city_hall",
+          "dx": 0,
+          "dy": 22
+        },
+        "speed": 13
+      }
+    },
+    {
+      "k": "escort",
+      "text": "Follow Walt up onto I-4",
+      "car": "walt",
+      "at": {
+        "x": -300,
+        "y": -965
+      },
+      "radius": 30,
+      "maxGap": 160,
+      "failText": "Walt's car is totaled. Walt's fine. Walt is furious. The blinker is still on."
+    },
+    {
+      "k": "spawnCar",
+      "id": "rage1",
+      "model": 2,
+      "color": 2236962,
+      "at": {
+        "x": -462,
+        "y": -1131
+      },
+      "heading": 1.2,
+      "driver": "goon",
+      "drive": {
+        "mode": "ram",
+        "target": "walt",
+        "speed": 26
+      }
+    },
+    {
+      "k": "spawnCar",
+      "id": "rage2",
+      "model": 2,
+      "color": 9050650,
+      "at": {
+        "x": -430,
+        "y": -1099
+      },
+      "heading": 1.2,
+      "driver": "goon",
+      "drive": {
+        "mode": "ram",
+        "target": "walt",
+        "speed": 26
+      }
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Walt (on Doris's phone)",
+          "say": "There's a truck flashing its lights at me. How nice. I'll wave."
+        }
+      ]
+    },
+    {
+      "k": "escort",
+      "text": "Keep the road-ragers off Walt (ram them till they give up)",
+      "car": "walt",
+      "at": {
+        "poi": "city_hall",
+        "dx": 0,
+        "dy": 22
+      },
+      "radius": 16,
+      "maxGap": 160,
+      "failText": "Walt's car is totaled. Walt's fine. Walt is furious. The blinker is still on."
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Walt",
+          "say": "Made it. Nice drive. Some fella in a pickup kept trying to say hello."
+        },
+        {
+          "who": "Walt",
+          "say": "They've got me down for an eye test. Doris says I'll pass if I squint the right way."
+        }
+      ]
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Doris (on the phone)",
+          "say": "Thank you, dear. There's money in the envelope in my car's glovebox. Leave the car. Walter can drive it home. ...No. Bring the car home."
+        }
+      ]
+    },
+    {
+      "k": "end"
+    }
+  ]
+}

@@ -1,0 +1,141 @@
+{
+  "id": "velvetine_1",
+  "giver": "velvetine",
+  "chain": "velvetine",
+  "order": 1,
+  "title": "Line Management",
+  "blurb": "The Gravity Grinder opened across I-Drive with a five-minute wait. Wonderwhelm's flagship ride has a four-hour wait. Velvetine Glitterhorn finds this unacceptable.",
+  "reward": {
+    "money": 850,
+    "headline": "I-Drive Drop Tower's Wait Time Jumps to 95 Minutes After Mysterious Crowd Arrives; Crowd 'Not Sure Why We're Here'"
+  },
+  "steps": [
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Velvetine",
+          "say": "Velvetine Glitterhorn. Chief Executive, Wonderwhelm Holdings. You may call me Ms. Glitterhorn. Everyone else calls me 'the Glitterhorn'. I allow it."
+        },
+        {
+          "who": "Velvetine",
+          "say": "Across I-Drive, a 'thrill ride' called the Gravity Grinder has opened with a FIVE MINUTE wait. Do you know what a five-minute wait tells a guest? That nobody wants to ride it. Except, apparently, everybody."
+        },
+        {
+          "who": "Velvetine",
+          "say": "Our Sunburn Coaster has a four-hour wait. That's not a problem. That's a brand. I need their line long. Find tourists. Walk them over. Tourists join any line they see. It's biology."
+        }
+      ]
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Velvetine",
+          "say": "Six should do it. Six tourists makes a line look like a commitment."
+        }
+      ],
+      "choices": [
+        {
+          "text": "Isn't that just... free customers for them?",
+          "set": {
+            "q": 1
+          }
+        },
+        {
+          "text": "Six tourists. On it.",
+          "set": {
+            "q": 0
+          }
+        }
+      ]
+    },
+    {
+      "k": "if",
+      "flag": "q",
+      "is": 0,
+      "then": "go"
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Velvetine",
+          "say": "A guest in their line is a guest who is bored. A bored guest posts. A post says 'ninety-minute wait'. The ninety-minute wait is the post. Not the ride. Keep up."
+        }
+      ]
+    },
+    {
+      "k": "spawnNpcs",
+      "label": "go",
+      "group": "tourists",
+      "kind": "tourist",
+      "count": 2,
+      "at": {
+        "poi": "wheel",
+        "dx": 0,
+        "dy": 40
+      },
+      "spread": 5
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "tourists",
+      "kind": "tourist",
+      "count": 2,
+      "at": {
+        "poi": "spinster_plaza",
+        "dx": 0,
+        "dy": 30
+      },
+      "spread": 5
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "tourists",
+      "kind": "tourist",
+      "count": 2,
+      "at": {
+        "poi": "flip_house",
+        "dx": 0,
+        "dy": 26
+      },
+      "spread": 5
+    },
+    {
+      "k": "goto",
+      "text": "Get six tourists into the Gravity Grinder's line",
+      "at": {
+        "poi": "grinder",
+        "dx": 0,
+        "dy": 14
+      },
+      "radius": 8,
+      "with": {
+        "group": "tourists",
+        "count": 6
+      }
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Gravity Grinder sign",
+          "say": "WAIT TIME: 5 MIN ... 25 MIN ... 60 MIN ... 95 MIN"
+        }
+      ]
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Velvetine (on the phone)",
+          "say": "Ninety-five minutes. Do you hear that? That's the sound of their brand eroding. Your fee has been wired. Don't thank me. Thank synergy."
+        }
+      ]
+    },
+    {
+      "k": "end"
+    }
+  ]
+}

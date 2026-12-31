@@ -1,0 +1,203 @@
+{
+  "id": "walt_1",
+  "giver": "walt_doris",
+  "chain": "walt_doris",
+  "order": 1,
+  "title": "Early Bird",
+  "blurb": "The Golden Trough's early-bird special ends at five. Walt and Doris have never once paid full price for prime rib, and they're not starting today.",
+  "reward": {
+    "money": 750,
+    "headline": "Florida Snowbirds Make Early-Bird Buffet With Minutes to Spare; Couple 'Pleased With Value'"
+  },
+  "steps": [
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Walt",
+          "say": "Walt Brubaker. This is Doris. Toledo, Ohio, May through October; here, November through April. Like the manatees."
+        },
+        {
+          "who": "Walt",
+          "say": "The Golden Trough does an early-bird special, three-thirty to five. Prime rib, two sides, a roll. Eleven ninety-nine. Seniors ten percent off. You do the math."
+        },
+        {
+          "who": "Walt",
+          "say": "Problem is, I'm not allowed to drive after three o'clock. Doris's rule. Something about the sun. And the mailbox."
+        }
+      ]
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Doris",
+          "say": "We need to stop at the Grove Market pharmacy first. Walter's pills. And you'll keep it under fifty-five, young man. I'll know."
+        }
+      ],
+      "choices": [
+        {
+          "text": "What happened to the mailbox?",
+          "set": {
+            "q": 1
+          }
+        },
+        {
+          "text": "Under fifty-five. Got it.",
+          "set": {
+            "q": 0
+          }
+        }
+      ]
+    },
+    {
+      "k": "if",
+      "flag": "q",
+      "is": 0,
+      "then": "go"
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Walt",
+          "say": "The mailbox was in the wrong place."
+        }
+      ]
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Doris",
+          "say": "It was in the same place it's been since 1994, Walter."
+        }
+      ]
+    },
+    {
+      "k": "spawnCar",
+      "id": "suv",
+      "model": 8,
+      "color": 14207400,
+      "at": {
+        "poi": "sunset_shuffle",
+        "dx": -10,
+        "dy": 17
+      },
+      "heading": -1.5708,
+      "label": "go"
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "brubakers",
+      "kind": "giver",
+      "as": "walt_doris",
+      "count": 1,
+      "at": {
+        "poi": "sunset_shuffle",
+        "dx": 3,
+        "dy": 8
+      },
+      "spread": 0.3
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "brubakers",
+      "kind": "giver",
+      "as": "doris",
+      "count": 1,
+      "at": {
+        "poi": "sunset_shuffle",
+        "dx": 4.5,
+        "dy": 8.5
+      },
+      "spread": 0.3
+    },
+    {
+      "k": "enter",
+      "text": "Get in the Brubakers' SUV (they'll get in with you)",
+      "car": "suv"
+    },
+    {
+      "k": "goto",
+      "text": "Drive Walt and Doris to the Grove Market pharmacy",
+      "at": {
+        "poi": "grove_market_2",
+        "dx": -3,
+        "dy": 6
+      },
+      "radius": 12,
+      "car": "suv",
+      "with": {
+        "group": "brubakers",
+        "count": 2
+      }
+    },
+    {
+      "k": "hold",
+      "text": "Wait while Walt gets his pills (he's chatting with the pharmacist)",
+      "at": {
+        "poi": "grove_market_2",
+        "dx": -3,
+        "dy": 6
+      },
+      "radius": 14,
+      "seconds": 8
+    },
+    {
+      "k": "goto",
+      "text": "Get them to the Golden Trough before the early bird flies",
+      "at": {
+        "poi": "buffet",
+        "dx": 0,
+        "dy": 8
+      },
+      "radius": 12,
+      "car": "suv",
+      "timer": 150,
+      "failText": "Five o'clock. Full price. Walt is staring at the menu like it owes him money.",
+      "with": {
+        "group": "brubakers",
+        "count": 2,
+        "stow": true
+      },
+      "cargo": {
+        "count": 4,
+        "maxSpeed": 24,
+        "what": "of Doris's patience",
+        "lines": [
+          "Doris: \"Fifty-FIVE, young man.\"",
+          "Doris: \"WALTER. Tell him.\" Walt: \"Son, she's telling you.\"",
+          "Doris: \"I can see the speedometer from back here, you know.\"",
+          "Doris: \"That's IT. Pull over.\""
+        ],
+        "failText": "Doris made you pull over. They're walking the rest of the way. She'll tell everyone at shuffleboard."
+      }
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Walt",
+          "say": "Four forty-one. Under the wire. Prime rib, here we come."
+        },
+        {
+          "who": "Walt",
+          "say": "Here. For your trouble. Don't spend it on gas, it's highway robbery."
+        }
+      ]
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Doris",
+          "say": "You drove very nicely, dear. Mostly."
+        }
+      ]
+    },
+    {
+      "k": "end"
+    }
+  ]
+}

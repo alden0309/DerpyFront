@@ -139,6 +139,88 @@
         "build": 0.95
       },
       "hello": "Brenda is holding a clipboard, a tape measure and, somehow, a grudge."
+    },
+    {
+      "id": "walt_doris",
+      "name": "Walt & Doris Brubaker",
+      "short": "W",
+      "at": {
+        "poi": "sunset_shuffle",
+        "dx": 3,
+        "dy": 8
+      },
+      "look": {
+        "skin": 15845285,
+        "shirt": 8308928,
+        "pants": 14205850,
+        "hair": 15262422,
+        "style": 0,
+        "height": 1.02,
+        "build": 1.15
+      },
+      "hello": "Walt is holding a coupon book. Doris is holding Walt's elbow, and her own opinions."
+    },
+    {
+      "id": "doris",
+      "name": "Doris Brubaker",
+      "short": "D",
+      "at": {
+        "poi": "sunset_shuffle",
+        "dx": 4.5,
+        "dy": 8.5
+      },
+      "extra": true,
+      "look": {
+        "skin": 15845285,
+        "shirt": 16033480,
+        "pants": 16184300,
+        "hair": 13224393,
+        "style": 2,
+        "height": 0.92,
+        "build": 1.0
+      },
+      "hello": ""
+    },
+    {
+      "id": "velvetine",
+      "name": "Velvetine Glitterhorn",
+      "short": "V",
+      "at": {
+        "poi": "ww_hq",
+        "dx": 4,
+        "dy": 10
+      },
+      "look": {
+        "skin": 14724231,
+        "shirt": 1773616,
+        "pants": 1773616,
+        "hair": 10570282,
+        "style": 2,
+        "height": 1.06,
+        "build": 0.95
+      },
+      "hello": "Velvetine is on three phone calls at once and winning all of them."
+    },
+    {
+      "id": "flappy",
+      "name": "Flappy",
+      "short": "F",
+      "at": {
+        "poi": "ww_hq",
+        "dx": 0,
+        "dy": 0
+      },
+      "extra": true,
+      "look": {
+        "skin": 16027569,
+        "shirt": 15891112,
+        "pants": 15891112,
+        "hair": 16756768,
+        "style": 3,
+        "height": 1.1,
+        "build": 1.35
+      },
+      "hello": ""
     }
   ]
 }

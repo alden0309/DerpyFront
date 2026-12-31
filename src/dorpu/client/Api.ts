@@ -36,6 +36,8 @@ export interface GiverDef {
     build: number;
   };
   hello: string;
+  /** Only a look (someone a quest brings along, Doris say): stands nowhere, gives nothing. */
+  extra?: boolean;
 }
 
 export const missions = () =>

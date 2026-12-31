@@ -698,6 +698,155 @@ export class TallGrass {
   }
 }
 
+/**
+ * Fireworks: a rocket goes up, and bursts into a ball of sparks that fall
+ * and fade. A show keeps them coming over a place for a while; a single
+ * burst can go off anywhere (a crate of them falling off a truck).
+ */
+export class Fireworks {
+  private mesh: THREE.InstancedMesh | null = null;
+  private sparks: {
+    x: number;
+    y: number;
+    z: number;
+    vx: number;
+    vy: number;
+    vz: number;
+    t: number;
+    life: number;
+    color: THREE.Color;
+    rocket: boolean;
+  }[] = [];
+  private show: { x: number; y: number; until: number; next: number } | null =
+    null;
+  private clock = 0;
+  private static readonly MAX = 1400;
+  private static readonly COLORS = [
+    0xff4f8b, 0xffd23f, 0x3fe0d0, 0x8f7cff, 0xff7f2a, 0xffffff, 0x7bd389,
+  ];
+
+  constructor(private readonly scene: THREE.Scene) {}
+
+  /** A show over (x, y) at about `height` metres, for `seconds`. */
+  start(x: number, y: number, seconds: number): void {
+    this.show = { x, y, until: this.clock + seconds, next: 0 };
+  }
+
+  /** One burst, right here (z: how high). */
+  burst(x: number, y: number, z: number, big = 1): void {
+    const color = new THREE.Color(
+      Fireworks.COLORS[Math.floor(Math.random() * Fireworks.COLORS.length)],
+    );
+    const n = Math.round(70 * big);
+    for (let i = 0; i < n && this.sparks.length < Fireworks.MAX; i++) {
+      // even round a sphere
+      const u = Math.random() * 2 - 1;
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.sqrt(1 - u * u);
+      const sp = (10 + Math.random() * 4) * big;
+      this.sparks.push({
+        x,
+        y,
+        z,
+        vx: Math.cos(a) * r * sp,
+        vy: Math.sin(a) * r * sp,
+        vz: u * sp,
+        t: 0,
+        life: 1.6 + Math.random() * 0.8,
+        color,
+        rocket: false,
+      });
+    }
+  }
+
+  update(dt: number): void {
+    this.clock += dt;
+    const s = this.show;
+    if (s) {
+      if (this.clock > s.until) this.show = null;
+      else if (this.clock >= s.next) {
+        s.next = this.clock + 0.35 + Math.random() * 0.5;
+        // a rocket from the ground, a little off the middle
+        this.sparks.push({
+          x: s.x + (Math.random() - 0.5) * 80,
+          y: s.y + (Math.random() - 0.5) * 80,
+          z: 2,
+          vx: 0,
+          vy: 0,
+          vz: 38 + Math.random() * 10,
+          t: 0,
+          life: 1.2 + Math.random() * 0.3,
+          color: new THREE.Color(0xffe0a0),
+          rocket: true,
+        });
+      }
+    }
+    if (!this.sparks.length) {
+      if (this.mesh) this.mesh.count = 0;
+      return;
+    }
+    if (!this.mesh) {
+      const m = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+      });
+      this.mesh = new THREE.InstancedMesh(
+        new THREE.SphereGeometry(0.28, 6, 4),
+        m,
+        Fireworks.MAX,
+      );
+      this.mesh.frustumCulled = false;
+      this.scene.add(this.mesh);
+    }
+    const m4 = new THREE.Matrix4();
+    const c = new THREE.Color();
+    let n = 0;
+    const born: { x: number; y: number; z: number }[] = [];
+    this.sparks = this.sparks.filter((p) => {
+      p.t += dt;
+      if (p.t >= p.life) {
+        if (p.rocket) born.push({ x: p.x, y: p.y, z: p.z });
+        return false;
+      }
+      p.vz -= (p.rocket ? 4 : 6) * dt;
+      // the air slows the sparks
+      const drag = p.rocket ? 1 : 1 - Math.min(0.9, dt * 1.6);
+      p.vx *= drag;
+      p.vy *= drag;
+      p.vz *= drag;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      const fade = 1 - p.t / p.life;
+      const size = p.rocket ? 0.8 : 0.6 + fade * 0.8;
+      m4.makeScale(size, size, size).setPosition(p.x, p.z, -p.y);
+      this.mesh!.setMatrixAt(n, m4);
+      // bright (past white, for the glow), fading out
+      c.copy(p.color).multiplyScalar(3 * fade);
+      this.mesh!.setColorAt(n, c);
+      n++;
+      return true;
+    });
+    for (const b of born) this.burst(b.x, b.y, b.z, 1 + Math.random() * 0.5);
+    this.mesh.count = n;
+    this.mesh.instanceMatrix.needsUpdate = true;
+    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+  }
+
+  dispose(): void {
+    if (this.mesh) {
+      this.scene.remove(this.mesh);
+      this.mesh.geometry.dispose();
+      (this.mesh.material as THREE.Material).dispose();
+    }
+    this.mesh = null;
+    this.sparks = [];
+  }
+}
+
 /** The red fans of a guard's view on the ground. */
 export class SightCones {
   private group: THREE.Group | null = null;

@@ -103,6 +103,8 @@ export type StepDef =
          */
         lines?: string[];
         failText?: string;
+        /** What a piece coming off looks like: a sheet in the wind, or a crate going up. */
+        style?: "sheets" | "fireworks";
       };
       /**
        * Work zones on the way: over `maxSpeed` (m/s) inside one, in the
@@ -219,6 +221,8 @@ export type StepDef =
         text?: string;
       }[];
     }
+  /** Fireworks over a place, for a while (the show). */
+  | { k: "fireworks"; label?: string; at: Place; seconds: number }
   /** The weather turns (0 clear .. 1 a full storm) until the quest's over. */
   | { k: "weather"; label?: string; storm: number }
   /** Stay in a place this long (only the time someone's in it counts). */
@@ -289,7 +293,8 @@ export type PropKind =
   | "box"
   | "flamingo"
   | "groceries"
-  | "notice";
+  | "notice"
+  | "trophy";
 
 export interface MissionDef {
   id: string;
@@ -353,7 +358,15 @@ export type Command =
   /** A group's gone in the back of the truck: take them out of the world. */
   | { c: "stow"; group: string }
   /** A piece of the load's come off (`left` still on). */
-  | { c: "cargo"; car: string; left: number; what: string; line?: string }
+  | {
+      c: "cargo";
+      car: string;
+      left: number;
+      what: string;
+      line?: string;
+      style?: "sheets" | "fireworks";
+    }
+  | { c: "fireworks"; at: { x: number; y: number }; seconds: number }
   | { c: "weather"; storm: number }
   | { c: "scenery"; def: Extract<StepDef, { k: "scenery" }> }
   /** A word on screen (a toast). */
@@ -516,6 +529,10 @@ export class MissionRun {
           continue;
         case "scenery":
           out.push({ c: "scenery", def: s });
+          this.step++;
+          continue;
+        case "fireworks":
+          out.push({ c: "fireworks", at: f.place(s.at), seconds: s.seconds });
           this.step++;
           continue;
         case "if":
@@ -748,9 +765,12 @@ export class MissionRun {
           ) {
             const lost = s.cargo.count - this.cargoLeft;
             const lines = s.cargo.lines;
-            const line = lines?.length
-              ? { line: lines[Math.min(lost, lines.length - 1)] }
-              : {};
+            const line = {
+              ...(lines?.length
+                ? { line: lines[Math.min(lost, lines.length - 1)] }
+                : {}),
+              ...(s.cargo.style ? { style: s.cargo.style } : {}),
+            };
             this.cargoLeft--;
             this.cargoGrace = lines ? 2.5 : 1.4;
             this.overFor = 0;

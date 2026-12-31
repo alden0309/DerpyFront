@@ -1,0 +1,257 @@
+{
+  "id": "walt_3",
+  "giver": "walt_doris",
+  "chain": "walt_doris",
+  "order": 3,
+  "title": "Shuffleboard Showdown",
+  "blurb": "Palm Vista won the Central Florida Shuffleboard Cup with a ringer from Fort Myers. Walt and Doris would like it back. The cup, not the ringer.",
+  "reward": {
+    "money": 1500,
+    "headline": "Florida Retirees Recover Shuffleboard Trophy in Slow-Speed Golf Cart Chase; Rival Community 'Considering Options'"
+  },
+  "steps": [
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Walt",
+          "say": "The Central Florida Shuffleboard Cup. Sunset Shuffle won it eleven years running. Then Palm Vista brought in a ringer. From Fort Myers. Ex-pro. Twenty-two years old."
+        },
+        {
+          "who": "Walt",
+          "say": "Twenty-two! You have to be fifty-five to live there! They said he was 'visiting his grandmother'. All season."
+        }
+      ]
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Doris",
+          "say": "The cup's in a case outside their clubhouse. Their residents walk laps round it all day. Get it, get to the golf cart Walter's cousin left behind their bocce court, and come home."
+        }
+      ],
+      "choices": [
+        {
+          "text": "Isn't this stealing?",
+          "set": {
+            "q": 1
+          }
+        },
+        {
+          "text": "Bring the cup home. Got it.",
+          "set": {
+            "q": 0
+          }
+        }
+      ]
+    },
+    {
+      "k": "if",
+      "flag": "q",
+      "is": 0,
+      "then": "go"
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Walt",
+          "say": "It's repatriation. The cup belongs to the people. The people are us."
+        }
+      ]
+    },
+    {
+      "k": "goto",
+      "label": "go",
+      "text": "Get to Palm Vista Active Adult Community",
+      "at": {
+        "poi": "palm_vista",
+        "dx": 0,
+        "dy": 25
+      },
+      "radius": 30
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "pv",
+      "kind": "snowbird",
+      "count": 1,
+      "at": {
+        "poi": "palm_vista",
+        "dx": -14,
+        "dy": 3
+      },
+      "patrol": {
+        "poi": "palm_vista",
+        "dx": 14,
+        "dy": 3
+      },
+      "spread": 0.3
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "pv",
+      "kind": "snowbird",
+      "count": 1,
+      "at": {
+        "poi": "palm_vista",
+        "dx": -19,
+        "dy": -6
+      },
+      "patrol": {
+        "poi": "palm_vista",
+        "dx": -19,
+        "dy": 16
+      },
+      "spread": 0.3
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "pv",
+      "kind": "snowbird",
+      "count": 1,
+      "at": {
+        "poi": "palm_vista",
+        "dx": 19,
+        "dy": 16
+      },
+      "patrol": {
+        "poi": "palm_vista",
+        "dx": 19,
+        "dy": -6
+      },
+      "spread": 0.3
+    },
+    {
+      "k": "collect",
+      "text": "Lift the cup from its case (keep out of the residents' sight)",
+      "at": [
+        {
+          "poi": "palm_vista",
+          "dx": 0,
+          "dy": -5
+        }
+      ],
+      "radius": 1.9,
+      "prop": "trophy",
+      "avoid": {
+        "group": "pv",
+        "radius": 3,
+        "sight": 11,
+        "failText": "A resident saw you. Palm Vista's security golf cart has been summoned. It's quite slow, but it's very persistent. Try again."
+      }
+    },
+    {
+      "k": "spawnCar",
+      "id": "cart",
+      "model": 7,
+      "color": 8308928,
+      "at": {
+        "poi": "palm_vista",
+        "dx": 16,
+        "dy": 22
+      },
+      "heading": 0
+    },
+    {
+      "k": "spawnCar",
+      "id": "pv1",
+      "model": 7,
+      "color": 16184300,
+      "at": {
+        "poi": "palm_vista",
+        "dx": -16,
+        "dy": 18
+      },
+      "heading": 0,
+      "driver": "snowbird",
+      "drive": {
+        "mode": "ram",
+        "target": "player",
+        "speed": 15
+      }
+    },
+    {
+      "k": "spawnCar",
+      "id": "pv2",
+      "model": 7,
+      "color": 16184300,
+      "at": {
+        "poi": "palm_vista",
+        "dx": -20,
+        "dy": 21
+      },
+      "heading": 0,
+      "driver": "snowbird",
+      "drive": {
+        "mode": "ram",
+        "target": "player",
+        "speed": 15
+      }
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Palm Vista PA system",
+          "say": "ATTENTION RESIDENTS. THE CUP HAS BEEN TAKEN. THIS IS NOT A DRILL. TO YOUR CARTS. ...WALK, DON'T RUN, MARJORIE."
+        }
+      ]
+    },
+    {
+      "k": "enter",
+      "text": "Get in the getaway golf cart",
+      "car": "cart"
+    },
+    {
+      "k": "goto",
+      "text": "Get the cup home to Sunset Shuffle (they're after you in golf carts)",
+      "at": {
+        "poi": "sunset_shuffle",
+        "dx": 0,
+        "dy": 12
+      },
+      "radius": 14,
+      "car": "cart",
+      "failText": "The cart's done for. Palm Vista has the cup back, and a photo of you for their newsletter."
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "fans",
+      "kind": "snowbird",
+      "count": 8,
+      "at": {
+        "poi": "sunset_shuffle",
+        "dx": 0,
+        "dy": 6
+      },
+      "spread": 7
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Walt",
+          "say": "THE CUP. Look at her. She's been polished. They POLISHED her. ...She looks wonderful."
+        },
+        {
+          "who": "Walt",
+          "say": "Sunset Shuffle owes you. Here: a cut from the dues, and a lifetime honorary membership. Shuffleboard's Tuesdays. Don't be late. Doris keeps a list."
+        }
+      ]
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Doris",
+          "say": "We'll beat them fair next season. Probably. Walter's been practicing."
+        }
+      ]
+    },
+    {
+      "k": "end"
+    }
+  ]
+}

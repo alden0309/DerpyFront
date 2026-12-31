@@ -1,0 +1,152 @@
+{
+  "id": "velvetine_3",
+  "giver": "velvetine",
+  "chain": "velvetine",
+  "order": 3,
+  "title": "The Fireworks Heist",
+  "blurb": "The Gravity Grinder is putting on a fireworks show tonight, with fireworks from Wonderwhelm's own supplier. Velvetine considers this theft, which she intends to correct with theft.",
+  "reward": {
+    "money": 1600,
+    "headline": "Rival Attraction's Fireworks Truck Goes Missing; Theme Park Next Door Holds Unscheduled Show 'For No Reason'"
+  },
+  "steps": [
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Velvetine",
+          "say": "The Gravity Grinder is doing fireworks tonight. With fireworks from OUR supplier. Our supplier! I had them under contract! Verbally! At a party!"
+        },
+        {
+          "who": "Velvetine",
+          "say": "Their truck's loading behind the Grinder now. Take it. Drive it to our car park. Gently: it's full of fireworks, and fireworks are, legally speaking, 'a lot'."
+        },
+        {
+          "who": "Velvetine",
+          "say": "Tonight, Wonderwhelm will have fireworks. Unscheduled. Spontaneous. Magical. Bring me that truck."
+        }
+      ]
+    },
+    {
+      "k": "spawnCar",
+      "id": "truck",
+      "model": 9,
+      "color": 8003371,
+      "at": {
+        "poi": "grinder",
+        "dx": 12,
+        "dy": 20
+      },
+      "heading": 0,
+      "driver": "goon",
+      "drive": {
+        "mode": "flee",
+        "speed": 20
+      }
+    },
+    {
+      "k": "goto",
+      "text": "Find the fireworks truck at the Gravity Grinder",
+      "at": {
+        "poi": "grinder",
+        "dx": 12,
+        "dy": 20
+      },
+      "radius": 60
+    },
+    {
+      "k": "chase",
+      "text": "Stop the fireworks truck (not too hard: it's full of fireworks)",
+      "car": "truck"
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "driver",
+      "kind": "goon",
+      "hostile": false,
+      "flee": true,
+      "count": 1,
+      "at": {
+        "car": "truck",
+        "dx": 3
+      },
+      "spread": 1
+    },
+    {
+      "k": "enter",
+      "text": "Take the truck",
+      "car": "truck"
+    },
+    {
+      "k": "goto",
+      "text": "Drive the fireworks to Wonderwhelm's car park (gently)",
+      "at": {
+        "poi": "park_lot"
+      },
+      "radius": 22,
+      "car": "truck",
+      "timer": 240,
+      "failText": "Too late: the Grinder's people found their truck. The show goes on, across the road. Velvetine has gone very quiet.",
+      "cargo": {
+        "count": 6,
+        "maxSpeed": 20,
+        "what": "crates of fireworks",
+        "style": "fireworks"
+      }
+    },
+    {
+      "k": "fireworks",
+      "at": {
+        "poi": "flamingo_spire"
+      },
+      "seconds": 26
+    },
+    {
+      "k": "cutscene",
+      "shots": [
+        {
+          "at": {
+            "poi": "park_lot",
+            "dx": 0,
+            "dy": -10
+          },
+          "look": {
+            "poi": "flamingo_spire"
+          },
+          "height": 4,
+          "seconds": 7,
+          "caption": "Wonderwhelm, 9:01 PM. Unscheduled."
+        },
+        {
+          "at": {
+            "poi": "park_gate",
+            "dx": 0,
+            "dy": 30
+          },
+          "look": {
+            "poi": "flamingo_spire"
+          },
+          "height": 12,
+          "seconds": 7,
+          "caption": "Spontaneous. Magical."
+        }
+      ]
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Velvetine (on the phone)",
+          "say": "Look at that. Our sky. Our fireworks. Our synergy. Across the road the Grinder is showing a slideshow."
+        },
+        {
+          "who": "Velvetine (on the phone)",
+          "say": "You've been very useful. I don't say that. I'm having it put on a plaque, so I never have to say it again. Your fee is in your account."
+        }
+      ]
+    },
+    {
+      "k": "end"
+    }
+  ]
+}

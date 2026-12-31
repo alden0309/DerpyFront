@@ -188,6 +188,25 @@ export class World {
         const h = poiPoint(p, -p.w / 4, p.d / 2 - 5);
         this.addSolid(h.x, h.y, 6, 4, p.rot, 4);
       }
+      // clubhouses, restaurants, offices: a building at the back of the lot
+      const back: Record<string, [number, number, number, number]> = {
+        // [v of its middle from the back, half width, half depth, height]
+        village: [4.5, 7, 3.5, 4],
+        village2: [7, 10, 5, 5],
+        buffet: [9, -2, 8, 6],
+        hq: [9, 13, 7, 15],
+      };
+      const bk = back[p.kind];
+      if (bk) {
+        const h = poiPoint(p, 0, p.d / 2 - bk[0]);
+        const hw = bk[1] < 0 ? p.w / 2 + bk[1] : bk[1];
+        this.addSolid(h.x, h.y, hw, bk[2], p.rot, bk[3]);
+      }
+      // the drop tower's mast
+      if (p.kind === "droptower") {
+        const m = poiPoint(p, 0, 4);
+        this.addSolid(m.x, m.y, 1.8, 1.8, p.rot, 64);
+      }
       // the HOA president's house: bigger, at the back of a bigger lawn
       if (p.kind === "hoa") {
         const h = poiPoint(p, 0, p.d / 2 - 7);

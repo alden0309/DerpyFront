@@ -1,0 +1,129 @@
+{
+  "id": "velvetine_2",
+  "giver": "velvetine",
+  "chain": "velvetine",
+  "order": 2,
+  "title": "Mascot Retrieval",
+  "blurb": "Someone has stolen the Flappy suit. There is one Flappy suit, because there is one Flappy. Somebody is driving it around I-Drive in a stolen van.",
+  "reward": {
+    "money": 1100,
+    "headline": "Theme Park Flamingo Mascot Suit Recovered After Van Chase; Thief 'Just Wanted to Feel Magical'"
+  },
+  "steps": [
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Velvetine",
+          "say": "Flappy has been taken. The suit. There is one Flappy suit, because there is one Flappy. We do not say 'suit' in front of children. Children believe Flappy is a real flamingo who loves synergy."
+        },
+        {
+          "who": "Velvetine",
+          "say": "Security cameras show a man in the suit, driving a florist's van down International Drive. Waving. At children. Off-brand waving."
+        },
+        {
+          "who": "Velvetine",
+          "say": "Stop the van. Retrieve Flappy. Gently. That suit cost more than your car. Whatever your car is."
+        }
+      ]
+    },
+    {
+      "k": "spawnCar",
+      "id": "van",
+      "model": 3,
+      "color": 16184300,
+      "at": {
+        "poi": "spinster_plaza",
+        "dx": 20,
+        "dy": 30
+      },
+      "heading": 0,
+      "driverAs": "flappy",
+      "drive": {
+        "mode": "flee",
+        "speed": 21
+      }
+    },
+    {
+      "k": "goto",
+      "text": "Find the van on I-Drive",
+      "at": {
+        "poi": "spinster_plaza",
+        "dx": 20,
+        "dy": 30
+      },
+      "radius": 60
+    },
+    {
+      "k": "chase",
+      "text": "Stop the van (ram it till it gives up)",
+      "car": "van"
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "flappy",
+      "kind": "goon",
+      "as": "flappy",
+      "hostile": false,
+      "flee": true,
+      "count": 1,
+      "at": {
+        "car": "van",
+        "dx": 3
+      },
+      "spread": 1
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Flappy",
+          "say": "Squawk! ...I mean. Okay. Okay okay okay. RUN."
+        }
+      ]
+    },
+    {
+      "k": "defeat",
+      "text": "Catch Flappy (gently: it's the only suit)",
+      "group": "flappy",
+      "mark": true,
+      "alive": true,
+      "failText": "You ran Flappy over. There will be a statement. There will be a 'Flappy is resting' sign at the park for a week. Velvetine is not taking calls."
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Flappy",
+          "say": "I just wanted to feel magical, man. You don't know what it's like in there. It's ninety-eight degrees and everyone loves you."
+        }
+      ]
+    },
+    {
+      "k": "goto",
+      "text": "Bring Flappy back to Velvetine",
+      "at": {
+        "poi": "ww_hq",
+        "dx": 4,
+        "dy": 10
+      },
+      "radius": 4
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Velvetine",
+          "say": "Flappy. You're home. ...Have it dry-cleaned. Twice. Have the man who wore it dry-cleaned."
+        },
+        {
+          "who": "Velvetine",
+          "say": "Payment's on its way. And the thief has been offered a job. Mascot understudy. He accepted. The pay is terrible. He'll love it."
+        }
+      ]
+    },
+    {
+      "k": "end"
+    }
+  ]
+}

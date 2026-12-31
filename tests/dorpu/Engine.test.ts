@@ -171,6 +171,41 @@ describe("World", () => {
     }
   });
 
+  it("clubhouses, the buffet, the offices and the drop tower are solid; their fronts aren't", () => {
+    const data = testWorld();
+    const mk = (kind: string, x: number, w: number, d: number) => ({
+      id: kind,
+      name: kind,
+      kind,
+      x,
+      y: 150,
+      w,
+      d,
+      rot: 0.3,
+    });
+    const pois = [
+      mk("village", 120, 40, 30),
+      mk("village2", 180, 46, 40),
+      mk("buffet", 240, 50, 40),
+      mk("hq", 300, 40, 34),
+      mk("droptower", 360, 30, 30),
+    ];
+    data.pois.push(...pois);
+    const w = new World(data);
+    for (const [p, v] of [
+      [pois[0], 15 - 4.5],
+      [pois[1], 20 - 7],
+      [pois[2], 20 - 9],
+      [pois[3], 17 - 9],
+      [pois[4], 4],
+    ] as const) {
+      const b = poiPoint(p, 0, v);
+      expect(w.solidAt(b.x, b.y, 2), p.kind).toBe(true);
+      const front = poiPoint(p, 0, -p.d / 2 + 1);
+      expect(w.solidAt(front.x, front.y, 1), p.kind).toBe(false);
+    }
+  });
+
   it("Pam's house and the coaster's show building are solid", () => {
     const data = testWorld();
     const pam = {

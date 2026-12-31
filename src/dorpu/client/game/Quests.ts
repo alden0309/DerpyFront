@@ -88,7 +88,15 @@ export interface QuestHost {
   /** A group's gone in the back of the truck. */
   stowNpcs(group: string): void;
   /** A piece of a car's load blew off (`left` still on). */
-  cargoLost(car: string, left: number, what: string, line?: string): void;
+  cargoLost(
+    car: string,
+    left: number,
+    what: string,
+    line?: string,
+    style?: "sheets" | "fireworks",
+  ): void;
+  /** A fireworks show over a place, for a while. */
+  fireworks(x: number, y: number, seconds: number): void;
   /** The weather a quest wants (null: the city's own again). */
   weather(storm: number | null): void;
   npcStanding(): Record<string, number>;
@@ -247,15 +255,17 @@ export class Quests {
 
   /** The givers, for drawing (and the minimap). */
   giverSpots(): { g: GiverDef; x: number; y: number; has: boolean }[] {
-    return this.givers.map((g) => {
-      const at = this.place(g.at);
-      return {
-        g,
-        x: at.x,
-        y: at.y,
-        has: !!available(this.defs, this.done, g.id),
-      };
-    });
+    return this.givers
+      .filter((g) => !g.extra)
+      .map((g) => {
+        const at = this.place(g.at);
+        return {
+          g,
+          x: at.x,
+          y: at.y,
+          has: !!available(this.defs, this.done, g.id),
+        };
+      });
   }
 
   /** The givers where they stand (not those out with you in person). */
@@ -471,7 +481,10 @@ export class Quests {
           this.host.stowNpcs(c.group);
           break;
         case "cargo":
-          this.host.cargoLost(c.car, c.left, c.what, c.line);
+          this.host.cargoLost(c.car, c.left, c.what, c.line, c.style);
+          break;
+        case "fireworks":
+          this.host.fireworks(c.at.x, c.at.y, c.seconds);
           break;
         case "weather":
           this.host.weather(c.storm);

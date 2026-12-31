@@ -203,6 +203,32 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
     o.position.set(x, y, z);
     return o;
   };
+  // a shuffleboard court: a long pale strip, the scoring triangle at each end
+  const shuffleboard = (p: THREE.Object3D, x: number, z: number, a: number) => {
+    const court = new THREE.Group();
+    court.position.set(x, 0, z);
+    court.rotation.y = a;
+    p.add(court);
+    box(court, M.concrete, 12, 0.08, 1.9);
+    for (const sx of [-1, 1]) {
+      const tri = mesh(new THREE.CircleGeometry(0.8, 3), M.coral, court);
+      tri.rotation.x = -Math.PI / 2;
+      tri.rotation.z = sx > 0 ? 0 : Math.PI;
+      tri.position.set(sx * 4.6, 0.1, 0);
+    }
+    for (let k = 0; k < 4; k++)
+      cyl(
+        court,
+        k % 2 ? M.coral : M.teal,
+        0.15,
+        0.15,
+        0.04,
+        -3 + k * 1.2,
+        0.08,
+        (k % 2) * 0.4 - 0.2,
+        10,
+      );
+  };
   const signBoard = (
     p: THREE.Object3D,
     text: string,
@@ -1628,7 +1654,36 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
         break;
       }
       case "village": {
-        // a low entrance sign on two posts, and a lawn
+        // a low entrance sign on two posts, a lawn, a little clubhouse at
+        // the back, a shuffleboard court, benches, and the trophy shelf
+        // (empty: it's at Palm Vista)
+        const club = new THREE.MeshStandardMaterial({
+          color: 0xf3e6cc,
+          roughness: 0.9,
+        });
+        mats.push(club);
+        const cz = -D / 2 + 4.5;
+        box(g, club, 14, 3.6, 7, 0, 0.1, cz);
+        const tile = box(g, M.brick, 15, 0.5, 8, 0, 3.7, cz);
+        tile.rotation.x = 0.04;
+        box(g, M.glass, 3, 1.4, 0.1, -3.5, 1.2, cz + 3.55);
+        box(g, M.dark, 1.2, 2.2, 0.1, 2, 0.1, cz + 3.55);
+        signBoard(
+          g,
+          "TROPHY CASE: TEMPORARILY AT PALM VISTA",
+          4,
+          0.45,
+          -3.5,
+          2.95,
+          cz + 3.6,
+          0,
+          {
+            bg: "#ffffff",
+            fg: "#b0352a",
+          },
+        );
+        shuffleboard(g, 0, 4, 0);
+        for (const x of [-12, 12]) box(g, M.wood, 2, 0.45, 0.6, x, 0.1, 4);
         for (const x of [-4.4, 4.4])
           cyl(g, M.white, 0.18, 0.18, 2.2, x, 0, D / 2 - 1, 8);
         signBoard(
@@ -1647,6 +1702,250 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
       }
       case "plaza": {
         box(g, M.brick, W, 0.15, D);
+        break;
+      }
+      case "village2": {
+        // Palm Vista: a stone entry sign, a clubhouse with a tile roof, two
+        // shuffleboard courts, palms, the champions' banner, and THE
+        // TROPHY, in a glass case on a pedestal out front
+        const club = new THREE.MeshStandardMaterial({
+          color: 0xf6efe0,
+          roughness: 0.85,
+        });
+        const gold = new THREE.MeshStandardMaterial({
+          color: 0xf2c14e,
+          roughness: 0.25,
+          metalness: 0.8,
+        });
+        mats.push(club, gold);
+        box(g, M.turf, W, 0.1, D);
+        const cz = -D / 2 + 7;
+        box(g, club, 20, 4.2, 10, 0, 0.1, cz);
+        const roof = mesh(new THREE.ConeGeometry(14, 2.6, 4, 1), M.brick, g);
+        roof.rotation.y = Math.PI / 4;
+        roof.scale.set(1.05, 1, 0.55);
+        roof.position.set(0, 4.3 + 1.3, cz);
+        for (const x of [-6, 6])
+          box(g, M.glass, 3.2, 1.6, 0.1, x, 1.3, cz + 5.05);
+        box(g, M.dark, 1.6, 2.4, 0.1, 0, 0.1, cz + 5.05);
+        signBoard(
+          g,
+          "HOME OF THE 2025 SHUFFLEBOARD CHAMPIONS",
+          12,
+          1,
+          0,
+          4.9,
+          cz + 5.12,
+          0,
+          {
+            bg: "#2f6b3a",
+            fg: "#f2c14e",
+          },
+        );
+        // the trophy: on its pedestal, in its case
+        const tz = cz + 8;
+        box(g, M.white, 1.4, 1.1, 1.4, 0, 0.1, tz);
+        box(g, M.glass, 1.2, 0.12, 1.2, 0, 2.5, tz); // the case's lid (open sides: you can see it)
+        cyl(g, gold, 0.12, 0.2, 0.15, 0, 1.2, tz, 10);
+        cyl(g, gold, 0.06, 0.06, 0.35, 0, 1.35, tz, 8);
+        cyl(g, gold, 0.32, 0.14, 0.45, 0, 1.7, tz, 14);
+        for (const sx of [-1, 1]) {
+          const h = mesh(new THREE.TorusGeometry(0.14, 0.03, 6, 12), gold, g);
+          h.position.set(sx * 0.36, 1.95, tz);
+          h.rotation.y = Math.PI / 2;
+        }
+        shuffleboard(g, -11, D / 2 - 9, 0);
+        shuffleboard(g, 11, D / 2 - 9, 0);
+        // the entry sign
+        box(g, M.rock, 10, 1.2, 1, 0, 0, D / 2 - 1.2);
+        signBoard(
+          g,
+          "PALM VISTA ACTIVE ADULT COMMUNITY · EST. 1987",
+          9.4,
+          0.7,
+          0,
+          0.6,
+          D / 2 - 0.66,
+          0,
+          {
+            bg: "#2f6b3a",
+            fg: "#ffffff",
+          },
+        );
+        break;
+      }
+      case "buffet": {
+        // the Golden Trough: a long low restaurant, a golden trough on the
+        // roof, the early-bird sign, a queue rail at the door, the car park
+        const stucco = new THREE.MeshStandardMaterial({
+          color: 0xe9c98f,
+          roughness: 0.9,
+        });
+        const gold = new THREE.MeshStandardMaterial({
+          color: 0xf2c14e,
+          roughness: 0.3,
+          metalness: 0.7,
+        });
+        mats.push(stucco, gold);
+        box(g, M.asphalt, W, 0.06, D);
+        const bz = -D / 2 + 9;
+        box(g, stucco, W - 4, 5.5, 16, 0, 0, bz);
+        box(g, M.brick, W - 3, 0.6, 17, 0, 5.5, bz);
+        for (let k = -3; k <= 3; k++)
+          if (k !== 0) box(g, M.glass, 4, 1.8, 0.1, k * 6, 1.2, bz + 8.05);
+        box(g, M.glass, 3.4, 2.6, 0.1, 0, 0, bz + 8.05);
+        // the trough, half a cylinder, gold, on the roof
+        const trough = mesh(
+          new THREE.CylinderGeometry(
+            2.2,
+            2.2,
+            14,
+            20,
+            1,
+            true,
+            Math.PI / 2,
+            Math.PI,
+          ),
+          gold,
+          g,
+        );
+        trough.rotation.z = Math.PI / 2;
+        trough.position.set(0, 8.4, bz);
+        (trough.material as THREE.Material).side = THREE.DoubleSide;
+        signBoard(g, "THE GOLDEN TROUGH", 18, 2.2, 0, 6.8, bz + 8.6, 0, {
+          bg: "#7a2b1a",
+          fg: "#f2c14e",
+        });
+        signBoard(
+          g,
+          "ALL YOU CAN EAT · EARLY BIRD 3:30-5:00 · SENIORS 10% OFF",
+          12,
+          0.7,
+          0,
+          4.4,
+          bz + 8.12,
+          0,
+          {
+            bg: "#fff6e0",
+            fg: "#7a2b1a",
+          },
+        );
+        // the queue rail, stanchions and a rope
+        for (let k = 0; k < 6; k++)
+          cyl(g, gold, 0.05, 0.05, 0.95, -6 + k * 1.6, 0, bz + 10, 6);
+        box(g, M.coral, 8, 0.06, 0.06, -2, 0.85, bz + 10);
+        for (let k = -6; k <= 6; k++) {
+          const ln = box(g, M.white, 0.12, 0.02, 5, k * 3.4, 0.06, D / 2 - 5);
+          ln.castShadow = false;
+        }
+        break;
+      }
+      case "hq": {
+        // Wonderwhelm's corporate campus: a glass box with pink fins, a
+        // giant flamingo on a plinth, the motto
+        const fins = new THREE.MeshStandardMaterial({
+          color: 0xf27aa8,
+          roughness: 0.4,
+        });
+        mats.push(fins);
+        box(g, M.concrete, W, 0.12, D);
+        const hz = -D / 2 + 9;
+        windowed(g, 26, 14, 14, 0, 0, hz, 1, 0xdfe6ee);
+        for (let k = -6; k <= 6; k++)
+          box(g, fins, 0.4, 14.4, 0.8, k * 2.1, 0, hz + 7.3);
+        box(g, fins, 27, 0.8, 15, 0, 14, hz);
+        signBoard(g, "WONDERWHELM CORPORATE", 14, 1.6, 0, 15.6, hz + 7.6, 0, {
+          bg: "#f27aa8",
+          fg: "#ffffff",
+        });
+        signBoard(
+          g,
+          "WHERE THE MAGIC IS MONETIZED",
+          8,
+          0.6,
+          0,
+          3.4,
+          hz + 7.75,
+          0,
+          {
+            bg: "#ffffff",
+            fg: "#d0357a",
+          },
+        );
+        // the flamingo: on one leg, on a plinth, by the drive
+        const fx = W / 2 - 7;
+        const fz = D / 2 - 7;
+        box(g, M.white, 3, 1.2, 3, fx, 0, fz);
+        cyl(g, M.pink, 0.12, 0.12, 4, fx, 1.2, fz, 8);
+        const body = mesh(new THREE.SphereGeometry(1.4, 16, 12), M.pink, g);
+        body.scale.set(1.5, 1, 1);
+        body.position.set(fx, 6, fz);
+        const neck = mesh(
+          new THREE.TorusGeometry(1.1, 0.25, 8, 16, Math.PI * 1.2),
+          M.pink,
+          g,
+        );
+        neck.position.set(fx + 1.4, 7.3, fz);
+        const head = mesh(new THREE.SphereGeometry(0.5, 12, 10), M.pink, g);
+        head.position.set(fx + 2.4, 8.4, fz);
+        break;
+      }
+      case "droptower": {
+        // the Gravity Grinder: a tall mast, a ring of seats that rises and
+        // drops, a ticket booth, the queue's switchback rails, the wait
+        const steel = new THREE.MeshStandardMaterial({
+          color: 0x6a7480,
+          roughness: 0.4,
+          metalness: 0.7,
+        });
+        mats.push(steel);
+        box(g, M.concrete, W, 0.12, D);
+        cyl(g, steel, 1.4, 1.8, 62, 0, 0, -4, 12);
+        cyl(g, M.yellow, 2.2, 2.2, 1.2, 0, 62, -4, 12);
+        const ring = new THREE.Group();
+        g.add(ring);
+        cyl(ring, M.coral, 3.4, 3.4, 1.4, 0, 0, 0, 20);
+        for (let k = 0; k < 10; k++) {
+          const a = (k / 10) * Math.PI * 2;
+          box(
+            ring,
+            M.dark,
+            0.7,
+            1.0,
+            0.5,
+            Math.cos(a) * 3.6,
+            -0.6,
+            Math.sin(a) * 3.6,
+          );
+        }
+        ring.position.set(0, 2, -4);
+        animated.push((c) => {
+          // up slowly, a pause, then the drop
+          const t = c % 14;
+          const y =
+            t < 8
+              ? 2 + (t / 8) * 55
+              : t < 10
+                ? 57
+                : Math.max(2, 57 - (t - 10) ** 2 * 24);
+          ring.position.y = y;
+        });
+        box(g, M.white, 3, 2.6, 2.4, -9, 0, D / 2 - 3);
+        signBoard(g, "THE GRAVITY GRINDER", 10, 1.4, 0, 4.2, D / 2 - 1.2, 0, {
+          bg: "#1b1030",
+          fg: "#7bd389",
+        });
+        signBoard(g, "WAIT TIME: 5 MIN", 3.2, 0.6, -9, 3.0, D / 2 - 1.75, 0, {
+          bg: "#000000",
+          fg: "#ffb020",
+        });
+        // the switchbacks of the queue
+        for (let r = 0; r < 4; r++) {
+          const z = D / 2 - 6 - r * 2;
+          box(g, M.steel, 12, 0.06, 0.06, 2, 0.9, z);
+          for (let k = 0; k <= 4; k++)
+            cyl(g, M.steel, 0.05, 0.05, 0.95, -4 + k * 3, 0, z, 6);
+        }
         break;
       }
       case "flip": {

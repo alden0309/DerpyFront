@@ -66,6 +66,7 @@ import { QuestNpcs, type Npc, type NpcKind } from "./QuestNpcs";
 import { Quests, type QuestCarOpts } from "./Quests";
 import { SaveSync } from "./Save";
 import {
+  Fireworks,
   QuestScenery,
   SightCones,
   TallGrass,
@@ -119,6 +120,8 @@ interface Parked {
     look: number;
     colors?: PersonDraw["colors"];
     uniform?: "goon";
+    /** A giver at the wheel (so they're not also standing at home). */
+    as?: string;
   };
   blinker?: boolean;
 }
@@ -196,6 +199,7 @@ class Game implements GameHandle {
   private scenery!: QuestScenery;
   private sightCones!: SightCones;
   private tallGrass!: TallGrass;
+  private fireworks!: Fireworks;
   /** How hard the car hit something this frame (a load can come off). */
   private carImpact = 0;
   /** A quest's load on the back of the truck, and pieces of it in the air. */
@@ -388,6 +392,7 @@ class Game implements GameHandle {
     this.scenery = new QuestScenery(this.scene, this.world, this.shadows);
     this.sightCones = new SightCones(this.scene);
     this.tallGrass = new TallGrass(this.scene, this.world, this.shadows);
+    this.fireworks = new Fireworks(this.scene);
     this.effects.blood = this.settings.blood;
     this.police = new Police(this.world);
     this.npcs = new QuestNpcs(this.world);
@@ -1540,6 +1545,18 @@ class Game implements GameHandle {
         1.45,
         0,
       );
+      // the shuffleboard trophy: a gold cup on a stem
+      const trophy = mergeGeometries(
+        [
+          new THREE.CylinderGeometry(0.12, 0.2, 0.15, 10).translate(0, 1.27, 0),
+          new THREE.CylinderGeometry(0.06, 0.06, 0.35, 8).translate(0, 1.52, 0),
+          new THREE.CylinderGeometry(0.32, 0.14, 0.45, 14).translate(
+            0,
+            1.92,
+            0,
+          ),
+        ].map((g) => (g.index ? g.toNonIndexed() : g)),
+      )!;
       const mk = (g: THREE.BufferGeometry, color: number) => {
         const m = new THREE.InstancedMesh(
           g,
@@ -1559,6 +1576,7 @@ class Game implements GameHandle {
         flamingo: mk(flamingo, 0xf27aa8),
         groceries: mk(groceries, 0xd9c7a0),
         notice: mk(notice, 0xfff1a8),
+        trophy: mk(trophy, 0xf2c14e),
       };
     }
     const n: Record<string, number> = {
@@ -1568,6 +1586,7 @@ class Game implements GameHandle {
       flamingo: 0,
       groceries: 0,
       notice: 0,
+      trophy: 0,
     };
     const m4 = new THREE.Matrix4();
     for (const p of list) {
@@ -2715,7 +2734,13 @@ class Game implements GameHandle {
                 }
               : {}),
             ...(g
-              ? { driverLook: { look: g.look, colors: g.colors } }
+              ? {
+                  driverLook: {
+                    look: g.look,
+                    colors: g.colors,
+                    as: opts.driverAs,
+                  },
+                }
               : opts.driver
                 ? {
                     driverLook: {
@@ -2825,10 +2850,34 @@ class Game implements GameHandle {
         ]);
       },
       stowNpcs: (group: string) => this.npcs.stow(group),
-      cargoLost: (_car: string, left: number, what: string, line?: string) => {
+      cargoLost: (
+        _car: string,
+        left: number,
+        what: string,
+        line?: string,
+        style?: "sheets" | "fireworks",
+      ) => {
         // somebody's patience: they say so
         if (line) {
           this.hud.toast(line, 3);
+          return;
+        }
+        // a crate of fireworks off the back: it goes up
+        if (style === "fireworks" && this.car) {
+          const c = this.car;
+          this.fireworks.burst(
+            c.x - Math.cos(c.heading) * 3,
+            c.y - Math.sin(c.heading) * 3,
+            c.z + 4,
+            0.7,
+          );
+          this.audio.crash(10);
+          this.hud.toast(
+            left > 0
+              ? `A crate went up! ${left} ${what} left`
+              : `That was the last of the ${what}`,
+            2,
+          );
           return;
         }
         this.loseCargo();
@@ -2839,6 +2888,8 @@ class Game implements GameHandle {
           2,
         );
       },
+      fireworks: (x: number, y: number, seconds: number) =>
+        this.fireworks.start(x, y, seconds),
       weather: (storm: number | null) => {
         this.sky.stormOverride = storm;
       },
@@ -3184,13 +3235,17 @@ class Game implements GameHandle {
       });
     }
     if (this.quests) {
-      const away = new Set(this.npcs.list.filter((n) => n.as).map((n) => n.as));
+      const away = new Set([
+        ...this.npcs.list.filter((n) => n.as).map((n) => n.as),
+        ...this.parked.map((p) => p.driverLook?.as ?? ""),
+      ]);
       for (const g of this.quests.giverDraws(this.clock, away))
         this.people.add(g);
     }
     this.drawSightCones();
     this.drawScenery(dt);
     this.tallGrass.update(this.quests?.lawn() ?? null);
+    this.fireworks.update(dt);
     this.drawProps();
     this.drawBeacon();
     // cars
@@ -3890,6 +3945,7 @@ class Game implements GameHandle {
     this.scenery.dispose();
     this.sightCones.dispose();
     this.tallGrass.dispose();
+    this.fireworks.dispose();
     this.blinkMesh?.removeFromParent();
     this.blinkMesh?.geometry.dispose();
     this.cargoMesh?.removeFromParent();

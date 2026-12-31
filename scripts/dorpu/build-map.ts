@@ -1852,6 +1852,42 @@ pois.push(
     30,
   ),
   lateBesideRoad("lawn_42", "42 Lakeside Pointe", "overgrown", [600, -610], 30, 34),
+  // the snowbirds' early-bird buffet, out along the corridor
+  lateBesideRoad(
+    "buffet",
+    "The Golden Trough Buffet",
+    "buffet",
+    [-1000, -1550],
+    50,
+    40,
+  ),
+  // Sunset Shuffle's great rival, out in Dr. Phillips
+  lateBesideRoad(
+    "palm_vista",
+    "Palm Vista Active Adult Community",
+    "village2",
+    [-2700, -1750],
+    46,
+    40,
+  ),
+  // Wonderwhelm's corporate offices, by the park's car park
+  lateBesideRoad(
+    "ww_hq",
+    "Wonderwhelm Corporate Campus",
+    "hq",
+    [-1250, -3500],
+    40,
+    34,
+  ),
+  // the rival attraction on I-Drive: a drop tower
+  lateBesideRoad(
+    "grinder",
+    "The Gravity Grinder",
+    "droptower",
+    [-1800, -2350],
+    30,
+    30,
+  ),
 );
 
 // The fountain stands out in the lake, at its middle (moved last, so the
