@@ -1512,7 +1512,7 @@ describe("Walt & Doris, and Velvetine", () => {
     expect(kinds(cs)).toEqual(["spawnCar", "spawnCar", "say"]);
     cs = run.advance(facts());
     expect(kinds(cs)).toEqual(["objective"]);
-    cs = run.update(0.1, both(at("city_hall", 0, 22)));
+    cs = run.update(0.1, both({ x: -115, y: -130 }));
     expect(kinds(cs)).toEqual(["say"]);
   });
 

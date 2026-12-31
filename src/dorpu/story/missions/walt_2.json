@@ -133,14 +133,13 @@
     },
     {
       "k": "escort",
-      "text": "Keep the road-ragers off Walt (ram them till they give up)",
+      "text": "Keep the road-ragers off Walt till downtown (ram them till they give up)",
       "car": "walt",
       "at": {
-        "poi": "city_hall",
-        "dx": 0,
-        "dy": 22
+        "x": -115,
+        "y": -130
       },
-      "radius": 16,
+      "radius": 25,
       "maxGap": 160,
       "failText": "Walt's car is totaled. Walt's fine. Walt is furious. The blinker is still on."
     },
@@ -148,12 +147,12 @@
       "k": "talk",
       "lines": [
         {
-          "who": "Walt",
-          "say": "Made it. Nice drive. Some fella in a pickup kept trying to say hello."
+          "who": "Walt (on Doris's phone)",
+          "say": "This is my exit. I can take it from here. Nice drive. Some fella in a pickup kept trying to say hello."
         },
         {
-          "who": "Walt",
-          "say": "They've got me down for an eye test. Doris says I'll pass if I squint the right way."
+          "who": "Walt (on Doris's phone)",
+          "say": "The blinker? Oh, that's for this exit. And the next one. Doris says I'll pass the eye test if I squint the right way."
         }
       ]
     },

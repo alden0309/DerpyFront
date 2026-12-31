@@ -1,0 +1,712 @@
+{
+  "races": [
+    {
+      "id": "race_downtown",
+      "name": "Downtown Dash",
+      "kind": "street",
+      "laps": 2,
+      "prize": 600,
+      "checkpoints": [
+        {
+          "x": -93.8,
+          "y": 160.2
+        },
+        {
+          "x": 133.2,
+          "y": 160.5
+        },
+        {
+          "x": 149.4,
+          "y": -102
+        },
+        {
+          "x": -99.4,
+          "y": -109.9
+        }
+      ],
+      "rivals": [
+        {
+          "model": 4,
+          "color": 15228277,
+          "speed": 30
+        },
+        {
+          "model": 0,
+          "color": 3829720,
+          "speed": 28
+        },
+        {
+          "model": 5,
+          "color": 15909198,
+          "speed": 27
+        }
+      ],
+      "start": {
+        "x": -94,
+        "y": 125.2
+      },
+      "heading": 1.564
+    },
+    {
+      "id": "race_idrive",
+      "name": "I-Drive Tourist Trap",
+      "kind": "street",
+      "laps": 1,
+      "prize": 800,
+      "checkpoints": [
+        {
+          "x": -1900,
+          "y": -2074.2
+        },
+        {
+          "x": -1946.9,
+          "y": -2513.1
+        },
+        {
+          "x": -1922.1,
+          "y": -2861.1
+        },
+        {
+          "x": -2188.4,
+          "y": -2750.2
+        },
+        {
+          "x": -2199.1,
+          "y": -2301.2
+        },
+        {
+          "x": -1900,
+          "y": -2074.2
+        }
+      ],
+      "rivals": [
+        {
+          "model": 4,
+          "color": 8115081,
+          "speed": 31
+        },
+        {
+          "model": 8,
+          "color": 1776411,
+          "speed": 28
+        },
+        {
+          "model": 1,
+          "color": 16752488,
+          "speed": 27
+        }
+      ],
+      "start": {
+        "x": -1891.8,
+        "y": -2040.2
+      },
+      "heading": -1.807
+    },
+    {
+      "id": "race_i4",
+      "name": "I-4 Ultimate Sprint",
+      "kind": "street",
+      "laps": 1,
+      "prize": 1200,
+      "checkpoints": [
+        {
+          "x": -234,
+          "y": -418
+        },
+        {
+          "x": -301.4,
+          "y": -900
+        },
+        {
+          "x": -678.3,
+          "y": -1044.7
+        },
+        {
+          "x": -1302.5,
+          "y": -1008.5
+        },
+        {
+          "x": -1687.4,
+          "y": -1230.4
+        }
+      ],
+      "rivals": [
+        {
+          "model": 4,
+          "color": 16732043,
+          "speed": 36
+        },
+        {
+          "model": 4,
+          "color": 4186320,
+          "speed": 34
+        },
+        {
+          "model": 0,
+          "color": 16184300,
+          "speed": 32
+        }
+      ],
+      "start": {
+        "x": -215.5,
+        "y": -388.3
+      },
+      "heading": -2.127
+    },
+    {
+      "id": "race_eola",
+      "name": "Lake Eola Cart Loop",
+      "kind": "cart",
+      "laps": 3,
+      "prize": 400,
+      "car": {
+        "model": 7,
+        "color": 16738842
+      },
+      "checkpoints": [
+        {
+          "x": 239.6,
+          "y": 284.3
+        },
+        {
+          "x": 390.8,
+          "y": 114.8
+        },
+        {
+          "x": 241.6,
+          "y": -21.5
+        },
+        {
+          "x": 89.1,
+          "y": 145.5
+        }
+      ],
+      "rivals": [
+        {
+          "model": 7,
+          "color": 16777215,
+          "speed": 15
+        },
+        {
+          "model": 7,
+          "color": 8308928,
+          "speed": 14.5
+        },
+        {
+          "model": 7,
+          "color": 16033480,
+          "speed": 14
+        }
+      ],
+      "start": {
+        "x": 204.7,
+        "y": 282.4
+      },
+      "heading": 0.055
+    },
+    {
+      "id": "race_shuffle",
+      "name": "The Shuffle 500",
+      "kind": "cart",
+      "laps": 2,
+      "prize": 350,
+      "car": {
+        "model": 7,
+        "color": 8308928
+      },
+      "checkpoints": [
+        {
+          "x": -452.1,
+          "y": -1325.5
+        },
+        {
+          "x": -300.1,
+          "y": -1440.3
+        },
+        {
+          "x": -432.3,
+          "y": -1621
+        },
+        {
+          "x": -548.3,
+          "y": -1452.5
+        }
+      ],
+      "rivals": [
+        {
+          "model": 7,
+          "color": 16777215,
+          "speed": 14.5
+        },
+        {
+          "model": 7,
+          "color": 15909198,
+          "speed": 14
+        }
+      ],
+      "start": {
+        "x": -432.9,
+        "y": -1354.8
+      },
+      "heading": 2.151
+    }
+  ],
+  "jumps": [
+    {
+      "id": "jump_0",
+      "name": "The Unfinished Ramp",
+      "at": {
+        "x": -747.2,
+        "y": -872.4
+      },
+      "air": 1.1
+    },
+    {
+      "id": "jump_1",
+      "name": "Stunt Jump: Retention Pond Leap",
+      "at": {
+        "x": -1034,
+        "y": -1478
+      },
+      "air": 1.1
+    },
+    {
+      "id": "jump_2",
+      "name": "Stunt Jump: Robinson Rocket",
+      "at": {
+        "x": 822,
+        "y": 236
+      },
+      "air": 1.1
+    },
+    {
+      "id": "jump_3",
+      "name": "Stunt Jump: Vineland Vault",
+      "at": {
+        "x": -3170,
+        "y": -3402
+      },
+      "air": 1.1
+    },
+    {
+      "id": "jump_4",
+      "name": "Stunt Jump: Church St Hallelujah",
+      "at": {
+        "x": -1012,
+        "y": -110
+      },
+      "air": 1.1
+    },
+    {
+      "id": "jump_5",
+      "name": "Stunt Jump: Summerlin Soar",
+      "at": {
+        "x": 391,
+        "y": -648
+      },
+      "air": 1.1
+    },
+    {
+      "id": "jump_6",
+      "name": "Stunt Jump: Westmoreland Whoops",
+      "at": {
+        "x": -501,
+        "y": 1023
+      },
+      "air": 1.1
+    },
+    {
+      "id": "jump_7",
+      "name": "Stunt Jump: Sand Lake Skip",
+      "at": {
+        "x": -415,
+        "y": -2088
+      },
+      "air": 1.1
+    },
+    {
+      "id": "jump_8",
+      "name": "Stunt Jump: Citrus Launch",
+      "at": {
+        "x": -1790,
+        "y": -986
+      },
+      "air": 1.1
+    },
+    {
+      "id": "jump_9",
+      "name": "Stunt Jump: Trail Blazer",
+      "at": {
+        "x": -415,
+        "y": -1250
+      },
+      "air": 1.1
+    },
+    {
+      "id": "jump_10",
+      "name": "Stunt Jump: Colonial Catapult",
+      "at": {
+        "x": -721,
+        "y": 481
+      },
+      "air": 1.1
+    },
+    {
+      "id": "jump_11",
+      "name": "Stunt Jump: Ridgewood Ripper",
+      "at": {
+        "x": 237,
+        "y": 243
+      },
+      "air": 1.1
+    },
+    {
+      "id": "jump_12",
+      "name": "Stunt Jump: Galaxy Brain",
+      "at": {
+        "x": -1262,
+        "y": -2664
+      },
+      "air": 1.1
+    },
+    {
+      "id": "jump_13",
+      "name": "Stunt Jump: Tourist Trap",
+      "at": {
+        "x": -2060,
+        "y": -1796
+      },
+      "air": 1.1
+    },
+    {
+      "id": "jump_14",
+      "name": "Stunt Jump: Holden Your Breath",
+      "at": {
+        "x": 162,
+        "y": -1634
+      },
+      "air": 1.1
+    }
+  ],
+  "lizards": [
+    {
+      "id": "lizard_1",
+      "x": -2087.6,
+      "y": -1049.7
+    },
+    {
+      "id": "lizard_2",
+      "x": -1165,
+      "y": -3264.7
+    },
+    {
+      "id": "lizard_3",
+      "x": -368.4,
+      "y": 1277.8
+    },
+    {
+      "id": "lizard_4",
+      "x": -1384.2,
+      "y": -652
+    },
+    {
+      "id": "lizard_5",
+      "x": -1158,
+      "y": -1044.3
+    },
+    {
+      "id": "lizard_6",
+      "x": -2521.9,
+      "y": -2215.6
+    },
+    {
+      "id": "lizard_7",
+      "x": -2096.6,
+      "y": -3323.5
+    },
+    {
+      "id": "lizard_8",
+      "x": -875.3,
+      "y": -2205.5
+    },
+    {
+      "id": "lizard_9",
+      "x": -3479.9,
+      "y": -3273.8
+    },
+    {
+      "id": "lizard_10",
+      "x": 123.8,
+      "y": -1121
+    },
+    {
+      "id": "lizard_11",
+      "x": -2101,
+      "y": -3827.9
+    },
+    {
+      "id": "lizard_12",
+      "x": 1201,
+      "y": -190
+    },
+    {
+      "id": "lizard_13",
+      "x": -3018.4,
+      "y": -2589.1
+    },
+    {
+      "id": "lizard_14",
+      "x": -153.2,
+      "y": -824.5
+    },
+    {
+      "id": "lizard_15",
+      "x": -157,
+      "y": -1711
+    },
+    {
+      "id": "lizard_16",
+      "x": -599.8,
+      "y": -669.9
+    },
+    {
+      "id": "lizard_17",
+      "x": -1341.9,
+      "y": -2388.6
+    },
+    {
+      "id": "lizard_18",
+      "x": 796.8,
+      "y": -378.2
+    },
+    {
+      "id": "lizard_19",
+      "x": -900.4,
+      "y": 649.9
+    },
+    {
+      "id": "lizard_20",
+      "x": -2705.9,
+      "y": -3099.4
+    },
+    {
+      "id": "lizard_21",
+      "x": 716.2,
+      "y": 656.6
+    },
+    {
+      "id": "lizard_22",
+      "x": -2530.5,
+      "y": -4025.2
+    },
+    {
+      "id": "lizard_23",
+      "x": -955.7,
+      "y": -170.8
+    },
+    {
+      "id": "lizard_24",
+      "x": -776.3,
+      "y": -1777.9
+    },
+    {
+      "id": "lizard_25",
+      "x": 536.3,
+      "y": 150.5
+    },
+    {
+      "id": "lizard_26",
+      "x": -1717.6,
+      "y": -2280.4
+    },
+    {
+      "id": "lizard_27",
+      "x": 98.4,
+      "y": 1034.9
+    },
+    {
+      "id": "lizard_28",
+      "x": -335.6,
+      "y": -2323
+    },
+    {
+      "id": "lizard_29",
+      "x": -2924.5,
+      "y": -3550.8
+    },
+    {
+      "id": "lizard_30",
+      "x": -1634.5,
+      "y": -3323.1
+    },
+    {
+      "id": "lizard_31",
+      "x": -3172,
+      "y": -2944.5
+    },
+    {
+      "id": "lizard_32",
+      "x": -1368.1,
+      "y": -217.9
+    },
+    {
+      "id": "lizard_33",
+      "x": 311.6,
+      "y": -1494.9
+    },
+    {
+      "id": "lizard_34",
+      "x": -1082.8,
+      "y": 272.3
+    },
+    {
+      "id": "lizard_35",
+      "x": 118.7,
+      "y": 225.2
+    },
+    {
+      "id": "lizard_36",
+      "x": -1522.2,
+      "y": -1324.3
+    },
+    {
+      "id": "lizard_37",
+      "x": -420.5,
+      "y": 695.8
+    },
+    {
+      "id": "lizard_38",
+      "x": -750.3,
+      "y": -3262.8
+    },
+    {
+      "id": "lizard_39",
+      "x": 584.8,
+      "y": -1029.8
+    },
+    {
+      "id": "lizard_40",
+      "x": -625.5,
+      "y": -2869.2
+    }
+  ],
+  "properties": [
+    {
+      "id": "prop_eola",
+      "name": "Lakeview Condo (Lake Eola)",
+      "at": {
+        "x": 324,
+        "y": 238.2
+      },
+      "price": 18000,
+      "income": 900
+    },
+    {
+      "id": "prop_thornton",
+      "name": "Thornton Park Bungalow",
+      "at": {
+        "x": 701.7,
+        "y": 83.6
+      },
+      "price": 9000,
+      "income": 420
+    },
+    {
+      "id": "prop_parramore",
+      "name": "Suds-O-Rama Laundromat",
+      "at": {
+        "x": -460.4,
+        "y": -9.2
+      },
+      "price": 6000,
+      "income": 300
+    },
+    {
+      "id": "prop_idrive",
+      "name": "I-Drive T-Shirt Emporium",
+      "at": {
+        "x": -1932.5,
+        "y": -2239.3
+      },
+      "price": 12000,
+      "income": 650
+    },
+    {
+      "id": "prop_millenia",
+      "name": "Millenia Office Suite 2B",
+      "at": {
+        "x": -718.4,
+        "y": -1623.8
+      },
+      "price": 15000,
+      "income": 750
+    },
+    {
+      "id": "prop_phillips",
+      "name": "Dr. Phillips Lakehouse",
+      "at": {
+        "x": -3204.9,
+        "y": -2951.7
+      },
+      "price": 25000,
+      "income": 1200
+    }
+  ],
+  "events": [
+    {
+      "id": "gator_holden",
+      "kind": "gator",
+      "at": {
+        "x": 172.1,
+        "y": -1493.6
+      },
+      "hour": 9,
+      "hours": 1.5,
+      "text": "A gator is crossing Holden Ave. Traffic is waiting. The gator is not in a hurry."
+    },
+    {
+      "id": "gator_obt",
+      "kind": "gator",
+      "at": {
+        "x": -601.7,
+        "y": -904.5
+      },
+      "hour": 14,
+      "hours": 1.5,
+      "text": "A gator is crossing Orange Blossom Trail. Somebody is filming it vertically."
+    },
+    {
+      "id": "gator_idrive",
+      "kind": "gator",
+      "at": {
+        "x": -2062.5,
+        "y": -1650
+      },
+      "hour": 18,
+      "hours": 1.5,
+      "text": "A gator is crossing International Drive. Three tourists are trying to take a selfie with it."
+    },
+    {
+      "id": "gator_downtown",
+      "kind": "gator",
+      "at": {
+        "x": 133.2,
+        "y": 160.5
+      },
+      "hour": 22,
+      "hours": 1.5,
+      "text": "A gator is crossing downtown. It's been here longer than the buildings."
+    },
+    {
+      "id": "mower_i4",
+      "kind": "mower",
+      "at": {
+        "x": -301.4,
+        "y": -900
+      },
+      "hour": 12,
+      "hours": 2,
+      "text": "A man is mowing the I-4 median on a riding mower. Nobody asked him to. He has a permit he made himself."
+    }
+  ]
+}

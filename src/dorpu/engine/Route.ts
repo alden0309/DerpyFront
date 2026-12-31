@@ -8,6 +8,8 @@ export interface RoutePlan {
   pts: number[];
   /** Metres. */
   length: number;
+  /** The roads it takes, in order (the start's and the goal's included). */
+  edges?: number[];
 }
 
 class Heap {
@@ -94,17 +96,39 @@ export function planRoute(
     const [d, u] = heap.pop();
     if (d > dist[u]) continue;
     if (d > best) break;
-    if (u === eb.a && d + goalA < best) {
+    // the edge we came in on (at the start: whichever we started along)
+    const inKind =
+      prevEdge[u] >= 0
+        ? world.edges[prevEdge[u]].kind
+        : u === ea.a || u === ea.b
+          ? ea.kind
+          : null;
+    // onto the goal's edge from here: only by a way a car can go
+    const canJoin = !(
+      (inKind === "hwy" && (eb.kind === "art" || eb.kind === "st")) ||
+      (eb.kind === "hwy" && (inKind === "art" || inKind === "st"))
+    );
+    if (canJoin && u === eb.a && d + goalA < best) {
       best = d + goalA;
       bestEnd = u;
     }
-    if (u === eb.b && d + goalB < best) {
+    if (canJoin && u === eb.b && d + goalB < best) {
       best = d + goalB;
       bestEnd = u;
     }
     for (const id of world.nodes[u].edges) {
       const e = world.edges[id];
       if (e.kind === "path") continue;
+      // on and off the highway only by its ramps (a street that meets the
+      // viaduct at a node is under it, or a drop with a barrier between)
+      if (
+        (inKind === "hwy" && (e.kind === "art" || e.kind === "st")) ||
+        (e.kind === "hwy" && (inKind === "art" || inKind === "st"))
+      )
+        continue;
+      // nor a ramp too steep to drive (a few short ones dive under the
+      // viaduct from beside it, with its barrier in the way)
+      if (e.kind === "ramp" && Math.abs(e.ha - e.hb) > e.len * 0.12) continue;
       const v = e.a === u ? e.b : e.a;
       const nd = d + e.len;
       if (nd < dist[v]) {
@@ -136,7 +160,7 @@ export function planRoute(
     );
   }
   pushPart(world, pts, b.e, bestEnd === eb.a ? 0 : eb.len, b.along);
-  return { pts, length: best };
+  return { pts, length: best, edges: [a.e, ...chain.map((c) => c.e), b.e] };
 }
 
 /** The points of edge `id` from distance s0 to s1 (either way). */

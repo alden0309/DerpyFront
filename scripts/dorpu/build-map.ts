@@ -1888,6 +1888,26 @@ pois.push(
     30,
     30,
   ),
+  // stunt jumps: ramps a third of the way along long straight streets
+  // (on the road, facing along it), well apart
+  ...(
+    [
+      ["jump_1", "Stunt Jump: Retention Pond Leap", -1034, -1478, -0.399],
+      ["jump_2", "Stunt Jump: Robinson Rocket", 822, 236, 0.06],
+      ["jump_3", "Stunt Jump: Vineland Vault", -3170, -3402, 1.664],
+      ["jump_4", "Stunt Jump: Church St Hallelujah", -1012, -110, -3.08],
+      ["jump_5", "Stunt Jump: Summerlin Soar", 391, -648, -1.605],
+      ["jump_6", "Stunt Jump: Westmoreland Whoops", -501, 1023, 1.537],
+      ["jump_7", "Stunt Jump: Sand Lake Skip", -415, -2088, -0.4],
+      ["jump_8", "Stunt Jump: Citrus Launch", -1790, -986, -0.402],
+      ["jump_9", "Stunt Jump: Trail Blazer", -415, -1250, -0.994],
+      ["jump_10", "Stunt Jump: Colonial Catapult", -721, 481, -3.087],
+      ["jump_11", "Stunt Jump: Ridgewood Ripper", 237, 243, 0.057],
+      ["jump_12", "Stunt Jump: Galaxy Brain", -1262, -2664, -0.406],
+      ["jump_13", "Stunt Jump: Tourist Trap", -2060, -1796, 1.59],
+      ["jump_14", "Stunt Jump: Holden Your Breath", 162, -1634, 2.745],
+    ] as const
+  ).map(([id, name, x, y, rot]) => P(id, name, "ramp", [x, y], 6, 12, rot)),
 );
 
 // The fountain stands out in the lake, at its middle (moved last, so the

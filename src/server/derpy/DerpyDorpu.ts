@@ -131,6 +131,17 @@ export function loadMissions(): Record<string, unknown> {
   return out;
 }
 
+/** Things to do between quests: races, jumps, lizards, properties, street events (story/freeroam.json). */
+export function loadFreeroam(): unknown {
+  try {
+    return JSON.parse(
+      fs.readFileSync(path.join(STORY_DIR, "freeroam.json"), "utf8"),
+    ) as unknown;
+  } catch {
+    return null;
+  }
+}
+
 /** Who hands out quests, and where they stand (story/givers.json). */
 export function loadGivers(): unknown[] {
   try {
@@ -322,7 +333,11 @@ export function dorpuRouter({ handle }: DorpuRouterDeps): express.Router {
     "/missions",
     player(async (_req, res) => {
       res.setHeader("Cache-Control", "private, no-cache");
-      res.json({ missions: loadMissions(), givers: loadGivers() });
+      res.json({
+        missions: loadMissions(),
+        givers: loadGivers(),
+        freeroam: loadFreeroam(),
+      });
     }),
   );
 

@@ -29,9 +29,11 @@ export interface Driver {
   pi: number;
   /** Seconds till they plan again (fleeing, ramming). */
   replan: number;
-  /** Stuck: how long, and how long they've left to back out. */
+  /** Stuck: how long, and how long they've left to back out; where they were. */
   stuck: number;
   reverse: number;
+  lastX: number;
+  lastY: number;
   /** Got there (route), or gave up (a wreck). */
   arrived: boolean;
   gaveUp: boolean;
@@ -58,6 +60,8 @@ export function newDriver(
     replan: 0,
     stuck: 0,
     reverse: 0,
+    lastX: NaN,
+    lastY: NaN,
     arrived: false,
     gaveUp: false,
   };
@@ -81,7 +85,9 @@ export function drive(
   ctx: DriveContext = {},
 ): CarInput {
   const idle = { throttle: 0, steer: 0, handbrake: true };
-  if (s.hp <= GIVE_UP_HP || s.sunk) d.gaveUp = true;
+  // the getaway driver or the road-rager gives up once the car's
+  // smoking; someone just going somewhere carries on till it's a wreck
+  if (s.sunk || s.hp <= (d.mode === "route" ? 0 : GIVE_UP_HP)) d.gaveUp = true;
   if (d.gaveUp || d.arrived) return idle;
   const v = carSpeed(s);
   d.replan -= dt;
@@ -137,7 +143,7 @@ export function drive(
   }
   if (!aim) {
     const look = 7 + Math.abs(v) * 0.55;
-    const p = ahead(s, d, look);
+    const p = ahead(world, s, d, look);
     if (!p) {
       if (d.mode === "route") d.arrived = true;
       return idle;
@@ -163,8 +169,13 @@ export function drive(
   // a sharp turn: slower
   if (Math.abs(da) > 0.6) want = Math.min(want, 7);
   const throttle = Math.max(-1, Math.min(1, (want - v) / 3));
-  // stuck: trying to go and not going
-  if (throttle > 0.3 && Math.abs(v) < 0.8) d.stuck += dt;
+  // stuck: trying to go and not going (pressed against a wall the
+  // wheels still turn, so it's where the car is that tells)
+  const moved = Math.hypot(s.x - d.lastX, s.y - d.lastY);
+  d.lastX = s.x;
+  d.lastY = s.y;
+  if (throttle > 0.3 && (Math.abs(v) < 0.8 || !(moved > dt * 1.2)))
+    d.stuck += dt;
   else d.stuck = Math.max(0, d.stuck - dt);
   if (d.stuck > 1.5) {
     d.stuck = 0;
@@ -204,6 +215,7 @@ function nearEnd(s: CarState, d: Driver): boolean {
  * and there (0 straight .. 1 a right angle or more).
  */
 function ahead(
+  world: World,
   s: CarState,
   d: Driver,
   look: number,
@@ -263,11 +275,19 @@ function ahead(
     i++;
   }
   if (left > 0 && i >= n - 1 && Math.hypot(x - s.x, y - s.y) < 3) return null;
-  // keep right: a lane's width to the right of the way the road goes
+  // keep right: a lane's width to the right of the way the road goes,
+  // unless that's off the road (onto a ramp, say, the viaduct's barrier
+  // in between): then down the middle
   const lane = 2.2;
   const bend =
     firstDir === null
       ? 0
       : Math.min(1, Math.abs(wrap(lastDir - firstDir)) / 1.5);
-  return { at: { x: x + dirY * lane, y: y - dirX * lane }, bend };
+  const rx = x + dirY * lane;
+  const ry = y - dirX * lane;
+  const mid = world.surface(x, y, s.z + 3);
+  const right = world.surface(rx, ry, s.z + 3);
+  if (right.e < 0 || Math.abs(right.h - mid.h) > 0.6)
+    return { at: { x, y }, bend };
+  return { at: { x: rx, y: ry }, bend };
 }
