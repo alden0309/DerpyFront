@@ -654,10 +654,10 @@ describe("Big Earl and Darlene", () => {
 
   it("Retention Pond Patrol: three nooses, then all three to the truck", () => {
     const run = new MissionRun(load("earl_1"));
-    let cs = run.start(facts());
-    cs = run.advance(facts());
+    expect(kinds(run.start(facts()))).toEqual(["say"]);
+    expect(kinds(run.advance(facts()))).toEqual(["say"]);
     // "Let's go."
-    cs = run.advance(facts(), 2);
+    let cs = run.advance(facts(), 2);
     expect(kinds(cs)).toEqual([
       "spawnCar",
       "spawnNpcs",
