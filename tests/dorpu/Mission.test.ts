@@ -48,6 +48,11 @@ const POIS: Record<string, { x: number; y: number }> = {
   coaster: { x: -1715, y: -4463 },
   brenda_house: { x: 467, y: -569 },
   lawn_42: { x: 585, y: -516 },
+  buffet: { x: -914, y: -1491 },
+  palm_vista: { x: -2574, y: -1836 },
+  ww_hq: { x: -1075, y: -3480 },
+  grinder: { x: -1911, y: -2382 },
+  flamingo_spire: { x: -1786, y: -4165 },
 };
 
 function facts(over: Partial<Facts> = {}): Facts {
@@ -1311,5 +1316,278 @@ describe("Brenda", () => {
         expect(plant.every((s) => s.placed === false)).toBe(true);
       }
     }
+  });
+});
+
+describe("Escorts, patience, a getaway, fireworks", () => {
+  const def = (steps: MissionDef["steps"]): MissionDef => ({
+    id: "t",
+    giver: "t",
+    chain: "t",
+    order: 1,
+    title: "T",
+    blurb: "",
+    reward: { money: 10 },
+    steps,
+  });
+  const car = (x: number, y: number, more = {}) => ({
+    x,
+    y,
+    wrecked: false,
+    stopped: false,
+    ...more,
+  });
+
+  it("an escort: done when the car gets there, failed if it's wrecked", () => {
+    const steps: MissionDef["steps"] = [
+      {
+        k: "escort",
+        text: "Follow Walt",
+        car: "walt",
+        at: { x: 500, y: 0 },
+        radius: 10,
+      },
+      { k: "end" },
+    ];
+    let run = new MissionRun(def(steps));
+    const f = (wx: number, more = {}, px = wx - 20) =>
+      facts({
+        players: [{ x: px, y: 0, car: null, air: 0 }],
+        cars: { walt: car(wx, 0, more) },
+      });
+    const first = run.start(f(0));
+    expect(first[0]).toMatchObject({ c: "objective", marker: { x: 0, y: 0 } });
+    expect(run.update(0.1, f(100))).toEqual([]);
+    expect(kinds(run.update(0.1, f(495)))).toEqual(["passed"]);
+    run = new MissionRun(def(steps));
+    run.start(f(0));
+    expect(kinds(run.update(0.1, f(50, { wrecked: true })))).toEqual([
+      "failed",
+    ]);
+  });
+
+  it("an escort fails if nobody keeps up", () => {
+    const run = new MissionRun(
+      def([
+        {
+          k: "escort",
+          text: "Follow",
+          car: "walt",
+          at: { x: 5000, y: 0 },
+          maxGap: 100,
+        },
+        { k: "end" },
+      ]),
+    );
+    const f = facts({
+      players: [{ x: 0, y: 0, car: null, air: 0 }],
+      cars: { walt: car(300, 0) },
+    });
+    run.start(f);
+    let out: Command[] = [];
+    for (let k = 0; k < 90 && run.state === "running"; k++)
+      out = run.update(0.1, f);
+    expect(out).toEqual([
+      { c: "failed", why: "You lost them. They're on their own now." },
+    ]);
+  });
+
+  it("patience: nothing falls off, they say something instead, then fail", () => {
+    const run = new MissionRun(
+      def([
+        {
+          k: "goto",
+          text: "Drive",
+          at: { x: 9999, y: 0 },
+          car: "suv",
+          cargo: {
+            count: 2,
+            maxSpeed: 20,
+            what: "patience",
+            lines: ["Slow down.", "That's it."],
+            failText: "Out you get.",
+          },
+        },
+        { k: "end" },
+      ]),
+    );
+    const fast = facts({
+      players: [{ x: 0, y: 0, car: "suv", air: 0 }],
+      cars: { suv: car(0, 0, { speed: 30 }) },
+    });
+    run.start(fast);
+    let said: Command[] = [];
+    for (let k = 0; k < 80 && run.state === "running"; k++)
+      said = said.concat(
+        run.update(0.1, fast).filter((c) => c.c !== "objective"),
+      );
+    expect(said).toEqual([
+      { c: "cargo", car: "suv", left: 1, what: "patience", line: "Slow down." },
+      { c: "cargo", car: "suv", left: 0, what: "patience", line: "That's it." },
+      { c: "failed", why: "Out you get." },
+    ]);
+  });
+
+  it("people can be put where a quest car is now", () => {
+    const run = new MissionRun(
+      def([
+        {
+          k: "spawnNpcs",
+          group: "g",
+          kind: "goon",
+          count: 1,
+          at: { car: "van", dx: 3 },
+        },
+        { k: "fireworks", at: { x: 10, y: 20 }, seconds: 5 },
+        { k: "goto", text: "Go", at: { x: 99, y: 0 } },
+        { k: "end" },
+      ]),
+    );
+    const out = run.start(facts({ cars: { van: car(40, 50) } }));
+    expect(kinds(out)).toEqual(["spawnNpcs", "fireworks", "objective"]);
+    expect(out[1]).toEqual({
+      c: "fireworks",
+      at: { x: 10, y: 20 },
+      seconds: 5,
+    });
+  });
+});
+
+describe("Walt & Doris, and Velvetine", () => {
+  const car = (x: number, y: number, more = {}) => ({
+    x,
+    y,
+    wrecked: false,
+    stopped: false,
+    ...more,
+  });
+  const at = (poi: string, dx = 0, dy = 0) => ({
+    x: POIS[poi].x + dx,
+    y: POIS[poi].y + dy,
+  });
+
+  it("Early Bird: the pharmacy, then the buffet with both of them aboard", () => {
+    const run = new MissionRun(load("walt_1"));
+    run.start(facts());
+    run.advance(facts());
+    let cs = run.advance(facts(), 1);
+    expect(kinds(cs)).toEqual([
+      "spawnCar",
+      "spawnNpcs",
+      "spawnNpcs",
+      "objective",
+    ]);
+    const suv = (p: { x: number; y: number }, speed = 10) =>
+      facts({
+        players: [{ ...p, car: "suv", air: 0 }],
+        cars: { suv: car(p.x, p.y, { speed }) },
+        npcs: { brubakers: [p, p] },
+      });
+    run.update(0.1, suv({ x: 0, y: 0 }));
+    const gm = at("grove_market_2", -3, 23);
+    expect(kinds(run.update(0.1, suv(gm)))).toEqual(["objective"]);
+    for (let k = 0; k < 90 && run.def.steps[run.step].k === "hold"; k++)
+      run.update(0.1, suv(gm, 0));
+    const b = at("buffet", 0, 18);
+    cs = run.update(0.1, suv(b, 5));
+    expect(kinds(cs)).toEqual(["stow", "say"]);
+  });
+
+  it("Blinker: Walt onto I-4, the ragers turn up, Walt to City Hall", () => {
+    const run = new MissionRun(load("walt_2"));
+    run.start(facts());
+    run.advance(facts());
+    let cs = run.advance(facts());
+    expect(kinds(cs)).toEqual(["spawnCar", "objective"]);
+    const both = (w: { x: number; y: number }) =>
+      facts({
+        players: [{ x: w.x - 20, y: w.y, car: "ride", air: 0 }],
+        cars: { walt: car(w.x, w.y), ride: car(w.x - 20, w.y) },
+      });
+    cs = run.update(0.1, both({ x: 0, y: 0 }));
+    expect(kinds(cs)).toEqual(["spawnCar", "objective"]);
+    const spawned = cs[0];
+    expect(spawned.c === "spawnCar" && spawned.def.drive?.mode).toBe("route");
+    cs = run.update(0.1, both({ x: -300, y: -965 }));
+    expect(kinds(cs)).toEqual(["spawnCar", "spawnCar", "say"]);
+    cs = run.advance(facts());
+    expect(kinds(cs)).toEqual(["objective"]);
+    cs = run.update(0.1, both(at("city_hall", 0, 22)));
+    expect(kinds(cs)).toEqual(["say"]);
+  });
+
+  it("Shuffleboard Showdown: the cup, the cart, home", () => {
+    const run = new MissionRun(load("walt_3"));
+    run.start(facts());
+    run.advance(facts());
+    run.advance(facts(), 1);
+    const me = (p: { x: number; y: number }, c: string | null = null) =>
+      facts({
+        players: [{ ...p, car: c, air: 0 }],
+        cars: { cart: car(p.x, p.y) },
+      });
+    let cs = run.update(0.1, me(at("palm_vista", 0, 25)));
+    expect(kinds(cs)).toEqual([
+      "spawnNpcs",
+      "spawnNpcs",
+      "spawnNpcs",
+      "objective",
+    ]);
+    cs = run.update(0.1, me(at("palm_vista", 0, -5)));
+    expect(kinds(cs)).toEqual(["spawnCar", "spawnCar", "spawnCar", "say"]);
+    run.advance(facts());
+    run.update(0.1, me({ x: 0, y: 0 }, "cart"));
+    cs = run.update(0.1, me(at("sunset_shuffle", 0, 12), "cart"));
+    expect(kinds(cs)).toEqual(["spawnNpcs", "say"]);
+  });
+
+  it("Mascot Retrieval: chase the van, then Flappy on foot", () => {
+    const run = new MissionRun(load("velvetine_2"));
+    run.start(facts());
+    let cs = run.advance(facts());
+    expect(kinds(cs)).toEqual(["spawnCar", "objective"]);
+    const near = at("spinster_plaza", 20, 30);
+    cs = run.update(
+      0.1,
+      facts({
+        players: [{ ...near, car: null, air: 0 }],
+        cars: { van: car(near.x, near.y) },
+      }),
+    );
+    expect(kinds(cs)).toEqual(["objective"]);
+    // the van gives up
+    cs = run.update(
+      0.1,
+      facts({
+        players: [{ ...near, car: null, air: 0 }],
+        cars: { van: car(10, 10, { stopped: true }) },
+      }),
+    );
+    expect(kinds(cs)).toEqual(["spawnNpcs", "say"]);
+  });
+
+  it("The Fireworks Heist: the truck, the drive, the show", () => {
+    const run = new MissionRun(load("velvetine_3"));
+    run.start(facts());
+    run.advance(facts());
+    const p = at("grinder", 12, 20);
+    const f = (c: string | null, more = {}) =>
+      facts({
+        players: [{ ...p, car: c, air: 0 }],
+        cars: { truck: car(p.x, p.y, more) },
+      });
+    run.update(0.1, f(null));
+    let cs = run.update(0.1, f(null, { stopped: true }));
+    expect(kinds(cs)).toEqual(["spawnNpcs", "objective"]);
+    run.update(0.1, f("truck"));
+    const lot = at("park_lot");
+    cs = run.update(
+      0.1,
+      facts({
+        players: [{ ...lot, car: "truck", air: 0 }],
+        cars: { truck: car(lot.x, lot.y, { speed: 3 }) },
+      }),
+    );
+    expect(kinds(cs)).toEqual(["fireworks", "cutscene"]);
   });
 });

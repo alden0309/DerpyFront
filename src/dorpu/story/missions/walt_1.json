@@ -124,9 +124,9 @@
       "at": {
         "poi": "grove_market_2",
         "dx": -3,
-        "dy": 6
+        "dy": 23
       },
-      "radius": 12,
+      "radius": 14,
       "car": "suv",
       "with": {
         "group": "brubakers",
@@ -139,9 +139,9 @@
       "at": {
         "poi": "grove_market_2",
         "dx": -3,
-        "dy": 6
+        "dy": 23
       },
-      "radius": 14,
+      "radius": 16,
       "seconds": 8
     },
     {
@@ -150,9 +150,9 @@
       "at": {
         "poi": "buffet",
         "dx": 0,
-        "dy": 8
+        "dy": 18
       },
-      "radius": 12,
+      "radius": 14,
       "car": "suv",
       "timer": 150,
       "failText": "Five o'clock. Full price. Walt is staring at the menu like it owes him money.",
