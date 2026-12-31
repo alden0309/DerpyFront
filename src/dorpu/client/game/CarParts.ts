@@ -121,7 +121,7 @@ const BLACK = 0x141416;
 export const WHEEL_R = 0.36;
 
 export function wheelRadius(spec: CarSpec): number {
-  return spec.kind === "cart" ? 0.26 : WHEEL_R;
+  return spec.kind === "cart" ? 0.26 : spec.kind === "mower" ? 0.24 : WHEEL_R;
 }
 
 function lookOf(spec: CarSpec): CarLook {
@@ -325,6 +325,50 @@ export function modelParts(spec: CarSpec): {
         new THREE.CylinderGeometry(0.07, 0.07, 0.04, 10)
           .rotateZ(Math.PI / 2)
           .translate(L + 0.05, 0.55, z),
+        0xfff3c4,
+      );
+    return {
+      paint: paint.build(),
+      glass: glass.build(),
+      fixed: fixed.build(),
+      lamps: lamps.build(),
+    };
+  }
+
+  if (spec.kind === "mower") {
+    // a riding mower: a hood over the engine, the deck underneath, a seat
+    // over the back wheels, a steering wheel on a column
+    paint.box(0.1, 0.36, -0.36, L - 0.02, 0.72, 0.36, white); // the hood
+    paint.box(0.18, 0.72, -0.3, L - 0.08, 0.8, 0.3, white); // its rounded top
+    paint.box(-L + 0.02, 0.44, -hw + 0.05, 0.12, 0.58, hw - 0.05, white); // the rear deck and fenders
+    fixed.box(-0.32, 0.1, -hw - 0.02, 0.62, 0.24, hw + 0.02, 0x2b2d31); // the mowing deck
+    fixed.box(L - 0.04, 0.42, -0.28, L + 0.01, 0.66, 0.28, BLACK); // the grille
+    fixed.box(-0.62, 0.58, -0.28, -0.22, 0.7, 0.28, BLACK); // the seat
+    fixed.add(
+      new THREE.BoxGeometry(0.08, 0.36, 0.5)
+        .rotateZ(0.2)
+        .translate(-0.66, 0.9, 0),
+      BLACK,
+    ); // its back
+    fixed.add(
+      new THREE.CylinderGeometry(0.025, 0.025, 0.5, 6)
+        .rotateZ(0.55)
+        .translate(0.02, 0.92, 0),
+      TRIM,
+    ); // the column
+    fixed.add(
+      new THREE.TorusGeometry(0.16, 0.025, 6, 14)
+        .rotateY(Math.PI / 2)
+        .rotateZ(0.55)
+        .translate(-0.12, 1.12, 0),
+      TRIM,
+    ); // the wheel
+    glass.add(new THREE.PlaneGeometry(0.01, 0.01), GLASS); // (no glass on a mower)
+    for (const z of [-0.2, 0.2])
+      lamps.add(
+        new THREE.CylinderGeometry(0.05, 0.05, 0.03, 10)
+          .rotateZ(Math.PI / 2)
+          .translate(L + 0.02, 0.6, z),
         0xfff3c4,
       );
     return {

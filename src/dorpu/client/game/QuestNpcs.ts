@@ -327,7 +327,8 @@ export class QuestNpcs {
             });
           }
         }
-      } else if (n.kind === "guard") {
+      } else if (n.patrol || n.kind === "guard") {
+        // anyone with a beat walks it (guards, the neighbourhood watch)
         const g = this.beat(n, dt);
         mx = g.mx;
         my = g.my;
@@ -362,6 +363,7 @@ export class QuestNpcs {
         n.state === "idle" &&
         n.kind !== "goon" &&
         n.kind !== "guard" &&
+        !n.patrol &&
         !n.flee
       ) {
         const dx = n.home.x - n.w.x;

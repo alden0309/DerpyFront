@@ -176,11 +176,24 @@ export class Quests {
     const run = this.run;
     if (!run || run.state !== "running") return null;
     const s = run.def.steps[run.step];
-    return s?.k === "goto" && s.avoid ? s.avoid : null;
+    return (s?.k === "goto" || s?.k === "collect") && s.avoid ? s.avoid : null;
   }
 
-  props(): { x: number; y: number; prop: string }[] {
+  props(): {
+    x: number;
+    y: number;
+    prop: string;
+    h?: number;
+    placed?: boolean;
+  }[] {
     return this.run ? this.run.props(this.place) : [];
+  }
+
+  /** A lawn to mow now: where, and which of its cells are cut. */
+  lawn(): ReturnType<MissionRun["lawn"]> {
+    return this.run && this.run.state === "running"
+      ? this.run.lawn({ place: this.place, rot: (p) => this.rotOf(p) })
+      : null;
   }
 
   get active(): boolean {
@@ -303,6 +316,7 @@ export class Quests {
       downed: this.host.npcDowned(),
       stars: this.host.stars(),
       place: this.place,
+      rot: (p: Place) => this.rotOf(p),
     };
   }
 

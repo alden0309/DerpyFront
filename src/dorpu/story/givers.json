@@ -119,6 +119,26 @@
         "build": 1.08
       },
       "hello": "Pam is wearing a lanyard with what must be four hundred pins on it. It clanks when she breathes."
+    },
+    {
+      "id": "brenda",
+      "name": "Brenda Fairweather-Fitch",
+      "short": "B",
+      "at": {
+        "poi": "brenda_house",
+        "dx": 5,
+        "dy": 7
+      },
+      "look": {
+        "skin": 15845285,
+        "shirt": 9338051,
+        "pants": 15327952,
+        "hair": 14861711,
+        "style": 2,
+        "height": 1.0,
+        "build": 0.95
+      },
+      "hello": "Brenda is holding a clipboard, a tape measure and, somehow, a grudge."
     }
   ]
 }

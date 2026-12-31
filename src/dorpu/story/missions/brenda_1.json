@@ -1,211 +1,221 @@
 {
- "id": "brenda_1",
- "giver": "brenda",
- "chain": "brenda",
- "order": 1,
- "title": "Notices",
- "blurb": "Brenda has ten violation notices and a roll of HOA-approved tape. The neighbourhood watch must not see who's taping them.",
- "reward": {
-  "money": 700,
-  "headline": "Florida HOA Tapes Violation Notices to Ten Doors Before Breakfast; One Notice Cites Another Notice"
- },
- "steps": [
-  {
-   "k": "talk",
-   "lines": [
+  "id": "brenda_1",
+  "giver": "brenda",
+  "chain": "brenda",
+  "order": 1,
+  "title": "Notices",
+  "blurb": "Brenda has ten violation notices and a roll of HOA-approved tape. The neighbourhood watch must not see who's taping them.",
+  "reward": {
+    "money": 700,
+    "headline": "Florida HOA Tapes Violation Notices to Ten Doors Before Breakfast; One Notice Cites Another Notice"
+  },
+  "steps": [
     {
-     "who": "Brenda",
-     "say": "Hello. Brenda Fairweather-Fitch, president, Lakeside Pointe Preserve Estates Homeowners' Association. Three terms. Unopposed. I made sure."
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Brenda",
+          "say": "Hello. Brenda Fairweather-Fitch, president, Lakeside Pointe Preserve Estates Homeowners' Association. Three terms. Unopposed. I made sure."
+        },
+        {
+          "who": "Brenda",
+          "say": "I have ten violation notices. Bins visible from the street. A door painted 'Sea Foam' when the approved palette clearly says 'Seafoam'. A child's bicycle. Leaning."
+        },
+        {
+          "who": "Brenda",
+          "say": "Tape one to each door. Discreetly. The neighbourhood watch walks the street, and if they see who's taping, there will be talk. I don't like talk. I like notices."
+        }
+      ]
     },
     {
-     "who": "Brenda",
-     "say": "I have ten violation notices. Bins visible from the street. A door painted 'Sea Foam' when the approved palette clearly says 'Seafoam'. A child's bicycle. Leaning."
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Brenda",
+          "say": "Any questions? Keep them brief. I'm timing."
+        }
+      ],
+      "choices": [
+        {
+          "text": "Why not just mail them?",
+          "set": {
+            "q": 1
+          }
+        },
+        {
+          "text": "Ten doors. Got it.",
+          "set": {
+            "q": 0
+          }
+        }
+      ]
     },
     {
-     "who": "Brenda",
-     "say": "Tape one to each door. Discreetly. The neighbourhood watch walks the street, and if they see who's taping, there will be talk. I don't like talk. I like notices."
+      "k": "if",
+      "flag": "q",
+      "is": 0,
+      "then": "go"
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Brenda",
+          "say": "Mail can be 'lost'. A notice on the door is a notice on the door. Also it's more fun. Don't tell anyone I said fun."
+        }
+      ]
+    },
+    {
+      "label": "go",
+      "k": "spawnNpcs",
+      "group": "watch",
+      "kind": "snowbird",
+      "count": 1,
+      "at": {
+        "x": 502,
+        "y": -598
+      },
+      "patrol": {
+        "x": 502,
+        "y": -548
+      },
+      "spread": 0.3
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "watch",
+      "kind": "snowbird",
+      "count": 1,
+      "at": {
+        "x": 544,
+        "y": -592
+      },
+      "patrol": {
+        "x": 544,
+        "y": -556
+      },
+      "spread": 0.3
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "watch",
+      "kind": "snowbird",
+      "count": 1,
+      "at": {
+        "x": 562,
+        "y": -553
+      },
+      "patrol": {
+        "x": 562,
+        "y": -603
+      },
+      "spread": 0.3
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "watch",
+      "kind": "snowbird",
+      "count": 1,
+      "at": {
+        "x": 544,
+        "y": -489
+      },
+      "patrol": {
+        "x": 544,
+        "y": -526
+      },
+      "spread": 0.3
+    },
+    {
+      "k": "collect",
+      "text": "Tape a notice to each door (keep out of the watch's sight)",
+      "at": [
+        {
+          "x": 507.75,
+          "y": -556.64,
+          "h": -3.06
+        },
+        {
+          "x": 509.65,
+          "y": -579.34,
+          "h": -3.06
+        },
+        {
+          "x": 537.55,
+          "y": -567.37,
+          "h": -0.04
+        },
+        {
+          "x": 538.45,
+          "y": -543.37,
+          "h": -0.04
+        },
+        {
+          "x": 536.95,
+          "y": -584.27,
+          "h": -0.04
+        },
+        {
+          "x": 567.15,
+          "y": -579.52,
+          "h": 3.11
+        },
+        {
+          "x": 567.75,
+          "y": -563.12,
+          "h": 3.11
+        },
+        {
+          "x": 568.55,
+          "y": -540.62,
+          "h": 3.11
+        },
+        {
+          "x": 566.55,
+          "y": -595.62,
+          "h": 3.11
+        },
+        {
+          "x": 540.85,
+          "y": -476.37,
+          "h": -0.04
+        }
+      ],
+      "radius": 1.8,
+      "prop": "notice",
+      "drop": true,
+      "avoid": {
+        "group": "watch",
+        "radius": 3,
+        "sight": 11,
+        "failText": "The neighbourhood watch saw you. It's already on the community app, with a blurry photo. Brenda is 'disappointed'."
+      }
+    },
+    {
+      "k": "goto",
+      "text": "Report back to Brenda",
+      "at": {
+        "poi": "brenda_house",
+        "dx": 5,
+        "dy": 6
+      },
+      "radius": 3
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Brenda",
+          "say": "Ten for ten. And nobody saw. Do you know what that is? That's governance."
+        },
+        {
+          "who": "Brenda",
+          "say": "Here. A small honorarium, from the landscaping fund. Don't look at me like that, the landscaping is fine. Mostly."
+        }
+      ]
+    },
+    {
+      "k": "end"
     }
-   ]
-  },
-  {
-   "k": "talk",
-   "lines": [
-    {
-     "who": "Brenda",
-     "say": "Any questions? Keep them brief. I'm timing."
-    }
-   ],
-   "choices": [
-    {
-     "text": "Why not just mail them?",
-     "set": {
-      "q": 1
-     }
-    },
-    {
-     "text": "Ten doors. Got it.",
-     "set": {
-      "q": 0
-     }
-    }
-   ]
-  },
-  {
-   "k": "if",
-   "flag": "q",
-   "is": 0,
-   "then": "go"
-  },
-  {
-   "k": "talk",
-   "lines": [
-    {
-     "who": "Brenda",
-     "say": "Mail can be 'lost'. A notice on the door is a notice on the door. Also it's more fun. Don't tell anyone I said fun."
-    }
-   ]
-  },
-  {
-   "label": "go",
-   "k": "spawnNpcs",
-   "group": "watch",
-   "kind": "snowbird",
-   "count": 1,
-   "at": {
-    "x": 502,
-    "y": -600
-   },
-   "patrol": {
-    "x": 502,
-    "y": -545
-   },
-   "spread": 0.3
-  },
-  {
-   "k": "spawnNpcs",
-   "group": "watch",
-   "kind": "snowbird",
-   "count": 1,
-   "at": {
-    "x": 544,
-    "y": -598
-   },
-   "patrol": {
-    "x": 544,
-    "y": -545
-   },
-   "spread": 0.3
-  },
-  {
-   "k": "spawnNpcs",
-   "group": "watch",
-   "kind": "snowbird",
-   "count": 1,
-   "at": {
-    "x": 562,
-    "y": -545
-   },
-   "patrol": {
-    "x": 562,
-    "y": -600
-   },
-   "spread": 0.3
-  },
-  {
-   "k": "spawnNpcs",
-   "group": "watch",
-   "kind": "snowbird",
-   "count": 1,
-   "at": {
-    "x": 544,
-    "y": -470
-   },
-   "patrol": {
-    "x": 544,
-    "y": -520
-   },
-   "spread": 0.3
-  },
-  {
-   "k": "collect",
-   "text": "Tape a notice to each door (keep out of the watch's sight)",
-   "at": [
-    {
-     "x": 507,
-     "y": -556.7
-    },
-    {
-     "x": 508.9,
-     "y": -579.4
-    },
-    {
-     "x": 538.3,
-     "y": -567.4
-    },
-    {
-     "x": 539.2,
-     "y": -543.4
-    },
-    {
-     "x": 537.7,
-     "y": -584.3
-    },
-    {
-     "x": 566.4,
-     "y": -579.5
-    },
-    {
-     "x": 567,
-     "y": -563.1
-    },
-    {
-     "x": 567.8,
-     "y": -540.6
-    },
-    {
-     "x": 565.8,
-     "y": -595.6
-    },
-    {
-     "x": 541.6,
-     "y": -476.4
-    }
-   ],
-   "radius": 1.8,
-   "prop": "notice",
-   "drop": true,
-   "avoid": {
-    "group": "watch",
-    "radius": 3,
-    "sight": 11,
-    "failText": "The neighbourhood watch saw you. It's already on the community app, with a blurry photo. Brenda is 'disappointed'."
-   }
-  },
-  {
-   "k": "goto",
-   "text": "Report back to Brenda",
-   "at": {
-    "poi": "brenda_house",
-    "dx": 5,
-    "dy": 6
-   },
-   "radius": 3
-  },
-  {
-   "k": "talk",
-   "lines": [
-    {
-     "who": "Brenda",
-     "say": "Ten for ten. And nobody saw. Do you know what that is? That's governance."
-    },
-    {
-     "who": "Brenda",
-     "say": "Here. A small honorarium, from the landscaping fund. Don't look at me like that, the landscaping is fine. Mostly."
-    }
-   ]
-  },
-  {
-   "k": "end"
-  }
- ]
+  ]
 }

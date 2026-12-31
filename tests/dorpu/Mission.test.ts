@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   available,
   MissionRun,
+  mowGrid,
   spots,
   tally,
   type Command,
@@ -45,6 +46,8 @@ const POIS: Record<string, { x: number; y: number }> = {
   pam_house: { x: 218, y: 802 },
   park_gate: { x: -1571, y: -3851 },
   coaster: { x: -1715, y: -4463 },
+  brenda_house: { x: 467, y: -569 },
+  lawn_42: { x: 585, y: -516 },
 };
 
 function facts(over: Partial<Facts> = {}): Facts {
@@ -1033,5 +1036,272 @@ describe("Pass-Holder Pam", () => {
       }),
     );
     expect(kinds(cs)).toEqual(["failed"]);
+  });
+});
+
+describe("Brenda's mechanics: notices, mowing, a branch's headline", () => {
+  const def = (steps: MissionDef["steps"]): MissionDef => ({
+    id: "t",
+    giver: "t",
+    chain: "t",
+    order: 1,
+    title: "T",
+    blurb: "",
+    reward: { money: 10, headline: "Default" },
+    steps,
+  });
+  const me = (x: number, y: number, more: Partial<Facts> = {}) =>
+    facts({ players: [{ x, y, car: null, air: 0 }], ...more });
+
+  it("dropping: every spot is shown, the ones done stay put", () => {
+    const run = new MissionRun(
+      def([
+        {
+          k: "collect",
+          text: "Tape them",
+          at: [
+            { x: 10, y: 0, h: 1 },
+            { x: 20, y: 0, h: 2 },
+          ],
+          radius: 1.5,
+          prop: "notice",
+          drop: true,
+        },
+        { k: "end" },
+      ]),
+    );
+    run.start(me(0, 0));
+    const place = (p: Place) => ("poi" in p ? { x: 0, y: 0 } : p);
+    expect(run.props(place)).toEqual([
+      { x: 10, y: 0, h: 1, prop: "notice", placed: false },
+      { x: 20, y: 0, h: 2, prop: "notice", placed: false },
+    ]);
+    // the count goes up once (no new objective every frame after)
+    expect(kinds(run.update(0.1, me(10, 0)))).toEqual(["objective"]);
+    expect(run.update(0.1, me(10, 0))).toEqual([]);
+    expect(run.props(place).map((p) => p.placed)).toEqual([true, false]);
+    expect(kinds(run.update(0.1, me(20, 0)))).toEqual(["passed"]);
+  });
+
+  it("what's been put down stays put through the next steps", () => {
+    const run = new MissionRun(
+      def([
+        {
+          k: "collect",
+          text: "Plant them",
+          at: [{ x: 10, y: 0 }],
+          prop: "flamingo",
+          drop: true,
+        },
+        { k: "goto", text: "Away", at: { x: 100, y: 0 } },
+        { k: "talk", lines: [{ who: "R", say: "Look at them." }] },
+        { k: "end" },
+      ]),
+    );
+    const place = (p: Place) => ("poi" in p ? { x: 0, y: 0 } : p);
+    run.start(me(0, 0));
+    run.update(0.1, me(10, 0));
+    const planted = [{ x: 10, y: 0, prop: "flamingo", placed: true }];
+    expect(run.props(place)).toEqual(planted); // on the way
+    run.update(0.1, me(100, 0));
+    expect(run.state).toBe("talking");
+    expect(run.props(place)).toEqual(planted); // and while they talk
+  });
+
+  it("dropping unseen: the watch spots you and it fails", () => {
+    const run = new MissionRun(
+      def([
+        {
+          k: "collect",
+          text: "Tape them",
+          at: [{ x: 10, y: 0 }],
+          prop: "notice",
+          drop: true,
+          avoid: { group: "watch", radius: 3, sight: 11, failText: "Seen." },
+        },
+        { k: "end" },
+      ]),
+    );
+    run.start(me(0, 0));
+    const watch = { watch: [{ x: 0, y: 8, h: -Math.PI / 2 }] };
+    expect(run.update(0.1, me(-20, 0, { npcs: watch }))).toEqual([]);
+    expect(run.update(0.1, me(0, 1, { npcs: watch }))).toEqual([
+      { c: "failed", why: "Seen." },
+    ]);
+  });
+
+  it("mowing: only the cells the mower passes over, and only on the mower", () => {
+    const lawn: MissionDef["steps"][number] = {
+      k: "mow",
+      text: "Mow it",
+      at: { x: 0, y: 0 },
+      w: 10,
+      d: 5,
+      need: 0.8,
+      car: "mower",
+    };
+    const run = new MissionRun(def([lawn, { k: "end" }]));
+    const g = mowGrid({ w: 10, d: 5 });
+    const on = (x: number, y: number, car: string | null = "mower") =>
+      facts({
+        players: [{ x, y, car, air: 0 }],
+        cars: { mower: { x, y, wrecked: false, stopped: false } },
+      });
+    run.start(on(-20, 0));
+    // walking over it doesn't count
+    expect(run.update(0.1, on(0, 0, null))).toEqual([]);
+    expect(run.mown!.reduce((a, b) => a + b, 0)).toBe(0);
+    // one pass down the middle cuts a strip
+    let out: Command[] = [];
+    for (let x = -5; x <= 5; x += 0.5) out = run.update(0.1, on(x, 0));
+    const cut = run.mown!.reduce((a, b) => a + b, 0);
+    expect(cut).toBeGreaterThan(g.cols);
+    expect(cut).toBeLessThan(g.cols * g.rows * 0.8);
+    expect(run.state).toBe("running");
+    void out;
+    // back and forth till it's done
+    let passed = false;
+    for (const y of [-2, -1, 1, 2])
+      for (let x = -5; x <= 5; x += 0.5)
+        if (run.update(0.1, on(x, y)).some((c) => c.c === "passed"))
+          passed = true;
+    expect(passed).toBe(true);
+  });
+
+  it("a mow step's lawn is turned with its landmark", () => {
+    const run = new MissionRun(
+      def([
+        {
+          k: "mow",
+          text: "Mow it",
+          at: { poi: "lawn_42", dx: 0, dy: 0 },
+          w: 10,
+          d: 4,
+          need: 0.9,
+        },
+        { k: "end" },
+      ]),
+    );
+    // the test map has no rotations: turn it a quarter by hand
+    const f = (x: number, y: number) =>
+      facts({
+        players: [{ x, y, car: null, air: 0 }],
+        rot: () => Math.PI / 2,
+      });
+    run.start(f(0, 0));
+    // along its width is along y now
+    for (let y = -5; y <= 5; y += 0.5) run.update(0.1, f(585, -516 + y));
+    // a whole row's worth (were it still across, it'd be a couple of cells)
+    const along = run.mown!.reduce((a, b) => a + b, 0);
+    expect(along).toBeGreaterThanOrEqual(mowGrid({ w: 10, d: 4 }).cols);
+    expect(
+      run.lawn({ place: f(0, 0).place, rot: () => Math.PI / 2 })?.rot,
+    ).toBe(Math.PI / 2);
+  });
+
+  it("a branch can end with a headline of its own", () => {
+    const run = new MissionRun(
+      def([
+        {
+          k: "talk",
+          lines: [{ who: "B", say: "?" }],
+          choices: [{ text: "a" }, { text: "b", goto: "b" }],
+        },
+        { k: "end" },
+        { k: "end", label: "b", headline: "Branch B" },
+      ]),
+    );
+    run.start(facts());
+    expect(run.advance(facts(), 1)).toEqual([
+      { c: "passed", money: 10, headline: "Branch B" },
+    ]);
+    const run2 = new MissionRun(run.def);
+    run2.start(facts());
+    expect(run2.advance(facts(), 0)).toEqual([
+      { c: "passed", money: 10, headline: "Default" },
+    ]);
+  });
+});
+
+describe("Brenda", () => {
+  it("Notices: ten doors, a notice on each, and back to Brenda", () => {
+    const run = new MissionRun(load("brenda_1"));
+    run.start(facts());
+    run.advance(facts());
+    let cs = run.advance(facts(), 1); // "Ten doors. Got it."
+    expect(kinds(cs)).toEqual([
+      "spawnNpcs",
+      "spawnNpcs",
+      "spawnNpcs",
+      "spawnNpcs",
+      "objective",
+    ]);
+    const doors = run.props((p) => ("poi" in p ? { x: 0, y: 0 } : p));
+    expect(doors).toHaveLength(10);
+    expect(doors.every((d) => d.prop === "notice" && d.placed === false)).toBe(
+      true,
+    );
+    // nobody watching: tape them all
+    for (const d of doors)
+      cs = run.update(
+        0.1,
+        facts({ players: [{ x: d.x, y: d.y, car: null, air: 0 }] }),
+      );
+    expect(kinds(cs)).toEqual(["objective"]); // now report back
+    const b = { x: 467 + 5, y: -569 + 7 };
+    cs = run.update(0.1, facts({ players: [{ ...b, car: null, air: 0 }] }));
+    expect(kinds(cs)).toEqual(["say"]);
+    expect(kinds(run.advance(facts()))).toEqual(["passed"]);
+  });
+
+  it("Three Inches Over: the mower, the lawn, mown", () => {
+    const run = new MissionRun(load("brenda_2"));
+    run.start(facts());
+    let cs = run.advance(facts());
+    expect(kinds(cs)).toEqual(["spawnCar", "scenery", "objective"]);
+    const at = { x: 585, y: -516 + 6 };
+    const on = (x: number, y: number) =>
+      facts({
+        players: [{ x, y, car: "mower", air: 0 }],
+        cars: { mower: { x, y, wrecked: false, stopped: false } },
+      });
+    run.update(0.1, on(at.x, at.y + 40));
+    // up and down the lawn (the test map isn't turned: rows run along y)
+    let passed = false;
+    for (let y = -10; y <= 10 && !passed; y += 1.6)
+      for (let x = -14; x <= 14 && !passed; x += 0.8) {
+        cs = run.update(0.05, on(at.x + x, at.y + y));
+        if (cs.some((c) => c.c === "say")) passed = true;
+      }
+    expect(passed).toBe(true);
+  });
+
+  it("The Flamingo War: each side has its own ending", () => {
+    for (const side of [0, 1]) {
+      const run = new MissionRun(load("brenda_3"));
+      run.start(facts());
+      run.advance(facts());
+      run.advance(facts());
+      const cs = run.advance(facts(), side);
+      const spots = run.props((p) =>
+        "poi" in p
+          ? {
+              x: (p.poi === "lawn_42" ? 585 : 467) + (p.dx ?? 0),
+              y: (p.poi === "lawn_42" ? -516 : -569) + (p.dy ?? 0),
+            }
+          : p,
+      );
+      if (side === 0) {
+        expect(kinds(cs)).toEqual(["spawnNpcs", "objective"]);
+        expect(spots.every((s) => s.placed === undefined)).toBe(true);
+      } else {
+        expect(kinds(cs)).toEqual(["spawnNpcs", "say"]);
+        run.advance(facts());
+        const plant = run.props((p) =>
+          "poi" in p ? { x: 467 + (p.dx ?? 0), y: -569 + (p.dy ?? 0) } : p,
+        );
+        expect(plant.every((s) => s.placed === false)).toBe(true);
+      }
+    }
   });
 });

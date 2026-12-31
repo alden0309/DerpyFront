@@ -1180,6 +1180,191 @@ export function buildLandmarks(world: World, shadows: boolean): Landmarks {
           );
         break;
       }
+      case "hoa": {
+        // Brenda's: a two-storey house in Approved Palette Beige, a lawn
+        // mown in perfect stripes, hedges squared to the inch, and the
+        // community's stone entry sign on the corner
+        const lawnA = new THREE.MeshStandardMaterial({
+          color: 0x5f9a3a,
+          roughness: 1,
+        });
+        const lawnB = new THREE.MeshStandardMaterial({
+          color: 0x76b04a,
+          roughness: 1,
+        });
+        const beige = new THREE.MeshStandardMaterial({
+          color: 0xe9dcc0,
+          roughness: 0.9,
+        });
+        const stone = new THREE.MeshStandardMaterial({
+          color: 0xc9bfa8,
+          roughness: 1,
+        });
+        const hedge = new THREE.MeshStandardMaterial({
+          color: 0x3f6f2c,
+          roughness: 1,
+        });
+        mats.push(lawnA, lawnB, beige, stone, hedge);
+        // the stripes, across the front
+        const sw = W / 8;
+        for (let k = 0; k < 8; k++) {
+          const st = box(
+            g,
+            k % 2 ? lawnA : lawnB,
+            sw,
+            0.08,
+            D,
+            -W / 2 + sw * (k + 0.5),
+            0,
+            0,
+          );
+          st.castShadow = false;
+        }
+        const hz = -D / 2 + 7;
+        box(g, beige, 16, 6.2, 10, 0, 0, hz);
+        const roof = mesh(new THREE.ConeGeometry(11, 2.8, 4, 1), M.rock, g);
+        roof.rotation.y = Math.PI / 4;
+        roof.scale.set(1.05, 1, 0.68);
+        roof.position.set(0, 6.2 + 1.4, hz);
+        box(g, M.white, 1.3, 2.3, 0.2, 0, 0, hz + 5.05);
+        for (const x of [-5, 5])
+          for (const y of [1.0, 3.9])
+            box(g, M.glass, 2, 1.3, 0.2, x, y, hz + 5.05);
+        signBoard(
+          g,
+          "HOA OFFICE · BY APPOINTMENT · NO EXCEPTIONS",
+          3.4,
+          0.4,
+          0,
+          2.6,
+          hz + 5.17,
+          0,
+          {
+            bg: "#ffffff",
+            fg: "#2f3b6a",
+          },
+        );
+        // hedges, squared
+        for (const x of [-W / 2 + 2, W / 2 - 2])
+          box(g, hedge, 1.2, 1.1, D - 6, x, 0, 1);
+        box(g, hedge, 12, 0.9, 1, -2, 0, hz + 6.2);
+        // the entry sign on its stone wall at the front corner
+        const ex = -W / 2 + 6;
+        const ez = D / 2 - 2.5;
+        box(g, stone, 9, 1.6, 0.9, ex, 0, ez);
+        box(g, stone, 9.4, 0.25, 1.1, ex, 1.6, ez);
+        signBoard(
+          g,
+          "LAKESIDE POINTE PRESERVE ESTATES",
+          8,
+          0.7,
+          ex,
+          1.05,
+          ez + 0.47,
+          0,
+          {
+            bg: "#2f3b6a",
+            fg: "#f2e6c4",
+          },
+        );
+        signBoard(
+          g,
+          "A DEED-RESTRICTED COMMUNITY",
+          5,
+          0.32,
+          ex,
+          0.5,
+          ez + 0.47,
+          0,
+          {
+            bg: "#c9bfa8",
+            fg: "#2f3b6a",
+          },
+        );
+        for (const x of [ex - 4.2, ex + 4.2])
+          cyl(g, M.yellow, 0.18, 0.18, 0.4, x, 1.85, ez, 8);
+        // a flag, of course
+        cyl(g, M.steel, 0.06, 0.08, 7, W / 2 - 4, 0, D / 2 - 3, 6);
+        signBoard(g, "LPPE HOA", 2.6, 1, W / 2 - 5.4, 6.2, D / 2 - 3, 0, {
+          bg: "#2f3b6a",
+          fg: "#ffffff",
+        });
+        break;
+      }
+      case "overgrown": {
+        // number 42: Gary's. A bungalow, a lawn that's three inches over
+        // (darker, weedy), a recliner on the porch, a boat for sale, the
+        // mailbox, and his opinion of the HOA
+        const lawn = new THREE.MeshStandardMaterial({
+          color: 0x58803a,
+          roughness: 1,
+        });
+        const weed = new THREE.MeshStandardMaterial({
+          color: 0x6e8f2e,
+          roughness: 1,
+        });
+        const siding = new THREE.MeshStandardMaterial({
+          color: 0xcfd8c4,
+          roughness: 0.9,
+        });
+        mats.push(lawn, weed, siding);
+        box(g, lawn, W, 0.08, D);
+        const hz = -D / 2 + 6;
+        box(g, siding, 15, 3.4, 9, 0, 0, hz);
+        const roof = mesh(new THREE.ConeGeometry(10.2, 2.4, 4, 1), M.dark, g);
+        roof.rotation.y = Math.PI / 4;
+        roof.scale.set(1.05, 1, 0.65);
+        roof.position.set(0, 3.4 + 1.2, hz);
+        box(g, M.wood, 1.2, 2.2, 0.2, 0, 0, hz + 4.55);
+        for (const x of [-4.5, 4.5])
+          box(g, M.glass, 2.2, 1.3, 0.2, x, 1.1, hz + 4.55);
+        // the recliner on the porch
+        box(g, M.brick, 1.1, 0.5, 1.0, 3, 0.1, hz + 5.6);
+        const rb = box(g, M.brick, 1.1, 0.9, 0.3, 3, 0.5, hz + 5.15);
+        rb.rotation.x = -0.35;
+        // weeds round the edges (the lawn itself waits for the mower)
+        for (let k = 0; k < 18; k++) {
+          const a = (k / 18) * Math.PI * 2;
+          const x = Math.cos(a) * (W / 2 - 1.2);
+          const z = Math.sin(a) * (D / 2 - 1.2);
+          if (z < hz + 6) continue;
+          const t = mesh(new THREE.ConeGeometry(0.35, 0.8, 5), weed, g);
+          t.position.set(x, 0.4, z);
+        }
+        // the boat on its trailer, for sale
+        const bx = W / 2 - 4;
+        const bz = hz + 2;
+        box(g, M.white, 2, 0.9, 5.5, bx, 0.5, bz);
+        box(g, M.steel, 1.6, 0.15, 5.8, bx, 0.3, bz);
+        signBoard(g, "FOR SALE $500 OBO", 1.8, 0.5, bx, 1.05, bz + 2.8, 0, {
+          bg: "#ffffff",
+          fg: "#c0392b",
+        });
+        // the mailbox, the sign
+        cyl(g, M.wood, 0.06, 0.06, 1.1, -W / 2 + 2, 0, D / 2 - 0.6, 5);
+        box(g, M.dark, 0.3, 0.3, 0.55, -W / 2 + 2, 1.1, D / 2 - 0.6);
+        signBoard(g, "42", 0.3, 0.22, -W / 2 + 2, 1.25, D / 2 - 0.3, 0, {
+          bg: "#ffffff",
+          fg: "#1b1030",
+        });
+        cyl(g, M.wood, 0.05, 0.05, 1.3, W / 2 - 2.6, 0, D / 2 - 1, 4);
+        cyl(g, M.wood, 0.05, 0.05, 1.3, W / 2 - 1.2, 0, D / 2 - 1, 4);
+        signBoard(
+          g,
+          "NO SOLICITING · NO HOA",
+          2,
+          0.5,
+          W / 2 - 1.9,
+          1.15,
+          D / 2 - 0.95,
+          0,
+          {
+            bg: "#ffffff",
+            fg: "#c0392b",
+          },
+        );
+        break;
+      }
       case "market": {
         // a Grove Market: the store across the back (a glass front under a
         // canopy, the sign), the car park in front with its lines, a cart

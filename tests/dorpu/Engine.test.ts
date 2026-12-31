@@ -134,6 +134,43 @@ describe("World", () => {
     expect(w.solidAt(yard.x, yard.y, 1)).toBe(false);
   });
 
+  it("Brenda's and Gary's houses are solid; their lawns aren't", () => {
+    const data = testWorld();
+    const hoa = {
+      id: "brenda_house",
+      name: "LPPE",
+      kind: "hoa",
+      x: 150,
+      y: 150,
+      w: 32,
+      d: 30,
+      rot: 1.6,
+    };
+    const gary = {
+      id: "lawn_42",
+      name: "42",
+      kind: "overgrown",
+      x: 300,
+      y: 300,
+      w: 30,
+      d: 34,
+      rot: -1.6,
+    };
+    data.pois.push(hoa, gary);
+    const w = new World(data);
+    const a = poiPoint(hoa, 0, hoa.d / 2 - 7);
+    expect(w.solidAt(a.x, a.y, 3)).toBe(true);
+    const b = poiPoint(gary, 0, gary.d / 2 - 6);
+    expect(w.solidAt(b.x, b.y, 2)).toBe(true);
+    for (const [p, v] of [
+      [hoa, -8],
+      [gary, -10],
+    ] as const) {
+      const lawn = poiPoint(p, 0, v);
+      expect(w.solidAt(lawn.x, lawn.y, 1)).toBe(false);
+    }
+  });
+
   it("Pam's house and the coaster's show building are solid", () => {
     const data = testWorld();
     const pam = {

@@ -57,7 +57,7 @@ const WHITE = 0xf4f4f0;
 const DARK = 0x2a2a2a;
 const ARM_LEN = 5.1;
 
-type Instanced = "cone" | "barrel" | "post" | "bar";
+type Instanced = "cone" | "barrel" | "post" | "bar" | "gnome";
 
 /** One part of a merged shape: a geometry, moved into place, in a colour. */
 function part(
@@ -115,6 +115,24 @@ function shape(kind: Instanced): THREE.BufferGeometry {
       parts.push(
         part(new THREE.BoxGeometry(0.5, 1.1, 0.5), 0xf2c14e, 0, 0.55),
         part(new THREE.BoxGeometry(0.56, 0.08, 0.56), DARK, 0, 1.12),
+      );
+      break;
+    case "gnome":
+      // a garden gnome: boots, a blue coat, a white beard, a red hat
+      parts.push(
+        part(new THREE.CylinderGeometry(0.09, 0.11, 0.08, 8), DARK, 0, 0.04),
+        part(new THREE.CylinderGeometry(0.08, 0.12, 0.24, 8), 0x3a6fd8, 0, 0.2),
+        part(new THREE.SphereGeometry(0.075, 8, 6), 0xf1c7a5, 0, 0.38),
+        part(
+          new THREE.ConeGeometry(0.07, 0.14, 8),
+          WHITE,
+          0.035,
+          0.32,
+          0,
+          0,
+          Math.PI,
+        ),
+        part(new THREE.ConeGeometry(0.085, 0.22, 8), 0xd0352a, 0, 0.53),
       );
       break;
     case "bar":
@@ -191,7 +209,9 @@ export class QuestScenery {
               ? 0.5
               : it.prop === "barrel"
                 ? 0.42
-                : 0.32,
+                : it.prop === "gnome"
+                  ? 0.2
+                  : 0.32,
         ground,
         z: ground,
         vx: 0,
@@ -207,7 +227,8 @@ export class QuestScenery {
     const count = new Map<Instanced, number>();
     for (const p of this.items) {
       const k = p.item.prop;
-      if (k === "cone" || k === "barrel") count.set(k, (count.get(k) ?? 0) + 1);
+      if (k === "cone" || k === "barrel" || k === "gnome")
+        count.set(k, (count.get(k) ?? 0) + 1);
       if (k === "arm") {
         count.set("post", (count.get("post") ?? 0) + 1);
         count.set("bar", (count.get("bar") ?? 0) + 1);
@@ -336,7 +357,7 @@ export class QuestScenery {
     };
     for (const p of this.items) {
       const k = p.item.prop;
-      if (k === "cone" || k === "barrel") put(k, p.obj);
+      if (k === "cone" || k === "barrel" || k === "gnome") put(k, p.obj);
       if (k === "arm") {
         put("post", p.obj);
         put("bar", p.obj.getObjectByName("arm") ?? p.obj);
@@ -503,6 +524,180 @@ export class QuestScenery {
   }
 }
 
+/**
+ * A lawn that wants mowing: tufts of long grass over every cell of it that
+ * isn't cut yet (a mow step), stubble where it is.
+ */
+export class TallGrass {
+  private mesh: THREE.InstancedMesh | null = null;
+  private key = "";
+  private cut = -1;
+  private readonly mat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.9,
+    side: THREE.DoubleSide,
+  });
+  /** Each tuft's place (x, z in three's frame) and its spin and size. */
+  private tufts: {
+    x: number;
+    y: number;
+    z: number;
+    a: number;
+    s: number;
+    cell: number;
+  }[] = [];
+
+  constructor(
+    private readonly scene: THREE.Scene,
+    private readonly world: World,
+    private readonly shadows: boolean,
+  ) {}
+
+  update(
+    lawn: {
+      x: number;
+      y: number;
+      rot: number;
+      w: number;
+      d: number;
+      cols: number;
+      rows: number;
+      cell: number;
+      mown: Uint8Array;
+    } | null,
+  ): void {
+    if (!lawn) {
+      this.clear();
+      return;
+    }
+    const key = `${lawn.x},${lawn.y},${lawn.rot},${lawn.cols},${lawn.rows}`;
+    if (key !== this.key) {
+      this.clear();
+      this.key = key;
+      this.build(lawn);
+    }
+    let cut = 0;
+    for (const v of lawn.mown) cut += v;
+    if (cut === this.cut || !this.mesh) return;
+    this.cut = cut;
+    const m4 = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+    this.tufts.forEach((t, i) => {
+      const short = lawn.mown[t.cell] === 1;
+      q.setFromAxisAngle(up, t.a);
+      m4.compose(
+        new THREE.Vector3(t.x, t.y, t.z),
+        q,
+        new THREE.Vector3(t.s, short ? 0.12 : t.s, t.s),
+      );
+      this.mesh!.setMatrixAt(i, m4);
+    });
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  private build(lawn: {
+    x: number;
+    y: number;
+    rot: number;
+    w: number;
+    d: number;
+    cols: number;
+    rows: number;
+    cell: number;
+  }): void {
+    // a tuft: six blades leaning out, dark at the root, light at the tip
+    const pos: number[] = [];
+    const col: number[] = [];
+    const root = new THREE.Color(0x4d7f2a).convertSRGBToLinear();
+    const tip = new THREE.Color(0xb3d860).convertSRGBToLinear();
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      const c = Math.cos(a);
+      const s = Math.sin(a);
+      const lean = 0.12 + (k % 2) * 0.1;
+      const h = 0.45 + (k % 3) * 0.12;
+      pos.push(
+        -s * 0.05,
+        0,
+        c * 0.05,
+        s * 0.05,
+        0,
+        -c * 0.05,
+        c * lean,
+        h,
+        s * lean,
+      );
+      col.push(
+        root.r,
+        root.g,
+        root.b,
+        root.r,
+        root.g,
+        root.b,
+        tip.r,
+        tip.g,
+        tip.b,
+      );
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    // lit as the lawn is (straight up), whichever side you see a blade from
+    g.setAttribute(
+      "normal",
+      new THREE.Float32BufferAttribute(
+        new Array(pos.length / 3).fill([0, 1, 0]).flat(),
+        3,
+      ),
+    );
+    const c = Math.cos(lawn.rot);
+    const sn = Math.sin(lawn.rot);
+    let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    this.tufts = [];
+    for (let j = 0; j < lawn.rows; j++)
+      for (let i = 0; i < lawn.cols; i++)
+        for (let k = 0; k < 4; k++) {
+          // into the world from the lawn's frame (dx across, dy out of its front)
+          const dx = (i + rnd()) * lawn.cell - lawn.w / 2;
+          const dy = (j + rnd()) * lawn.cell - lawn.d / 2;
+          const x = lawn.x + dx * c + dy * sn;
+          const y = lawn.y + dx * sn - dy * c;
+          this.tufts.push({
+            x,
+            y: this.world.surface(x, y, 50).h + 0.05,
+            z: -y,
+            a: rnd() * Math.PI * 2,
+            s: 0.8 + rnd() * 0.6,
+            cell: j * lawn.cols + i,
+          });
+        }
+    this.mesh = new THREE.InstancedMesh(g, this.mat, this.tufts.length);
+    this.mesh.castShadow = false;
+    this.mesh.receiveShadow = this.shadows;
+    this.mesh.frustumCulled = false;
+    this.scene.add(this.mesh);
+    this.cut = -1;
+  }
+
+  private clear(): void {
+    if (this.mesh) {
+      this.scene.remove(this.mesh);
+      this.mesh.geometry.dispose();
+      this.mesh = null;
+    }
+    this.key = "";
+    this.cut = -1;
+    this.tufts = [];
+  }
+
+  dispose(): void {
+    this.clear();
+    this.mat.dispose();
+  }
+}
+
 /** The red fans of a guard's view on the ground. */
 export class SightCones {
   private group: THREE.Group | null = null;
@@ -569,7 +764,8 @@ export class SightCones {
       const n = list[i];
       m.visible = !!n;
       if (!n) return;
-      m.position.set(n.x, n.z + 0.07, -n.y);
+      // (up clear of lawns and kerbs, which sit a little above the ground)
+      m.position.set(n.x, n.z + 0.22, -n.y);
       m.rotation.y = n.h;
     });
   }

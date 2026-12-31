@@ -15,7 +15,8 @@ export type CarKind =
   | "sport"
   | "taxi"
   | "suv"
-  | "truck";
+  | "truck"
+  | "mower";
 
 export interface CarSpec {
   id: number;
@@ -187,6 +188,21 @@ export const CARS: CarSpec[] = [
     wheelbase: 3.3,
     steer: 0.5,
     seats: 2,
+  },
+  {
+    id: 10,
+    name: "Turfbuster Riding Mower",
+    kind: "mower",
+    maxSpeed: 6.5,
+    accel: 5,
+    brake: 12,
+    grip: 9,
+    len: 1.9,
+    wid: 1.1,
+    height: 1.45,
+    wheelbase: 1.15,
+    steer: 0.8,
+    seats: 1,
   },
 ];
 
