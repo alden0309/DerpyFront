@@ -1,0 +1,198 @@
+{
+  "id": "earl_1",
+  "giver": "earl",
+  "chain": "earl",
+  "order": 1,
+  "title": "Retention Pond Patrol",
+  "blurb": "Three retention ponds, three gators, one HOA with opinions. Big Earl needs a pair of hands and a pair of legs.",
+  "reward": {
+    "money": 700,
+    "headline": "Florida Man Removes Three Gators From Three Retention Ponds; HOA Requests Fourth Gator 'For Balance'"
+  },
+  "steps": [
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Big Earl",
+          "say": "Name's Earl. Big Earl. Licensed nuisance alligator trapper, thirty-one years, nine fingers."
+        },
+        {
+          "who": "Big Earl",
+          "say": "Got three calls this morning. Three retention ponds, three gators, three neighbourhoods that think a pond behind a Wawa is a wildlife preserve."
+        },
+        {
+          "who": "Big Earl",
+          "say": "You get the noose on 'em, you walk 'em back to my truck. Don't get between one and the water. Don't get between one and anything."
+        }
+      ]
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Big Earl",
+          "say": "Questions?"
+        }
+      ],
+      "choices": [
+        {
+          "text": "How do I noose a gator?",
+          "set": {
+            "how": 1
+          }
+        },
+        {
+          "text": "What happened to the tenth finger?",
+          "set": {
+            "how": 2
+          }
+        },
+        {
+          "text": "Let's go.",
+          "set": {
+            "how": 0
+          }
+        }
+      ]
+    },
+    {
+      "k": "if",
+      "flag": "how",
+      "is": 0,
+      "then": "spawn"
+    },
+    {
+      "k": "if",
+      "flag": "how",
+      "is": 2,
+      "then": "finger"
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Big Earl",
+          "say": "Walk up slow. Stay close. Don't stop. Takes a few seconds for the loop to go over. If he snaps, you were too close. Get a little closer."
+        }
+      ]
+    },
+    {
+      "k": "if",
+      "flag": "how",
+      "is": 1,
+      "then": "spawn"
+    },
+    {
+      "k": "talk",
+      "label": "finger",
+      "lines": [
+        {
+          "who": "Big Earl",
+          "say": "Same as everybody's tenth finger, son. Lent it to a gator in '04. Never gave it back."
+        }
+      ]
+    },
+    {
+      "k": "spawnCar",
+      "label": "spawn",
+      "id": "truck",
+      "model": 2,
+      "color": 3828010,
+      "at": {
+        "poi": "earl_shack",
+        "dx": -6.5,
+        "dy": 8.4
+      },
+      "heading": 1.37
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "g1",
+      "kind": "gator",
+      "count": 1,
+      "at": {
+        "x": -25.2,
+        "y": -1570.8
+      },
+      "spread": 1
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "g2",
+      "kind": "gator",
+      "count": 1,
+      "at": {
+        "x": -138,
+        "y": -1625.9
+      },
+      "spread": 1
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "g3",
+      "kind": "gator",
+      "count": 1,
+      "at": {
+        "x": -253.5,
+        "y": -1507.9
+      },
+      "spread": 1
+    },
+    {
+      "k": "noose",
+      "text": "Noose the gator at Lake Milly",
+      "group": "g1",
+      "seconds": 3,
+      "into": "caught",
+      "failText": "Earl wanted that one alive. So did the gator."
+    },
+    {
+      "k": "noose",
+      "text": "Noose the gator at Lake Bumby",
+      "group": "g2",
+      "seconds": 3,
+      "into": "caught",
+      "failText": "Earl wanted that one alive. So did the gator."
+    },
+    {
+      "k": "noose",
+      "text": "Noose the gator at Lake Tyler",
+      "group": "g3",
+      "seconds": 3,
+      "into": "caught",
+      "failText": "Earl wanted that one alive. So did the gator."
+    },
+    {
+      "k": "goto",
+      "text": "Walk all three back to Earl's truck",
+      "at": {
+        "poi": "earl_shack",
+        "dx": -6.5,
+        "dy": 8.4
+      },
+      "radius": 10,
+      "with": {
+        "group": "caught",
+        "count": 3,
+        "stow": true
+      }
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Big Earl",
+          "say": "Three for three. Look at 'em. Like puppies, if puppies had eighty teeth and a grudge."
+        },
+        {
+          "who": "Big Earl",
+          "say": "The HOA called while you were out. They want a fourth one. Says the pond looks 'empty' now. I told 'em I'd put 'em on the list."
+        }
+      ]
+    },
+    {
+      "k": "end"
+    }
+  ]
+}

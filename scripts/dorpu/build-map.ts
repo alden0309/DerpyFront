@@ -1660,6 +1660,186 @@ const trees: number[] = [];
   }
 }
 
+// Places added after the city was laid out (so nothing else moves): each
+// goes beside the street nearest where it belongs, facing it, on a spot
+// clear of every road and lake; the buildings and trees already there make
+// way for it.
+function lateBesideRoad(
+  id: string,
+  name: string,
+  kind: string,
+  [tx, ty]: Pt,
+  w: number,
+  d: number,
+): PoiDef {
+  const segs: { d: number; ax: number; ay: number; bx: number; by: number }[] =
+    [];
+  for (const r of roads) {
+    if (r.k !== "art" && r.k !== "st") continue;
+    const pts = roadPts(r);
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, ay] = pts[i - 1];
+      const [bx, by] = pts[i];
+      const L = Math.hypot(bx - ax, by - ay);
+      if (L < w * 0.9) continue;
+      const t = ((tx - ax) * (bx - ax) + (ty - ay) * (by - ay)) / (L * L);
+      const c = Math.max(0, Math.min(1, t));
+      segs.push({
+        d: Math.hypot(ax + (bx - ax) * c - tx, ay + (by - ay) * c - ty),
+        ax,
+        ay,
+        bx,
+        by,
+      });
+    }
+  }
+  segs.sort((a, b) => a.d - b.d);
+  // every road's segments, for the clearance check
+  const all: {
+    ax: number;
+    ay: number;
+    bx: number;
+    by: number;
+    half: number;
+  }[] = [];
+  for (const r of roads) {
+    const pts = roadPts(r);
+    const half = ROAD_SPEC[r.k].width / 2 + (r.k === "path" ? 0 : SIDEWALK);
+    for (let i = 1; i < pts.length; i++)
+      all.push({
+        ax: pts[i - 1][0],
+        ay: pts[i - 1][1],
+        bx: pts[i][0],
+        by: pts[i][1],
+        half,
+      });
+  }
+  const segDist = (px: number, py: number, q: (typeof all)[number]) => {
+    const L2 = (q.bx - q.ax) ** 2 + (q.by - q.ay) ** 2 || 1;
+    const t = Math.max(
+      0,
+      Math.min(
+        1,
+        ((px - q.ax) * (q.bx - q.ax) + (py - q.ay) * (q.by - q.ay)) / L2,
+      ),
+    );
+    return Math.hypot(
+      q.ax + (q.bx - q.ax) * t - px,
+      q.ay + (q.by - q.ay) * t - py,
+    );
+  };
+  for (const sg of segs.slice(0, 60)) {
+    const rot = Math.atan2(sg.by - sg.ay, sg.bx - sg.ax);
+    const nx = -Math.sin(rot);
+    const ny = Math.cos(rot);
+    for (const t of [0.5, 0.35, 0.65]) {
+      const rx = sg.ax + (sg.bx - sg.ax) * t;
+      const ry = sg.ay + (sg.by - sg.ay) * t;
+      for (const side of [1, -1]) {
+        const off = 8 + SIDEWALK + d / 2 + 3;
+        const cx = rx + nx * off * side;
+        const cy = ry + ny * off * side;
+        // the footprint's corners and middle: clear of roads and water
+        const ca = Math.cos(rot);
+        const sa = Math.sin(rot);
+        let ok = true;
+        for (const [u, v] of [
+          [0, 0],
+          [-w / 2, -d / 2],
+          [w / 2, -d / 2],
+          [-w / 2, d / 2],
+          [w / 2, d / 2],
+          [0, d / 2],
+          [0, -d / 2],
+        ]) {
+          const px = cx + u * ca - v * sa;
+          const py = cy + u * sa + v * ca;
+          if (all.some((q) => segDist(px, py, q) < q.half + 1)) ok = false;
+          if (water.some((wa) => pointInPoly(px, py, polyOf(wa)))) ok = false;
+          if (!ok) break;
+        }
+        if (!ok) continue;
+        const p = P(
+          id,
+          name,
+          kind,
+          [cx, cy],
+          w,
+          d,
+          side > 0 ? rot : rot + Math.PI,
+        );
+        // make way: buildings and trees on the spot go
+        const inside = (x: number, y: number, m: number) => {
+          const dx = x - cx;
+          const dy = y - cy;
+          return (
+            Math.abs(dx * ca + dy * sa) < w / 2 + m &&
+            Math.abs(-dx * sa + dy * ca) < d / 2 + m
+          );
+        };
+        for (let i = lots.length - 7; i >= 0; i -= 7) {
+          const m = Math.max(lots[i + 2], lots[i + 3]) / 2;
+          if (inside(lots[i], lots[i + 1], m)) lots.splice(i, 7);
+        }
+        for (let i = trees.length - 2; i >= 0; i -= 2)
+          if (inside(trees[i], trees[i + 1], 2)) trees.splice(i, 2);
+        return p;
+      }
+    }
+  }
+  throw new Error(`no room for ${id}`);
+}
+function polyOf(wa: WaterDef): Pt[] {
+  const out: Pt[] = [];
+  for (let i = 0; i < wa.p.length; i += 2) out.push([wa.p[i], wa.p[i + 1]]);
+  return out;
+}
+pois.push(
+  // Big Earl's bait shack and gator-removal yard, on the east side of Lake Holden
+  lateBesideRoad(
+    "earl_shack",
+    "Big Earl's Nuisance Gator Removal",
+    "shack",
+    [-30, -1338],
+    34,
+    26,
+  ),
+  // Darlene Spackle's house, ready for anything, north-west of downtown
+  lateBesideRoad(
+    "darlene_house",
+    "Darlene's Place",
+    "prepper",
+    [-560, 830],
+    30,
+    28,
+  ),
+  // three Grove Markets (supermarkets), well apart
+  lateBesideRoad(
+    "grove_market_1",
+    "Grove Market (Thornton Park)",
+    "market",
+    [560, 140],
+    48,
+    40,
+  ),
+  lateBesideRoad(
+    "grove_market_2",
+    "Grove Market (Parramore)",
+    "market",
+    [-620, -420],
+    48,
+    40,
+  ),
+  lateBesideRoad(
+    "grove_market_3",
+    "Grove Market (College Park)",
+    "market",
+    [-180, 760],
+    48,
+    40,
+  ),
+);
+
 // The fountain stands out in the lake, at its middle (moved last, so the
 // shore spot it held stays an open lawn and nothing else shifts).
 {

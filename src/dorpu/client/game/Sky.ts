@@ -53,6 +53,8 @@ export class SkyRig {
   private readonly sunDir = new THREE.Vector3();
   night = 0;
   storm = 0;
+  /** A quest's weather (0..1), or null for the city's own. */
+  stormOverride: number | null = null;
   /** The golden hour, sunrise and sunset (0..1). */
   golden = 0;
   /** The shadow box: its half-width (m) and map size (texels). */
@@ -258,7 +260,12 @@ export class SkyRig {
       )
       .normalize();
     this.sky.material.uniforms.sunPosition.value.copy(this.sunDir);
-    this.storm = stormAt(hour);
+    // a quest can bring a storm in (or hold one off); it eases in and out
+    const want = this.stormOverride ?? stormAt(hour);
+    this.storm =
+      this.stormOverride === null && Math.abs(this.storm - want) < 0.02
+        ? want
+        : this.storm + (want - this.storm) * Math.min(1, dt * 0.6);
     const elevDeg = (Math.asin(this.sunDir.y) * 180) / Math.PI;
     this.night = 1 - smooth(-7, 5, elevDeg);
     const golden = smooth(-4, 3, elevDeg) * (1 - smooth(8, 22, elevDeg));

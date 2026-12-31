@@ -1,0 +1,156 @@
+{
+  "id": "earl_3",
+  "giver": "earl",
+  "chain": "earl",
+  "order": 3,
+  "title": "Big Tony",
+  "blurb": "Big Tony, fourteen feet of theme-park legend, has left Wonderwhelm's lazy river without paying for the photo.",
+  "reward": {
+    "money": 1500,
+    "headline": "14-Foot Theme Park Gator 'Big Tony' Recaptured After Chase; Declines to Comment"
+  },
+  "steps": [
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Big Earl",
+          "say": "This is it. The big one. Big Tony. Fourteen feet. Wonderwhelm's had him in the lazy river since 1989."
+        },
+        {
+          "who": "Big Earl",
+          "say": "Somebody left a gate open and he's gone walkabout. He's fast when he wants to be and he does not want to go back."
+        },
+        {
+          "who": "Big Earl",
+          "say": "Run him down. Knock the wind out of him with something heavy, like a car, then the noose. I'll be in the park's lot with the big truck."
+        }
+      ]
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Big Earl",
+          "say": "And son? Don't call him a lizard. He hates that."
+        }
+      ],
+      "choices": [
+        {
+          "text": "Has anyone ever caught him?",
+          "set": {
+            "q": 1
+          }
+        },
+        {
+          "text": "Why's he called Tony?",
+          "set": {
+            "q": 2
+          }
+        }
+      ]
+    },
+    {
+      "k": "if",
+      "flag": "q",
+      "is": 2,
+      "then": "tony"
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Big Earl",
+          "say": "Me. Twice. He let me, the second time."
+        }
+      ]
+    },
+    {
+      "k": "if",
+      "flag": "q",
+      "is": 1,
+      "then": "go"
+    },
+    {
+      "k": "talk",
+      "label": "tony",
+      "lines": [
+        {
+          "who": "Big Earl",
+          "say": "Looks like a Tony. You'll see."
+        }
+      ]
+    },
+    {
+      "k": "spawnCar",
+      "label": "go",
+      "id": "truck",
+      "model": 2,
+      "color": 3828010,
+      "at": {
+        "poi": "park_lot",
+        "dx": 0,
+        "dy": 0
+      },
+      "heading": 0
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "tony",
+      "kind": "gator",
+      "count": 1,
+      "big": true,
+      "flee": true,
+      "at": {
+        "poi": "lazy_river",
+        "dx": -14.8,
+        "dy": -21.4
+      },
+      "spread": 1
+    },
+    {
+      "k": "noose",
+      "text": "Run Big Tony down (wind him with a car, or wait till he tires), then the noose",
+      "group": "tony",
+      "seconds": 4,
+      "radius": 3.4,
+      "into": "caught",
+      "failText": "Big Tony is a protected legend. Was."
+    },
+    {
+      "k": "goto",
+      "text": "Walk Big Tony to Earl's truck in the park's lot",
+      "at": {
+        "poi": "park_lot",
+        "dx": 0,
+        "dy": 0
+      },
+      "radius": 14,
+      "with": {
+        "group": "caught",
+        "count": 1,
+        "stow": true
+      }
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Big Earl",
+          "say": "Well I'll be. Big Tony, in my truck, for the third time."
+        },
+        {
+          "who": "Big Earl",
+          "say": "Wonderwhelm says thanks. They're giving you a lifetime pass. Black-out dates are every day except the 30th of February."
+        },
+        {
+          "who": "Big Earl",
+          "say": "You're all right, kid. You've got the hands for it. Count 'em now, while you've still got ten."
+        }
+      ]
+    },
+    {
+      "k": "end"
+    }
+  ]
+}

@@ -172,10 +172,21 @@ export class World {
           14,
         );
       }
-      // a front yard's house stands at the back of the lot
-      if (p.kind === "yard") {
+      // a front yard's house stands at the back of the lot (Duane's,
+      // Darlene's)
+      if (p.kind === "yard" || p.kind === "prepper") {
         const h = poiPoint(p, 0, p.d / 2 - 6);
         this.addSolid(h.x, h.y, 7.5, 4.5, p.rot, 5);
+      }
+      // Big Earl's: the shack at the back on one side
+      if (p.kind === "shack") {
+        const h = poiPoint(p, -p.w / 4, p.d / 2 - 5);
+        this.addSolid(h.x, h.y, 6, 4, p.rot, 4);
+      }
+      // a supermarket: the store across the back, its car park in front
+      if (p.kind === "market") {
+        const h = poiPoint(p, 0, p.d / 2 - 9);
+        this.addSolid(h.x, h.y, p.w / 2 - 1, 8, p.rot, 8);
       }
     }
     for (let i = 0; i < data.trees.length; i += 2) {

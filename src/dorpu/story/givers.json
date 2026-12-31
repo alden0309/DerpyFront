@@ -59,6 +59,46 @@
         "build": 1.15
       },
       "hello": "Duane is lying on a couch in his front yard, next to a kiddie pool, with the confidence of a man who owns both."
+    },
+    {
+      "id": "earl",
+      "name": "Big Earl Pruneau",
+      "short": "E",
+      "at": {
+        "poi": "earl_shack",
+        "dx": 7.9,
+        "dy": -3.6
+      },
+      "look": {
+        "skin": 13209168,
+        "shirt": 5596480,
+        "pants": 3688536,
+        "hair": 9079434,
+        "style": 3,
+        "height": 1.08,
+        "build": 1.3
+      },
+      "hello": "Big Earl is sitting on a cooler on his porch, whittling something that looks a lot like a tooth."
+    },
+    {
+      "id": "darlene",
+      "name": "Darlene Spackle",
+      "short": "S",
+      "at": {
+        "poi": "darlene_house",
+        "dx": 6.1,
+        "dy": 3.8
+      },
+      "look": {
+        "skin": 15845285,
+        "shirt": 13775663,
+        "pants": 3955338,
+        "hair": 11027514,
+        "style": 2,
+        "height": 0.97,
+        "build": 1.05
+      },
+      "hello": "Darlene is counting water jugs, out loud, for what is clearly not the first time today."
     }
   ]
 }

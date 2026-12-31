@@ -1,0 +1,136 @@
+{
+  "id": "earl_2",
+  "giver": "earl",
+  "chain": "earl",
+  "order": 2,
+  "title": "Fore!",
+  "blurb": "There's a gator on the 18th green at Bongo River Golf, in the middle of the Bongo River Classic. The leaders are three holes out.",
+  "reward": {
+    "money": 900,
+    "headline": "Florida Man Lassoes Gator Off 18th Green Mid-Tournament; Leader 'Still Two Under'"
+  },
+  "steps": [
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Big Earl",
+          "say": "Bongo River Golf just called. Gator on the 18th green. During the Bongo River Classic. On TV. Local TV, but still."
+        },
+        {
+          "who": "Big Earl",
+          "say": "Leaders are three holes out. The cart's at the front gate. They don't let my truck on the course since the incident."
+        },
+        {
+          "who": "Big Earl",
+          "say": "Get out there, get the noose on him, and tow him off before somebody putts into his mouth."
+        }
+      ]
+    },
+    {
+      "k": "spawnCar",
+      "id": "cart",
+      "model": 7,
+      "color": 16777215,
+      "at": {
+        "poi": "bongo_golf",
+        "dx": 46.2,
+        "dy": -8.9
+      },
+      "heading": 3.16
+    },
+    {
+      "k": "spawnCar",
+      "id": "truck",
+      "model": 2,
+      "color": 3828010,
+      "at": {
+        "poi": "bongo_golf",
+        "dx": 45.5,
+        "dy": 21.1
+      },
+      "heading": 3.16
+    },
+    {
+      "k": "enter",
+      "text": "Take the golf cart at the front gate",
+      "car": "cart"
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "gator",
+      "kind": "gator",
+      "count": 1,
+      "at": {
+        "poi": "bongo_golf",
+        "dx": -15.8,
+        "dy": 34.6
+      },
+      "spread": 1
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "gallery",
+      "kind": "snowbird",
+      "count": 6,
+      "at": {
+        "poi": "bongo_golf",
+        "dx": -25.7,
+        "dy": 29.4
+      },
+      "spread": 7
+    },
+    {
+      "k": "goto",
+      "text": "Get to the 18th green before the leaders do",
+      "at": {
+        "poi": "bongo_golf",
+        "dx": -15.8,
+        "dy": 34.6
+      },
+      "radius": 12,
+      "car": "cart",
+      "timer": 120,
+      "failText": "The leaders got there first. One of them is now a lefty."
+    },
+    {
+      "k": "noose",
+      "text": "Get the noose on him (quietly: it's golf)",
+      "group": "gator",
+      "seconds": 4,
+      "into": "caught",
+      "failText": "Not on the 18th green. Not on TV."
+    },
+    {
+      "k": "goto",
+      "text": "Tow him off the course to Earl's truck",
+      "at": {
+        "poi": "bongo_golf",
+        "dx": 45.5,
+        "dy": 21.1
+      },
+      "radius": 10,
+      "with": {
+        "group": "caught",
+        "count": 1,
+        "stow": true
+      }
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Big Earl (on the radio)",
+          "say": "Clean work. The leader putted out right after. Two under. Said he didn't even see the gator."
+        },
+        {
+          "who": "Big Earl (on the radio)",
+          "say": "That's golfers for you. A dinosaur on the green and they're worried about the break."
+        }
+      ]
+    },
+    {
+      "k": "end"
+    }
+  ]
+}

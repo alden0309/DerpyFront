@@ -1,0 +1,142 @@
+{
+  "id": "darlene_3",
+  "giver": "darlene",
+  "chain": "darlene",
+  "order": 3,
+  "title": "Flamingo Recovery",
+  "blurb": "The storm Darlene was ready for finally came, and took all seven of her lawn flamingos with it.",
+  "reward": {
+    "money": 1300,
+    "headline": "Florida Man Chases Lawn Flamingos Through Tropical Storm; Recovers All Seven, Loses Shoe"
+  },
+  "steps": [
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Darlene",
+          "say": "It came. The storm. The real one. And I was ready! Water, bread, batteries, plywood!"
+        },
+        {
+          "who": "Darlene",
+          "say": "I was not ready for the flamingos. All seven, gone. Gerald, Lorraine, Big Pink, Little Pink, the twins and Steve."
+        },
+        {
+          "who": "Darlene",
+          "say": "They're all over the neighbourhood. Get them back before the wind takes them to Georgia."
+        }
+      ]
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Darlene",
+          "say": "Go. And mind the power lines."
+        }
+      ],
+      "choices": [
+        {
+          "text": "You named your lawn flamingos?",
+          "set": {
+            "q": 1
+          }
+        },
+        {
+          "text": "On it.",
+          "set": {
+            "q": 0
+          }
+        }
+      ]
+    },
+    {
+      "k": "if",
+      "flag": "q",
+      "is": 0,
+      "then": "go"
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Darlene",
+          "say": "They named themselves. Steve was a surprise to everyone."
+        }
+      ]
+    },
+    {
+      "k": "weather",
+      "label": "go",
+      "storm": 1
+    },
+    {
+      "k": "collect",
+      "text": "Round up Darlene's flamingos in the storm",
+      "prop": "flamingo",
+      "radius": 4,
+      "at": [
+        {
+          "x": -319.5,
+          "y": 514.4
+        },
+        {
+          "x": -508.2,
+          "y": 450.7
+        },
+        {
+          "x": -516.9,
+          "y": 898.3
+        },
+        {
+          "x": -564.3,
+          "y": 502
+        },
+        {
+          "x": -412.3,
+          "y": 1328
+        },
+        {
+          "x": -630.2,
+          "y": 452.7
+        },
+        {
+          "x": -611.6,
+          "y": 735.6
+        }
+      ]
+    },
+    {
+      "k": "goto",
+      "text": "Bring the flock home to Darlene's",
+      "at": {
+        "poi": "darlene_house",
+        "dx": 9,
+        "dy": -0.3
+      },
+      "radius": 9,
+      "timer": 120,
+      "failText": "Steve made it to Georgia."
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Darlene",
+          "say": "Gerald! Lorraine! Steve! Oh, Steve."
+        },
+        {
+          "who": "Darlene",
+          "say": "You're good in a storm, you know that? Most people panic. You just went out and got the flamingos. That's character."
+        },
+        {
+          "who": "Darlene",
+          "say": "Next year I'm bolting them down. Like the grill. Like the grandkids."
+        }
+      ]
+    },
+    {
+      "k": "end"
+    }
+  ]
+}
