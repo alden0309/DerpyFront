@@ -11,6 +11,7 @@ import {
   type Facts,
   type MissionDef,
   type Place,
+  spots,
 } from "../../src/dorpu/engine/Mission";
 
 const DIR = path.resolve(__dirname, "../../src/dorpu/story/missions");
@@ -721,5 +722,188 @@ describe("Big Earl and Darlene", () => {
     run.advance(facts());
     const cs = run.advance(facts(), 1);
     expect(kinds(cs)).toEqual(["weather", "objective"]);
+  });
+});
+
+describe("Work zones, barriers, guards and a runner", () => {
+  const def = (steps: MissionDef["steps"]): MissionDef => ({
+    id: "t",
+    giver: "t",
+    chain: "t",
+    order: 1,
+    title: "T",
+    blurb: "",
+    reward: { money: 10 },
+    steps,
+  });
+  const van = (x: number, y: number, speed: number) =>
+    facts({
+      players: [{ x, y, car: "van", air: 0 }],
+      cars: { van: { x, y, wrecked: false, stopped: false, speed } },
+    });
+
+  it("a work zone: a note going in, a star for speeding, one per zone", () => {
+    const run = new MissionRun(
+      def([
+        {
+          k: "goto",
+          text: "Go",
+          at: { x: 1000, y: 0 },
+          car: "van",
+          zones: {
+            at: [
+              { x: 100, y: 0 },
+              { x: 300, y: 0 },
+            ],
+            radius: 40,
+            maxSpeed: 20,
+          },
+        },
+        { k: "end" },
+      ]),
+    );
+    run.start(van(0, 0, 30));
+    // into the first zone, slowly: just the note
+    let out = run.update(0.1, van(80, 0, 15));
+    expect(out).toEqual([
+      { c: "note", text: "Work zone: 45 mph. Fines doubled." },
+    ]);
+    // speeding in it: one star, once
+    out = run.update(0.1, van(100, 0, 30));
+    expect(kinds(out)).toEqual(["wanted", "note"]);
+    expect(out[0]).toEqual({ c: "wanted", stars: 1 });
+    expect(run.update(0.1, van(110, 0, 30))).toEqual([]);
+    // out, and into the next: speeding there too makes two
+    expect(run.update(0.1, van(200, 0, 30))).toEqual([]);
+    out = run.update(0.1, van(290, 0, 30));
+    expect(kinds(out)).toEqual(["note", "wanted", "note"]);
+    expect(out[1]).toEqual({ c: "wanted", stars: 2 });
+    expect(run.tickets).toBe(2);
+    // and the trip still ends
+    expect(kinds(run.update(0.1, van(1000, 0, 30)))).toEqual(["passed"]);
+  });
+
+  it("a barrier only counts if you hit it fast", () => {
+    const run = new MissionRun(
+      def([
+        {
+          k: "goto",
+          text: "Through the gate",
+          at: { x: 50, y: 0 },
+          radius: 6,
+          car: "van",
+          minSpeed: 15,
+        },
+        { k: "end" },
+      ]),
+    );
+    run.start(van(0, 0, 0));
+    let out = run.update(0.1, van(50, 0, 8));
+    expect(kinds(out)).toEqual(["note"]);
+    expect(run.update(0.1, van(50, 0, 8))).toEqual([]);
+    expect(run.state).toBe("running");
+    out = run.update(0.1, van(50, 0, 18));
+    expect(kinds(out)).toEqual(["passed"]);
+  });
+
+  it("guards see you close by, or in front of them, not behind", () => {
+    const g = { x: 0, y: 0, h: 0 }; // facing +x
+    expect(spots(g, 2, 2, 3.5, 12)).toBe(true); // close: any side
+    expect(spots(g, 10, 1, 3.5, 12)).toBe(true); // in front
+    expect(spots(g, 8, 7, 3.5, 12)).toBe(true); // 41 degrees off
+    expect(spots(g, 5, 9, 3.5, 12)).toBe(false); // 61 degrees off
+    expect(spots(g, -8, 0, 3.5, 12)).toBe(false); // behind
+    expect(spots(g, 14, 0, 3.5, 12)).toBe(false); // too far
+    expect(spots({ x: 0, y: 0 }, 10, 0, 3.5, 12)).toBe(false); // no facing
+  });
+
+  it("sneaking: being seen fails it; getting there unseen passes", () => {
+    const steps: MissionDef["steps"] = [
+      {
+        k: "goto",
+        text: "Sneak to the door",
+        at: { x: 0, y: 40 },
+        radius: 3,
+        avoid: {
+          group: "guards",
+          radius: 3.5,
+          sight: 12,
+          failText: "Spotted.",
+        },
+      },
+      { k: "end" },
+    ];
+    const guards = { guards: [{ x: 0, y: 20, h: -Math.PI / 2 }] }; // facing -y
+    const me = (x: number, y: number) =>
+      facts({ players: [{ x, y, car: null, air: 0 }], npcs: guards });
+    let run = new MissionRun(def(steps));
+    run.start(me(0, 0));
+    expect(run.update(0.1, me(0, 0))).toEqual([]); // 20 m off: fine
+    expect(run.update(0.1, me(0, 10))).toEqual([
+      { c: "failed", why: "Spotted." },
+    ]);
+    // round the back of him
+    run = new MissionRun(def(steps));
+    run.start(me(0, 0));
+    for (const [x, y] of [
+      [-12, 5],
+      [-12, 25],
+      [-4, 28],
+      [0, 39],
+    ])
+      run.update(0.1, me(x, y));
+    expect(run.state).toBe("passed");
+  });
+
+  it("a runner: the marker follows him; knocked out passes, shot fails", () => {
+    const steps: MissionDef["steps"] = [
+      {
+        k: "defeat",
+        text: "Catch the thief",
+        group: "thief",
+        mark: true,
+        alive: true,
+        failText: "Over a pin?",
+      },
+      { k: "end" },
+    ];
+    let run = new MissionRun(def(steps));
+    const at = (x: number) =>
+      facts({ standing: { thief: 1 }, npcs: { thief: [{ x, y: 0 }] } });
+    const first = run.start(at(30));
+    expect(first[0]).toMatchObject({ c: "objective", marker: { x: 30, y: 0 } });
+    // the count first, then every half second, the marker's moved with him
+    expect(kinds(run.update(0.1, at(31)))).toEqual(["objective"]);
+    expect(run.update(0.2, at(32))).toEqual([]);
+    const out = run.update(0.4, at(35));
+    expect(out[0]).toMatchObject({ c: "objective", marker: { x: 35, y: 0 } });
+    // knocked out (not standing, not down for good): passed
+    expect(
+      kinds(run.update(0.1, facts({ standing: { thief: 0 }, downed: {} }))),
+    ).toEqual(["passed"]);
+    // shot: failed
+    run = new MissionRun(def(steps));
+    run.start(at(30));
+    expect(
+      run.update(0.1, facts({ standing: { thief: 0 }, downed: { thief: 1 } })),
+    ).toEqual([{ c: "failed", why: "Over a pin?" }]);
+  });
+
+  it("scenery goes out at once and the next step follows", () => {
+    const run = new MissionRun(
+      def([
+        {
+          k: "scenery",
+          items: [
+            { prop: "cone", at: { x: 1, y: 2 } },
+            { prop: "sign", at: { x: 3, y: 4 }, heading: 1, text: "HI" },
+          ],
+        },
+        { k: "goto", text: "Go", at: { x: 50, y: 0 } },
+        { k: "end" },
+      ]),
+    );
+    const out = run.start(facts());
+    expect(kinds(out)).toEqual(["scenery", "objective"]);
   });
 });

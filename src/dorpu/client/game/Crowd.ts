@@ -1199,7 +1199,8 @@ function dress(
   const bit = (v: number) => 1 << (v - 9);
   if (l.style === 3) flags |= bit(VAR.cap);
   if (r() < 0.22) flags |= bit(VAR.shades);
-  if (uniform === "cop") flags = bit(VAR.cap) | (l.shortSleeves ? 2 : 0);
+  if (uniform === "cop" || uniform === "guard")
+    flags = bit(VAR.cap) | (l.shortSleeves ? 2 : 0);
   if (uniform === "worker") flags = bit(VAR.hardhat) | 2;
   if (uniform === "tourist")
     flags |= bit(VAR.shades) | (r() < 0.5 ? bit(VAR.bag) : 0);
@@ -1369,7 +1370,9 @@ export class Crowd {
             ? 3
             : p.uniform === "tourist"
               ? 5
-              : 0);
+              : p.uniform === "guard"
+                ? 6
+                : 0);
     if (p.colors) {
       const l = { ...lookOf(p.look, p.uniform), ...p.colors };
       return { l, d: dress(l, p.look, p.uniform) };

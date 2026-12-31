@@ -22,7 +22,7 @@ export interface PersonDraw {
   pitch?: number;
   /** A seed for their clothes and colours. */
   look: number;
-  uniform?: "cop" | "goon" | "worker" | "tourist";
+  uniform?: "cop" | "goon" | "worker" | "tourist" | "guard";
   /** Swinging a fist or bat: 0..1 through the swing. */
   punch?: number;
   /** Down and dragging themselves along: the crawl's phase (radians). */
@@ -96,6 +96,15 @@ export function lookOf(seed: number, uniform?: PersonDraw["uniform"]): Look {
     l.shoes = 0xf8f8f6;
     l.style = 3;
     l.hair = [0xf4f4f2, 0xe85d75, 0x3a6fd8][Math.floor(r() * 3)];
+  } else if (uniform === "guard") {
+    // Wonderwhelm security: a teal polo, black trousers, a pink cap
+    l.shirt = 0x2f7f8f;
+    l.pants = 0x232323;
+    l.style = 3;
+    l.hair = 0xf27aa8;
+    l.shorts = false;
+    l.shortSleeves = true;
+    l.shoes = 0x111111;
   } else if (uniform === "worker") {
     l.shirt = 0xff7a1a;
     l.pants = 0x3c4a6b;

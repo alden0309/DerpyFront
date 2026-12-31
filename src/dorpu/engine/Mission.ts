@@ -50,9 +50,13 @@ export type StepDef =
       hostile?: boolean;
       /** Spread them out this far round the place (m). */
       spread?: number;
-      /** Gators: a big one (Big Tony), and one that runs from you. */
+      /** Gators: a big one (Big Tony); one (or anyone) that runs from you. */
       big?: boolean;
       flee?: boolean;
+      /** A quest giver in person (their id): looks like them, tags along like a tourist. */
+      as?: string;
+      /** Guards: pace between where they stand and here, looking about. */
+      patrol?: Place;
     }
   | { k: "enter"; label?: string; text: string; car: string }
   | {
@@ -72,6 +76,23 @@ export type StepDef =
        * something: one piece each time (the quest fails if it's all gone).
        */
       cargo?: { count: number; maxSpeed: number; what: string };
+      /**
+       * Work zones on the way: over `maxSpeed` (m/s) inside one, in the
+       * car, and the police hear of it (a star for each zone).
+       */
+      zones?: { at: Place[]; radius: number; maxSpeed: number };
+      /** Get there at least this fast (m/s), in the car: through the barrier, say. */
+      minSpeed?: number;
+      /**
+       * Not seen on the way by any of this group: nobody within `radius`
+       * of one, or within `sight` in front of one (see `spots`).
+       */
+      avoid?: {
+        group: string;
+        radius: number;
+        sight: number;
+        failText?: string;
+      };
     }
   | {
       k: "chase";
@@ -81,7 +102,17 @@ export type StepDef =
       timer?: number;
       failText?: string;
     }
-  | { k: "defeat"; label?: string; text: string; group: string }
+  | {
+      k: "defeat";
+      label?: string;
+      text: string;
+      group: string;
+      /** A marker on the nearest of them (someone running away). */
+      mark?: boolean;
+      /** Knocked out only: if one of them goes down for good, the quest fails. */
+      alive?: boolean;
+      failText?: string;
+    }
   | {
       k: "collect";
       label?: string;
@@ -106,6 +137,17 @@ export type StepDef =
       radius?: number;
       into?: string;
       failText?: string;
+    }
+  /** Things put in the street until the quest's over (cones, barrels, a barrier arm...). */
+  | {
+      k: "scenery";
+      label?: string;
+      items: {
+        prop: SceneryKind;
+        at: Place;
+        heading?: number;
+        text?: string;
+      }[];
     }
   /** The weather turns (0 clear .. 1 a full storm) until the quest's over. */
   | { k: "weather"; label?: string; storm: number }
@@ -152,7 +194,17 @@ export type StepDef =
     }
   | { k: "end"; label?: string };
 
-export type NpcKindName = "goon" | "worker" | "snowbird" | "tourist" | "gator";
+export type NpcKindName =
+  | "goon"
+  | "worker"
+  | "snowbird"
+  | "tourist"
+  | "gator"
+  | "giver"
+  | "guard";
+
+/** What a scenery step can put out: road works, a toll barrier, a sign. */
+export type SceneryKind = "cone" | "barrel" | "arrowboard" | "sign" | "arm";
 
 export type PropKind = "cone" | "book" | "box" | "flamingo" | "groceries";
 
@@ -187,8 +239,10 @@ export interface Facts {
   >;
   /** Quest NPCs left standing, by group. */
   standing: Record<string, number>;
-  /** Where each group's standing NPCs are. */
-  npcs?: Record<string, { x: number; y: number }[]>;
+  /** Where each group's standing NPCs are (and which way they face). */
+  npcs?: Record<string, { x: number; y: number; h?: number }[]>;
+  /** How many of each group are down for good. */
+  downed?: Record<string, number>;
   stars: number;
   /** Place lookup (POIs and offsets). */
   place(p: Place): { x: number; y: number };
@@ -216,8 +270,37 @@ export type Command =
   /** A piece of the load's come off (`left` still on). */
   | { c: "cargo"; car: string; left: number; what: string }
   | { c: "weather"; storm: number }
+  | { c: "scenery"; def: Extract<StepDef, { k: "scenery" }> }
+  /** A word on screen (a toast). */
+  | { c: "note"; text: string }
   | { c: "passed"; money: number; headline: string | null }
   | { c: "failed"; why: string };
+
+/** Half the width of a guard's view (radians): about 50 degrees each side. */
+export const SIGHT_HALF = 0.87;
+
+/**
+ * Whether someone at (px, py) is seen by a guard at (n.x, n.y) facing
+ * n.h: anywhere within `radius`, or within `sight` and in front.
+ */
+export function spots(
+  n: { x: number; y: number; h?: number },
+  px: number,
+  py: number,
+  radius: number,
+  sight: number,
+): boolean {
+  const dx = px - n.x;
+  const dy = py - n.y;
+  const d = Math.hypot(dx, dy);
+  if (d <= radius) return true;
+  if (d > sight || n.h === undefined) return false;
+  let a = Math.atan2(dy, dx) - n.h;
+  a = Math.atan2(Math.sin(a), Math.cos(a));
+  return Math.abs(a) <= SIGHT_HALF;
+}
+
+const mph = (ms: number) => Math.round((ms * 2.237) / 5) * 5;
 
 export type RunState = "running" | "talking" | "cutscene" | "passed" | "failed";
 
@@ -238,6 +321,12 @@ export class MissionRun {
   cargoLeft = 0;
   private cargoGrace = 0;
   private overFor = 0;
+  /** Goto steps through work zones: the one we're in (-1 none), and the tickets. */
+  private zoneIn = -1;
+  private ticketed = new Set<number>();
+  tickets = 0;
+  private slowNoted = false;
+  private sinceMark = 0;
 
   constructor(readonly def: MissionDef) {}
 
@@ -266,6 +355,9 @@ export class MissionRun {
       this.held = 0;
       this.cargoGrace = 0;
       this.overFor = 0;
+      this.zoneIn = -1;
+      this.ticketed = new Set();
+      this.slowNoted = false;
       if (s && s.k === "goto" && s.cargo) this.cargoLeft = s.cargo.count;
       if (!s || s.k === "end") {
         this.state = "passed";
@@ -295,6 +387,10 @@ export class MissionRun {
           continue;
         case "weather":
           out.push({ c: "weather", storm: s.storm });
+          this.step++;
+          continue;
+        case "scenery":
+          out.push({ c: "scenery", def: s });
           this.step++;
           continue;
         case "if":
@@ -354,18 +450,8 @@ export class MissionRun {
         break;
       case "noose": {
         // the nearest of them that's free
-        const list = f.npcs?.[s.group] ?? [];
-        const me = f.players[0];
-        let best: { x: number; y: number } | null = null;
-        for (const n of list)
-          if (
-            !best ||
-            (me &&
-              Math.hypot(n.x - me.x, n.y - me.y) <
-                Math.hypot(best.x - me.x, best.y - me.y))
-          )
-            best = n;
-        marker = best ? { ...best, r: s.radius ?? 2.6 } : null;
+        const best = this.nearest(f, s.group);
+        marker = best ? { x: best.x, y: best.y, r: s.radius ?? 2.6 } : null;
         text =
           this.held > 0
             ? `${s.text} (${Math.max(0, Math.ceil(s.seconds - this.held))}s)`
@@ -408,11 +494,30 @@ export class MissionRun {
       }
       case "defeat": {
         const left = f.standing[s.group] ?? 0;
-        text = left > 0 ? `${s.text} (${left} left)` : s.text;
+        text = left > 0 && !s.mark ? `${s.text} (${left} left)` : s.text;
+        if (s.mark) {
+          const n = this.nearest(f, s.group);
+          marker = n ? { x: n.x, y: n.y, r: 2 } : null;
+        }
         break;
       }
     }
     return { c: "objective", text, marker, timer: this.timer };
+  }
+
+  /** The one of a group nearest this player (the first in the facts). */
+  private nearest(f: Facts, group: string): { x: number; y: number } | null {
+    const me = f.players[0];
+    let best: { x: number; y: number } | null = null;
+    let bd = Infinity;
+    for (const n of f.npcs?.[group] ?? []) {
+      const d = me ? Math.hypot(n.x - me.x, n.y - me.y) : 0;
+      if (d < bd) {
+        bd = d;
+        best = n;
+      }
+    }
+    return best;
   }
 
   /** Each frame: checks the current step; returns any commands. */
@@ -435,6 +540,8 @@ export class MissionRun {
       );
     };
     let done = false;
+    // things to say on the way (a work zone, a ticket), whatever else happens
+    const extra: Command[] = [];
     switch (s.k) {
       case "enter":
         if (f.cars[s.car]?.wrecked) return this.fail("The car's wrecked.");
@@ -472,10 +579,59 @@ export class MissionRun {
             ];
           }
         }
-        if (s.car && !f.players.some((p) => p.car === s.car) && this.entered) {
-          // out of the quest car: point back at it
+        if (s.car && s.zones) {
+          const c = f.cars[s.car];
+          const z = s.zones;
+          const inZone = c
+            ? z.at.findIndex((p) => {
+                const a = f.place(p);
+                return Math.hypot(c.x - a.x, c.y - a.y) <= z.radius;
+              })
+            : -1;
+          if (inZone !== this.zoneIn) {
+            this.zoneIn = inZone;
+            if (inZone >= 0)
+              extra.push({
+                c: "note",
+                text: `Work zone: ${mph(z.maxSpeed)} mph. Fines doubled.`,
+              });
+          }
+          if (
+            c &&
+            inZone >= 0 &&
+            !this.ticketed.has(inZone) &&
+            (c.speed ?? 0) > z.maxSpeed
+          ) {
+            this.ticketed.add(inZone);
+            this.tickets++;
+            extra.push(
+              { c: "wanted", stars: Math.min(5, this.tickets) },
+              {
+                c: "note",
+                text: "Speeding in a work zone! Somebody called it in.",
+              },
+            );
+          }
+        }
+        if (s.avoid) {
+          const a = s.avoid;
+          const seen = (f.npcs?.[a.group] ?? []).some((n) =>
+            f.players.some((p) => spots(n, p.x, p.y, a.radius, a.sight)),
+          );
+          if (seen) return this.fail(a.failText ?? "Spotted.");
         }
         done = near(s.at, s.radius ?? 12, s.car);
+        if (done && s.minSpeed && s.car) {
+          const fast = (f.cars[s.car]?.speed ?? 0) >= s.minSpeed;
+          if (!fast && !this.slowNoted) {
+            this.slowNoted = true;
+            extra.push({
+              c: "note",
+              text: `Faster! (${mph(s.minSpeed)} mph or more)`,
+            });
+          }
+          done = fast;
+        }
         if (done && s.with) {
           const at = f.place(s.at);
           const r = (s.radius ?? 12) + 6;
@@ -486,7 +642,11 @@ export class MissionRun {
         }
         if (done && s.with?.stow) {
           this.step++;
-          return [{ c: "stow", group: s.with.group }, ...this.enter(f)];
+          return [
+            ...extra,
+            { c: "stow", group: s.with.group },
+            ...this.enter(f),
+          ];
         }
         break;
       case "noose": {
@@ -522,10 +682,16 @@ export class MissionRun {
         break;
       }
       case "defeat": {
+        if (s.alive && (f.downed?.[s.group] ?? 0) > 0)
+          return this.fail(s.failText ?? "They were wanted alive.");
         const left = f.standing[s.group] ?? 0;
         done = left === 0;
-        if (!done && left !== this.lastLeft) {
+        // a marker that moves: a fresh one now and then (it goes to friends too)
+        this.sinceMark += dt;
+        const moved = !!s.mark && this.sinceMark >= 0.5;
+        if (!done && (left !== this.lastLeft || moved)) {
           this.lastLeft = left;
+          this.sinceMark = 0;
           return [this.objective(f)];
         }
         break;
@@ -559,9 +725,9 @@ export class MissionRun {
         if (!this.entered && s.stars === 0) done = true;
         break;
     }
-    if (!done) return [];
+    if (!done) return extra;
     this.step++;
-    return this.enter(f);
+    return [...extra, ...this.enter(f)];
   }
 
   /** The talk (or cutscene) finished, with the choice made (index), if any. */
