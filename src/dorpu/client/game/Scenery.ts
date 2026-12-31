@@ -1,11 +1,13 @@
 // DTD: what a quest puts out in the street (engine/Mission.ts "scenery"):
 // road-work cones, barrels, an arrow board, a sign, a toll barrier's arm.
 // Drive into one and it goes flying (and lands, and stays where it
-// landed). And the guards' eyes, for a step you have to do unseen: a red
-// fan on the ground in front of each, as far as they see, and a ring round
-// them where they'd hear you.
+// landed). Cones, barrels and barrier arms are drawn instanced, one draw
+// call a kind, however many a work zone puts out. And the guards' eyes,
+// for a step you have to do unseen: a red fan on the ground in front of
+// each, as far as they see, and a ring round them where they'd hear you.
 
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { SIGHT_HALF, type SceneryKind } from "../../engine/Mission";
 import type { World } from "../../engine/World";
 
@@ -19,7 +21,10 @@ export interface SceneryItem {
 
 interface Placed {
   item: SceneryItem;
+  /** Where it is: a transform only (instanced kinds) or the mesh itself. */
   obj: THREE.Object3D;
+  /** The barrier's arm, once it's snapped off its post (it flies alone). */
+  arm: THREE.Object3D | null;
   /** How far from its middle a car hits it. */
   r: number;
   ground: number;
@@ -32,7 +37,6 @@ interface Placed {
   flying: boolean;
   /** Knocked about already (it lies where it fell). */
   knocked: boolean;
-  t: number;
 }
 
 /** A car this frame, for knocking things over. */
@@ -49,10 +53,98 @@ export interface Bumper {
 }
 
 const ORANGE = 0xff6a1a;
+const WHITE = 0xf4f4f0;
+const DARK = 0x2a2a2a;
+const ARM_LEN = 5.1;
+
+type Instanced = "cone" | "barrel" | "post" | "bar";
+
+/** One part of a merged shape: a geometry, moved into place, in a colour. */
+function part(
+  g: THREE.BufferGeometry,
+  color: number,
+  x = 0,
+  y = 0,
+  z = 0,
+  rx = 0,
+  rz = 0,
+): THREE.BufferGeometry {
+  const ng = g.index ? g.toNonIndexed() : g;
+  if (ng !== g) g.dispose();
+  ng.deleteAttribute("uv");
+  ng.applyMatrix4(
+    new THREE.Matrix4().compose(
+      new THREE.Vector3(x, y, z),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, 0, rz)),
+      new THREE.Vector3(1, 1, 1),
+    ),
+  );
+  const c = new THREE.Color(color).convertSRGBToLinear();
+  const n = ng.getAttribute("position").count;
+  const col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
+  ng.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  return ng;
+}
+
+function shape(kind: Instanced): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  switch (kind) {
+    case "cone":
+      parts.push(
+        part(new THREE.BoxGeometry(0.5, 0.05, 0.5), DARK, 0, 0.025, 0),
+        part(new THREE.ConeGeometry(0.2, 0.72, 12), ORANGE, 0, 0.41, 0),
+        part(new THREE.CylinderGeometry(0.12, 0.145, 0.12, 12), WHITE, 0, 0.4),
+      );
+      break;
+    case "barrel":
+      for (let k = 0; k < 4; k++)
+        parts.push(
+          part(
+            new THREE.CylinderGeometry(0.3, 0.32, 0.24, 14),
+            k % 2 ? WHITE : ORANGE,
+            0,
+            0.12 + k * 0.24,
+          ),
+        );
+      parts.push(
+        part(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 14), DARK, 0, 0.03),
+      );
+      break;
+    case "post":
+      parts.push(
+        part(new THREE.BoxGeometry(0.5, 1.1, 0.5), 0xf2c14e, 0, 0.55),
+        part(new THREE.BoxGeometry(0.56, 0.08, 0.56), DARK, 0, 1.12),
+      );
+      break;
+    case "bar":
+      // from its hinge (the origin) out along +x, red and white
+      for (let k = 0; k < 6; k++)
+        parts.push(
+          part(
+            new THREE.BoxGeometry(ARM_LEN / 6, 0.12, 0.08),
+            k % 2 ? WHITE : 0xd0352a,
+            0.25 + (k + 0.5) * (ARM_LEN / 6),
+          ),
+        );
+      break;
+  }
+  const g = mergeGeometries(parts)!;
+  for (const p of parts) p.dispose();
+  return g;
+}
 
 export class QuestScenery {
+  /** The real meshes (signs, arrow boards). */
   private group: THREE.Group | null = null;
+  /** Transforms of the instanced ones (never drawn themselves). */
+  private readonly virtual = new THREE.Group();
   private items: Placed[] = [];
+  private readonly inst = new Map<Instanced, THREE.InstancedMesh>();
+  private readonly vmat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.65,
+  });
   private readonly mats: THREE.Material[] = [];
   private readonly geos: THREE.BufferGeometry[] = [];
   private readonly texs: THREE.Texture[] = [];
@@ -65,36 +157,41 @@ export class QuestScenery {
   ) {}
 
   /** The quest's things out (or, with null, all taken away). */
-  set(list: SceneryItem[] | null, add = false): void {
-    if (!add || !list) this.clear();
+  set(list: SceneryItem[] | null): void {
+    this.clear();
     if (!list || !list.length) return;
-    if (!this.group) {
-      this.group = new THREE.Group();
-      this.scene.add(this.group);
-    }
+    this.group = new THREE.Group();
+    this.scene.add(this.group);
     for (const it of list) {
-      const obj = this.build(it);
       const ground = this.world.surface(it.x, it.y, 50).h;
+      const real = it.prop === "sign" || it.prop === "arrowboard";
+      const obj = real ? this.build(it) : new THREE.Group();
+      if (it.prop === "arm") {
+        const arm = new THREE.Group();
+        arm.name = "arm";
+        arm.position.set(0, 1.0, 0);
+        obj.add(arm);
+      }
       obj.position.set(it.x, ground, -it.y);
       obj.rotation.y = it.heading;
-      obj.traverse((o) => {
-        if (o instanceof THREE.Mesh) {
-          o.castShadow = this.shadows;
-          o.receiveShadow = false;
-        }
-      });
-      this.group.add(obj);
+      if (real) {
+        obj.traverse((o) => {
+          if (o instanceof THREE.Mesh) o.castShadow = this.shadows;
+        });
+        this.group.add(obj);
+      } else this.virtual.add(obj);
       this.items.push({
         item: it,
         obj,
+        arm: null,
         r:
-          it.prop === "arm"
-            ? 0
-            : it.prop === "arrowboard"
-              ? 1.3
-              : it.prop === "sign"
-                ? 0.5
-                : 0.35,
+          it.prop === "arrowboard"
+            ? 1.3
+            : it.prop === "sign"
+              ? 0.5
+              : it.prop === "barrel"
+                ? 0.42
+                : 0.32,
         ground,
         z: ground,
         vx: 0,
@@ -104,12 +201,29 @@ export class QuestScenery {
         tumble: 0,
         flying: false,
         knocked: false,
-        t: 0,
       });
     }
+    // one instanced mesh for each kind that's out
+    const count = new Map<Instanced, number>();
+    for (const p of this.items) {
+      const k = p.item.prop;
+      if (k === "cone" || k === "barrel") count.set(k, (count.get(k) ?? 0) + 1);
+      if (k === "arm") {
+        count.set("post", (count.get("post") ?? 0) + 1);
+        count.set("bar", (count.get("bar") ?? 0) + 1);
+      }
+    }
+    for (const [k, n] of count) {
+      const m = new THREE.InstancedMesh(shape(k), this.vmat, n);
+      m.castShadow = this.shadows;
+      m.frustumCulled = false;
+      this.inst.set(k, m);
+      this.group.add(m);
+    }
+    this.draw();
   }
 
-  /** How many are out (and how many knocked over), for the tests and debug. */
+  /** How many are out (and how many knocked over), for debugging. */
   count(): { out: number; knocked: number } {
     return {
       out: this.items.length,
@@ -118,10 +232,11 @@ export class QuestScenery {
   }
 
   private clear(): void {
-    if (this.group) {
-      this.scene.remove(this.group);
-      this.group = null;
-    }
+    if (this.group) this.scene.remove(this.group);
+    this.group = null;
+    this.virtual.clear();
+    for (const m of this.inst.values()) m.geometry.dispose();
+    this.inst.clear();
     this.items = [];
     for (const m of this.mats) m.dispose();
     for (const g of this.geos) g.dispose();
@@ -139,12 +254,12 @@ export class QuestScenery {
     if (!this.items.length) return 0;
     this.animT += dt;
     let hits = 0;
+    let moved = false;
     for (const p of this.items) {
       if (!p.flying && !p.knocked)
         for (const c of cars) {
           const sp = Math.hypot(c.vx, c.vy);
-          if (sp < 2.5) continue;
-          if (!this.touches(p, c)) continue;
+          if (sp < 2.5 || !this.touches(p, c)) continue;
           // off it goes, the way the car was going, and up
           const k = 0.9 + Math.random() * 0.4;
           p.vx = c.vx * k + (Math.random() - 0.5) * 3;
@@ -157,29 +272,30 @@ export class QuestScenery {
           hits++;
           if (p.item.prop === "arm") {
             // the arm snaps off its post: only the arm flies
-            const arm = p.obj.getObjectByName("arm");
-            if (arm) {
-              const wp = new THREE.Vector3();
-              arm.getWorldPosition(wp);
-              const flyer = new THREE.Group();
-              flyer.position.copy(wp);
-              this.group!.add(flyer);
-              flyer.attach(arm);
-              p.obj = flyer;
-              p.z = wp.y;
-              p.ground = this.world.surface(wp.x, -wp.z, 50).h;
-            }
+            const arm = p.obj.getObjectByName("arm")!;
+            this.virtual.updateMatrixWorld(true);
+            const wp = new THREE.Vector3();
+            arm.getWorldPosition(wp);
+            const flyer = new THREE.Group();
+            flyer.position.copy(wp);
+            this.virtual.add(flyer);
+            flyer.updateMatrixWorld(true);
+            flyer.attach(arm);
+            p.arm = flyer;
+            p.z = wp.y;
+            p.ground = this.world.surface(wp.x, -wp.z, 50).h;
           }
           break;
         }
       if (p.flying) {
-        p.t += dt;
+        moved = true;
+        const o = p.arm ?? p.obj;
         p.vz -= 9.8 * dt;
-        p.obj.position.x += p.vx * dt;
-        p.obj.position.z -= p.vy * dt;
+        o.position.x += p.vx * dt;
+        o.position.z -= p.vy * dt;
         p.z += p.vz * dt;
-        p.obj.rotation.y += p.spin * dt;
-        p.obj.rotation.x += p.tumble * dt;
+        o.rotation.y += p.spin * dt;
+        o.rotation.x += p.tumble * dt;
         if (p.z <= p.ground + 0.15 && p.vz < 0) {
           // a bounce, then it lies there on its side
           p.z = p.ground + 0.15;
@@ -190,15 +306,16 @@ export class QuestScenery {
           p.spin *= 0.5;
           if (Math.abs(p.vz) < 1.2) {
             p.flying = false;
-            p.obj.rotation.x = Math.PI / 2;
-            p.obj.rotation.z = 0;
+            o.rotation.x = Math.PI / 2;
+            o.rotation.z = 0;
           }
         }
-        p.obj.position.y = p.z;
+        o.position.y = p.z;
       }
     }
+    if (moved) this.draw();
     // the arrow board's lamps chase along the arrow
-    const step = Math.floor(this.animT * 4) % 4;
+    const step = Math.floor(this.animT * 3) % 5;
     for (const p of this.items) {
       if (p.item.prop !== "arrowboard") continue;
       p.obj.traverse((o) => {
@@ -209,13 +326,34 @@ export class QuestScenery {
     return hits;
   }
 
+  /** The instanced ones' matrices, from their transforms. */
+  private draw(): void {
+    this.virtual.updateMatrixWorld(true);
+    const n = new Map<Instanced, number>();
+    const put = (k: Instanced, o: THREE.Object3D) => {
+      const m = this.inst.get(k);
+      if (!m) return;
+      const i = n.get(k) ?? 0;
+      m.setMatrixAt(i, o.matrixWorld);
+      n.set(k, i + 1);
+    };
+    for (const p of this.items) {
+      const k = p.item.prop;
+      if (k === "cone" || k === "barrel") put(k, p.obj);
+      if (k === "arm") {
+        put("post", p.obj);
+        put("bar", p.obj.getObjectByName("arm") ?? p.obj);
+      }
+    }
+    for (const m of this.inst.values()) m.instanceMatrix.needsUpdate = true;
+  }
+
   private touches(p: Placed, c: Bumper): boolean {
     if (p.item.prop === "arm") {
       // the arm sticks out across the lane from its post: test along it
-      const len = 5.2;
       const ax = Math.cos(p.item.heading);
       const ay = Math.sin(p.item.heading);
-      for (let s = 0.6; s <= len; s += 0.6)
+      for (let s = 0.6; s <= ARM_LEN; s += 0.6)
         if (this.inCar(p.item.x + ax * s, p.item.y + ay * s, c, 0.2))
           return true;
       return false;
@@ -234,12 +372,8 @@ export class QuestScenery {
     return Math.abs(u) <= c.hl + m && Math.abs(v) <= c.hw + m;
   }
 
-  private mat(color: number, extra: THREE.MeshStandardMaterialParameters = {}) {
-    const m = new THREE.MeshStandardMaterial({
-      color,
-      roughness: 0.7,
-      ...extra,
-    });
+  private mat(color: number) {
+    const m = new THREE.MeshStandardMaterial({ color, roughness: 0.7 });
     this.mats.push(m);
     return m;
   }
@@ -250,28 +384,33 @@ export class QuestScenery {
   }
 
   /** A sign's face: words on a coloured board. */
-  private face(text: string, bg: string, fg: string, w: number, h: number) {
+  private face(text: string, bg: string, fg: string) {
     const c = document.createElement("canvas");
     c.width = 256;
-    c.height = Math.max(32, Math.round((256 * h) / w));
+    c.height = 256;
     const g = c.getContext("2d")!;
     g.fillStyle = bg;
-    g.fillRect(0, 0, c.width, c.height);
+    g.fillRect(0, 0, 256, 256);
     g.strokeStyle = fg;
-    g.lineWidth = 6;
-    g.strokeRect(5, 5, c.width - 10, c.height - 10);
+    g.lineWidth = 8;
+    g.strokeRect(10, 10, 236, 236);
     g.fillStyle = fg;
     g.textAlign = "center";
     g.textBaseline = "middle";
+    // the words sit in the diamond's middle band (the board is turned 45 degrees)
     const lines = text.split("\n");
     const size = Math.min(
-      (c.height * 0.7) / lines.length,
-      (c.width * 1.6) / Math.max(...lines.map((l) => l.length)),
+      110 / lines.length,
+      240 / Math.max(...lines.map((l) => l.length)),
     );
     g.font = `bold ${Math.floor(size)}px sans-serif`;
+    g.save();
+    g.translate(128, 128);
+    g.rotate(-Math.PI / 4);
     lines.forEach((l, i) =>
-      g.fillText(l, c.width / 2, ((i + 0.5) * c.height) / lines.length),
+      g.fillText(l, 0, (i - (lines.length - 1) / 2) * size * 1.05),
     );
+    g.restore();
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
@@ -289,105 +428,53 @@ export class QuestScenery {
       return mesh;
     };
     const orange = this.mat(ORANGE);
-    const white = this.mat(0xf4f4f0);
-    const dark = this.mat(0x2a2a2a);
-    switch (it.prop) {
-      case "cone": {
-        add(new THREE.BoxGeometry(0.5, 0.05, 0.5), dark).position.y = 0.025;
-        add(new THREE.ConeGeometry(0.2, 0.72, 12), orange).position.y = 0.41;
-        add(
-          new THREE.CylinderGeometry(0.125, 0.15, 0.12, 12),
-          white,
-        ).position.y = 0.42;
-        break;
+    const dark = this.mat(DARK);
+    if (it.prop === "arrowboard") {
+      // a little trailer, a mast, a black board of amber lamps in an arrow
+      // (the board faces the way it's turned: +x)
+      add(new THREE.BoxGeometry(1.2, 0.35, 2.0), orange).position.y = 0.55;
+      for (const z of [-0.65, 0.65]) {
+        const w = add(new THREE.CylinderGeometry(0.28, 0.28, 0.2, 12), dark);
+        w.rotation.x = Math.PI / 2;
+        w.position.set(0, 0.28, z);
       }
-      case "barrel": {
-        for (let k = 0; k < 4; k++)
-          add(
-            new THREE.CylinderGeometry(0.3, 0.32, 0.24, 14),
-            k % 2 ? white : orange,
-          ).position.y = 0.12 + k * 0.24;
-        add(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 14), dark).position.y =
-          0.03;
-        break;
+      add(new THREE.BoxGeometry(0.12, 1.6, 0.12), dark).position.set(0, 1.5, 0);
+      add(new THREE.BoxGeometry(0.12, 1.2, 2.4), dark).position.set(0, 2.7, 0);
+      const lamp = new THREE.MeshBasicMaterial({ color: 0xffb020 });
+      this.mats.push(lamp);
+      const lg = this.geo(new THREE.CircleGeometry(0.07, 8));
+      // a shaft along the board, then the head: lit in a chase, tail to tip
+      const pts: [number, number, number][] = [];
+      for (let k = 0; k < 7; k++)
+        pts.push([0, 0.9 - k * 0.27, Math.floor(k / 2)]);
+      for (let k = 1; k <= 3; k++) {
+        pts.push([k * 0.15, -0.75 + k * 0.17, 4]);
+        pts.push([-k * 0.15, -0.75 + k * 0.17, 4]);
       }
-      case "arrowboard": {
-        // a little trailer, a mast, a black board of amber lamps in an arrow
-        add(new THREE.BoxGeometry(2.0, 0.35, 1.2), orange).position.y = 0.55;
-        for (const z of [-0.65, 0.65]) {
-          const w = add(new THREE.CylinderGeometry(0.28, 0.28, 0.2, 12), dark);
-          w.rotation.x = Math.PI / 2;
-          w.position.set(0, 0.28, z);
-        }
-        add(new THREE.BoxGeometry(0.12, 1.6, 0.12), dark).position.set(
-          0,
-          1.5,
-          0,
-        );
-        const board = add(new THREE.BoxGeometry(0.12, 1.2, 2.4), dark);
-        board.position.set(0, 2.7, 0);
-        const lamp = new THREE.MeshBasicMaterial({ color: 0xffb020 });
-        this.mats.push(lamp);
-        const lg = this.geo(new THREE.CircleGeometry(0.07, 8));
-        // the arrow points along the board's length (towards -z here):
-        // a shaft, then a head; lit in a chase from tail to tip
-        const pts: [number, number, number][] = [];
-        for (let k = 0; k < 7; k++)
-          pts.push([0, 0.9 - k * 0.27, Math.min(3, Math.floor(k / 2))]);
-        for (let k = 1; k <= 3; k++) {
-          pts.push([k * 0.15, -0.75 + k * 0.17, 3]);
-          pts.push([-k * 0.15, -0.75 + k * 0.17, 3]);
-        }
-        for (const [y, z, stage] of pts) {
-          const m = new THREE.Mesh(lg, lamp);
-          m.position.set(0.07, 2.7 + y, z);
-          m.rotation.y = Math.PI / 2;
-          m.userData.lamp = stage;
-          g.add(m);
-        }
-        break;
+      for (const [y, z, stage] of pts) {
+        const m = new THREE.Mesh(lg, lamp);
+        m.position.set(0.07, 2.7 + y, z);
+        m.rotation.y = Math.PI / 2;
+        m.userData.lamp = stage;
+        g.add(m);
       }
-      case "sign": {
-        // an orange diamond on a folding stand, facing the way it's turned
-        const text = it.text ?? "ROAD\nWORK\nAHEAD";
-        const plate = add(
-          new THREE.PlaneGeometry(1.2, 1.2),
-          this.face(text, "#ff8a1a", "#1b1b1b", 1.2, 1.2),
-        );
-        plate.position.set(0.03, 1.45, 0);
-        plate.rotation.set(0, Math.PI / 2, Math.PI / 4);
-        plate.scale.setScalar(0.92);
-        const back = add(new THREE.PlaneGeometry(1.2, 1.2), dark);
-        back.position.set(0.02, 1.45, 0);
-        back.rotation.set(0, -Math.PI / 2, Math.PI / 4);
-        back.scale.setScalar(0.92);
-        for (const s of [-1, 1]) {
-          const leg = add(new THREE.BoxGeometry(0.05, 1.5, 0.05), dark);
-          leg.position.set(-0.1, 0.72, s * 0.35);
-          leg.rotation.x = s * 0.12;
-        }
-        break;
-      }
-      case "arm": {
-        // a toll barrier: a post, a striped arm across the lane
-        add(
-          new THREE.BoxGeometry(0.5, 1.1, 0.5),
-          this.mat(0xf2c14e),
-        ).position.y = 0.55;
-        const arm = new THREE.Group();
-        arm.name = "arm";
-        arm.position.set(0, 1.0, 0);
-        const red = this.mat(0xd0352a);
-        for (let k = 0; k < 6; k++) {
-          const seg = new THREE.Mesh(
-            this.geo(new THREE.BoxGeometry(0.85, 0.12, 0.08)),
-            k % 2 ? white : red,
-          );
-          seg.position.set(0.45 + k * 0.85, 0, 0);
-          arm.add(seg);
-        }
-        g.add(arm);
-        break;
+    } else {
+      // an orange diamond on a folding stand, facing the way it's turned
+      const plate = add(
+        new THREE.PlaneGeometry(1.2, 1.2),
+        this.face(it.text ?? "ROAD\nWORK\nAHEAD", "#ff8a1a", "#1b1b1b"),
+      );
+      plate.position.set(0.03, 1.45, 0);
+      plate.rotation.set(0, Math.PI / 2, Math.PI / 4, "YXZ");
+      plate.scale.setScalar(0.92);
+      const back = add(new THREE.PlaneGeometry(1.2, 1.2), dark);
+      back.position.set(0.02, 1.45, 0);
+      back.rotation.set(0, -Math.PI / 2, Math.PI / 4, "YXZ");
+      back.scale.setScalar(0.92);
+      for (const s of [-1, 1]) {
+        const leg = add(new THREE.BoxGeometry(0.05, 1.5, 0.05), dark);
+        leg.position.set(-0.1, 0.72, s * 0.35);
+        leg.rotation.x = s * 0.12;
       }
     }
     return g;
@@ -395,6 +482,7 @@ export class QuestScenery {
 
   dispose(): void {
     this.clear();
+    this.vmat.dispose();
   }
 }
 
@@ -438,7 +526,6 @@ export class SightCones {
         SIGHT_HALF * 2,
       );
       const ring = new THREE.CircleGeometry(radius, 28);
-      const merged = new THREE.BufferGeometry();
       const pos: number[] = [];
       for (const g of [fan, ring]) {
         const p = g.getAttribute("position");
@@ -449,6 +536,7 @@ export class SightCones {
         }
         g.dispose();
       }
+      const merged = new THREE.BufferGeometry();
       merged.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
       merged.rotateX(-Math.PI / 2);
       this.fan = merged;

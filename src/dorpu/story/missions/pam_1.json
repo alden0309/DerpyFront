@@ -1,0 +1,892 @@
+{
+  "id": "pam_1",
+  "giver": "pam",
+  "chain": "pam",
+  "order": 1,
+  "title": "Rope Drop",
+  "blurb": "Wonderwhelm opens in six minutes. Pam has never once missed rope drop. I-4 is under construction. I-4 is always under construction.",
+  "reward": {
+    "money": 800,
+    "headline": "Florida Woman Makes Theme Park Rope Drop via Three I-4 Work Zones; Calls Trip 'Character-Building'"
+  },
+  "steps": [
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Pam",
+          "say": "Oh thank goodness, a driver! Hi! Pam. Pass-Holder Pam. Platinum Plus, nine years running, four hundred and twelve pins. Not that I count. I count."
+        },
+        {
+          "who": "Pam",
+          "say": "Wonderwhelm opens in six minutes. If I'm not at the gates when the rope drops, I miss first ride on the new flume, and then what was any of it for?"
+        },
+        {
+          "who": "Pam",
+          "say": "My van's in the driveway. I'd drive, but I do my hair in the passenger mirror. Take I-4. It's under construction. It's been under construction since I had a pager."
+        }
+      ]
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Pam",
+          "say": "So? Rope drop waits for no one. I've asked."
+        }
+      ],
+      "choices": [
+        {
+          "text": "Six minutes? From here?",
+          "set": {
+            "q": 1
+          }
+        },
+        {
+          "text": "Get in.",
+          "set": {
+            "q": 0
+          }
+        }
+      ]
+    },
+    {
+      "k": "if",
+      "flag": "q",
+      "is": 0,
+      "then": "go"
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Pam",
+          "say": "Six minutes is plenty if you don't brake. Watch it in the work zones, though: fines are doubled, and my insurance guy stopped returning my calls in March."
+        }
+      ]
+    },
+    {
+      "k": "spawnCar",
+      "id": "van",
+      "model": 3,
+      "color": 11898098,
+      "at": {
+        "poi": "pam_house",
+        "dx": -9.5,
+        "dy": 7
+      },
+      "heading": -1.5708,
+      "label": "go"
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "pam",
+      "kind": "giver",
+      "as": "pam",
+      "count": 1,
+      "at": {
+        "poi": "pam_house",
+        "dx": 2.2,
+        "dy": 6.5
+      },
+      "spread": 0.3
+    },
+    {
+      "k": "scenery",
+      "items": [
+        {
+          "prop": "cone",
+          "at": {
+            "x": -311.0,
+            "y": -954.9
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -311.2,
+            "y": -942.9
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -311.3,
+            "y": -930.9
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -311.5,
+            "y": -918.9
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -311.7,
+            "y": -906.9
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -311.9,
+            "y": -894.9
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -312.1,
+            "y": -882.9
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -312.3,
+            "y": -870.9
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -312.4,
+            "y": -858.9
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -312.6,
+            "y": -846.9
+          }
+        },
+        {
+          "prop": "barrel",
+          "at": {
+            "x": -311.7,
+            "y": -960.9
+          }
+        },
+        {
+          "prop": "barrel",
+          "at": {
+            "x": -311.9,
+            "y": -948.9
+          }
+        },
+        {
+          "prop": "barrel",
+          "at": {
+            "x": -313.5,
+            "y": -840.9
+          }
+        },
+        {
+          "prop": "arrowboard",
+          "at": {
+            "x": -311.7,
+            "y": -968.9
+          },
+          "heading": 4.7
+        },
+        {
+          "prop": "sign",
+          "at": {
+            "x": -311.5,
+            "y": -995.9
+          },
+          "heading": 4.7,
+          "text": "ROAD\nWORK\nAHEAD"
+        },
+        {
+          "prop": "sign",
+          "at": {
+            "x": -311.7,
+            "y": -980.9
+          },
+          "heading": 4.7,
+          "text": "FINES\nDOUBLED"
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -290.2,
+            "y": -954.5
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -290.4,
+            "y": -942.5
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -290.5,
+            "y": -930.5
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -290.7,
+            "y": -918.5
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -290.9,
+            "y": -906.5
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -291.1,
+            "y": -894.5
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -291.3,
+            "y": -882.5
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -291.5,
+            "y": -870.5
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -291.6,
+            "y": -858.5
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -291.8,
+            "y": -846.5
+          }
+        },
+        {
+          "prop": "barrel",
+          "at": {
+            "x": -291.1,
+            "y": -840.5
+          }
+        },
+        {
+          "prop": "barrel",
+          "at": {
+            "x": -290.9,
+            "y": -852.5
+          }
+        },
+        {
+          "prop": "barrel",
+          "at": {
+            "x": -289.3,
+            "y": -960.5
+          }
+        },
+        {
+          "prop": "arrowboard",
+          "at": {
+            "x": -291.1,
+            "y": -832.5
+          },
+          "heading": 1.6
+        },
+        {
+          "prop": "sign",
+          "at": {
+            "x": -291.3,
+            "y": -805.5
+          },
+          "heading": 1.6,
+          "text": "FINES\nDOUBLED"
+        },
+        {
+          "prop": "sign",
+          "at": {
+            "x": -291.1,
+            "y": -820.5
+          },
+          "heading": 1.6,
+          "text": "ROAD\nWORK\nAHEAD"
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -632.7,
+            "y": -1075.1
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -643.8,
+            "y": -1070.5
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -654.9,
+            "y": -1065.8
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -665.9,
+            "y": -1061.2
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -677.0,
+            "y": -1056.5
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -688.1,
+            "y": -1051.9
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -699.1,
+            "y": -1047.2
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -710.2,
+            "y": -1042.6
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -721.3,
+            "y": -1037.9
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -732.3,
+            "y": -1033.3
+          }
+        },
+        {
+          "prop": "barrel",
+          "at": {
+            "x": -627.5,
+            "y": -1078.2
+          }
+        },
+        {
+          "prop": "barrel",
+          "at": {
+            "x": -638.6,
+            "y": -1073.5
+          }
+        },
+        {
+          "prop": "barrel",
+          "at": {
+            "x": -738.2,
+            "y": -1031.7
+          }
+        },
+        {
+          "prop": "arrowboard",
+          "at": {
+            "x": -620.2,
+            "y": -1081.3
+          },
+          "heading": 5.9
+        },
+        {
+          "prop": "sign",
+          "at": {
+            "x": -595.4,
+            "y": -1092.0
+          },
+          "heading": 5.9,
+          "text": "I-4 BEYOND\nULTIMATE"
+        },
+        {
+          "prop": "sign",
+          "at": {
+            "x": -609.2,
+            "y": -1086.2
+          },
+          "heading": 5.9,
+          "text": "DONE BY\n2014 2019\n2025 SOON"
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -624.7,
+            "y": -1055.9
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -635.7,
+            "y": -1051.3
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -646.8,
+            "y": -1046.6
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -657.9,
+            "y": -1042.0
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -668.9,
+            "y": -1037.3
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -680.0,
+            "y": -1032.7
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -691.1,
+            "y": -1028.0
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -702.1,
+            "y": -1023.4
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -713.2,
+            "y": -1018.7
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -724.3,
+            "y": -1014.1
+          }
+        },
+        {
+          "prop": "barrel",
+          "at": {
+            "x": -729.5,
+            "y": -1011.0
+          }
+        },
+        {
+          "prop": "barrel",
+          "at": {
+            "x": -718.4,
+            "y": -1015.7
+          }
+        },
+        {
+          "prop": "barrel",
+          "at": {
+            "x": -618.8,
+            "y": -1057.5
+          }
+        },
+        {
+          "prop": "arrowboard",
+          "at": {
+            "x": -736.8,
+            "y": -1007.9
+          },
+          "heading": 2.7
+        },
+        {
+          "prop": "sign",
+          "at": {
+            "x": -761.6,
+            "y": -997.2
+          },
+          "heading": 2.7,
+          "text": "DONE BY\n2014 2019\n2025 SOON"
+        },
+        {
+          "prop": "sign",
+          "at": {
+            "x": -747.8,
+            "y": -1003.0
+          },
+          "heading": 2.7,
+          "text": "I-4 BEYOND\nULTIMATE"
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -1564.0,
+            "y": -1129.4
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -1552.6,
+            "y": -1125.8
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -1541.1,
+            "y": -1122.1
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -1529.7,
+            "y": -1118.4
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -1518.3,
+            "y": -1114.7
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -1506.9,
+            "y": -1111.1
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -1495.4,
+            "y": -1107.4
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -1484.0,
+            "y": -1103.7
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -1472.6,
+            "y": -1100.0
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -1461.2,
+            "y": -1096.4
+          }
+        },
+        {
+          "prop": "barrel",
+          "at": {
+            "x": -1569.9,
+            "y": -1130.5
+          }
+        },
+        {
+          "prop": "barrel",
+          "at": {
+            "x": -1558.5,
+            "y": -1126.8
+          }
+        },
+        {
+          "prop": "barrel",
+          "at": {
+            "x": -1455.7,
+            "y": -1093.8
+          }
+        },
+        {
+          "prop": "arrowboard",
+          "at": {
+            "x": -1577.6,
+            "y": -1132.9
+          },
+          "heading": 3.5
+        },
+        {
+          "prop": "sign",
+          "at": {
+            "x": -1603.4,
+            "y": -1140.9
+          },
+          "heading": 3.5,
+          "text": "LANE\nSHIFT\nSINCE '98"
+        },
+        {
+          "prop": "sign",
+          "at": {
+            "x": -1589.1,
+            "y": -1136.3
+          },
+          "heading": 3.5,
+          "text": "END\nROAD WORK\n(LOL)"
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -1557.6,
+            "y": -1149.2
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -1546.2,
+            "y": -1145.6
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -1534.8,
+            "y": -1141.9
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -1523.4,
+            "y": -1138.2
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -1511.9,
+            "y": -1134.5
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -1500.5,
+            "y": -1130.9
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -1489.1,
+            "y": -1127.2
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -1477.7,
+            "y": -1123.5
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -1466.2,
+            "y": -1119.8
+          }
+        },
+        {
+          "prop": "cone",
+          "at": {
+            "x": -1454.8,
+            "y": -1116.2
+          }
+        },
+        {
+          "prop": "barrel",
+          "at": {
+            "x": -1448.9,
+            "y": -1115.1
+          }
+        },
+        {
+          "prop": "barrel",
+          "at": {
+            "x": -1460.3,
+            "y": -1118.8
+          }
+        },
+        {
+          "prop": "barrel",
+          "at": {
+            "x": -1563.1,
+            "y": -1151.8
+          }
+        },
+        {
+          "prop": "arrowboard",
+          "at": {
+            "x": -1441.2,
+            "y": -1112.7
+          },
+          "heading": 0.3
+        },
+        {
+          "prop": "sign",
+          "at": {
+            "x": -1415.4,
+            "y": -1104.7
+          },
+          "heading": 0.3,
+          "text": "END\nROAD WORK\n(LOL)"
+        },
+        {
+          "prop": "sign",
+          "at": {
+            "x": -1429.7,
+            "y": -1109.3
+          },
+          "heading": 0.3,
+          "text": "LANE\nSHIFT\nSINCE '98"
+        }
+      ]
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "crew",
+      "kind": "worker",
+      "count": 2,
+      "at": {
+        "x": -312.9,
+        "y": -894.9
+      },
+      "spread": 1
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "crew",
+      "kind": "worker",
+      "count": 2,
+      "at": {
+        "x": -688.4,
+        "y": -1052.8
+      },
+      "spread": 1
+    },
+    {
+      "k": "spawnNpcs",
+      "group": "crew",
+      "kind": "worker",
+      "count": 2,
+      "at": {
+        "x": -1507.2,
+        "y": -1110.1
+      },
+      "spread": 1
+    },
+    {
+      "k": "enter",
+      "text": "Get in Pam's van (she'll hop in with you)",
+      "car": "van"
+    },
+    {
+      "k": "goto",
+      "text": "Get Pam to the Wonderwhelm gates before rope drop",
+      "at": {
+        "poi": "park_gate",
+        "dx": 0,
+        "dy": 14
+      },
+      "radius": 14,
+      "car": "van",
+      "timer": 330,
+      "failText": "The rope dropped without Pam. She's lying face down in Zone Despair. She says she's fine. She is not fine.",
+      "with": {
+        "group": "pam",
+        "count": 1,
+        "stow": true
+      },
+      "zones": {
+        "at": [
+          {
+            "x": -301.4,
+            "y": -900.7
+          },
+          {
+            "x": -678.5,
+            "y": -1044.6
+          },
+          {
+            "x": -1509.4,
+            "y": -1122.8
+          }
+        ],
+        "radius": 70,
+        "maxSpeed": 20
+      }
+    },
+    {
+      "k": "talk",
+      "lines": [
+        {
+          "who": "Pam",
+          "say": "WE MADE IT! The rope! It's still up! ...Okay, it's down now. But we were HERE when it dropped. That counts. I'm counting it."
+        },
+        {
+          "who": "Pam",
+          "say": "You drive like you've got a skip-the-line pass for the whole interstate. Here's gas money. And a pin: the Zone Despair parking tram. Very rare. They got rid of the tram."
+        }
+      ]
+    },
+    {
+      "k": "end"
+    }
+  ]
+}

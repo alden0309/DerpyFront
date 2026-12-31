@@ -99,6 +99,26 @@
         "build": 1.05
       },
       "hello": "Darlene is counting water jugs, out loud, for what is clearly not the first time today."
+    },
+    {
+      "id": "pam",
+      "name": "Pass-Holder Pam",
+      "short": "M",
+      "at": {
+        "poi": "pam_house",
+        "dx": 2.2,
+        "dy": 6.5
+      },
+      "look": {
+        "skin": 14724231,
+        "shirt": 15891112,
+        "pants": 9417696,
+        "hair": 14267498,
+        "style": 2,
+        "height": 0.96,
+        "build": 1.08
+      },
+      "hello": "Pam is wearing a lanyard with what must be four hundred pins on it. It clanks when she breathes."
     }
   ]
 }

@@ -1838,6 +1838,8 @@ pois.push(
     48,
     40,
   ),
+  // Pass-Holder Pam's house, painted the park's pink, north of downtown
+  lateBesideRoad("pam_house", "Pam's Place", "fanhouse", [250, 750], 30, 28),
 );
 
 // The fountain stands out in the lake, at its middle (moved last, so the

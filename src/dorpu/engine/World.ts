@@ -173,8 +173,8 @@ export class World {
         );
       }
       // a front yard's house stands at the back of the lot (Duane's,
-      // Darlene's)
-      if (p.kind === "yard" || p.kind === "prepper") {
+      // Darlene's, Pam's)
+      if (p.kind === "yard" || p.kind === "prepper" || p.kind === "fanhouse") {
         const h = poiPoint(p, 0, p.d / 2 - 6);
         this.addSolid(h.x, h.y, 7.5, 4.5, p.rot, 5);
       }
@@ -182,6 +182,12 @@ export class World {
       if (p.kind === "shack") {
         const h = poiPoint(p, -p.w / 4, p.d / 2 - 5);
         this.addSolid(h.x, h.y, 6, 4, p.rot, 4);
+      }
+      // the Sunburn Coaster's show building, behind the track on the park's
+      // outer side (the cast members' door into the tunnels is on it)
+      if (p.kind === "coaster") {
+        const h = poiPoint(p, 0, -(p.d / 2 + 14));
+        this.addSolid(h.x, h.y, 17, 6, p.rot, 9);
       }
       // a supermarket: the store across the back, its car park in front
       if (p.kind === "market") {

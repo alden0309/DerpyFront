@@ -6,12 +6,12 @@ import { describe, expect, it } from "vitest";
 import {
   available,
   MissionRun,
+  spots,
   tally,
   type Command,
   type Facts,
   type MissionDef,
   type Place,
-  spots,
 } from "../../src/dorpu/engine/Mission";
 
 const DIR = path.resolve(__dirname, "../../src/dorpu/story/missions");
@@ -42,6 +42,9 @@ const POIS: Record<string, { x: number; y: number }> = {
   grove_market_1: { x: 925, y: 276 },
   grove_market_2: { x: -515, y: -374 },
   grove_market_3: { x: -23, y: 596 },
+  pam_house: { x: 218, y: 802 },
+  park_gate: { x: -1571, y: -3851 },
+  coaster: { x: -1715, y: -4463 },
 };
 
 function facts(over: Partial<Facts> = {}): Facts {
@@ -905,5 +908,130 @@ describe("Work zones, barriers, guards and a runner", () => {
     );
     const out = run.start(facts());
     expect(kinds(out)).toEqual(["scenery", "objective"]);
+  });
+});
+
+describe("Pass-Holder Pam", () => {
+  const pamAt = (x: number, y: number) => ({ pam: [{ x, y }] });
+
+  it("Rope Drop: Pam rides along through the work zones and gets there in time", () => {
+    const run = new MissionRun(load("pam_1"));
+    run.start(facts());
+    run.advance(facts());
+    let cs = run.advance(facts(), 1); // "Get in."
+    expect(kinds(cs)).toEqual([
+      "spawnCar",
+      "spawnNpcs",
+      "scenery",
+      "spawnNpcs",
+      "spawnNpcs",
+      "spawnNpcs",
+      "objective",
+    ]);
+    const scenery = cs.find((c) => c.c === "scenery");
+    expect(
+      scenery?.c === "scenery" && scenery.def.items.length,
+    ).toBeGreaterThan(60);
+    const van = (x: number, y: number, speed: number) =>
+      facts({
+        players: [{ x, y, car: "van", air: 0 }],
+        cars: { van: { x, y, wrecked: false, stopped: false, speed } },
+        npcs: pamAt(x, y),
+      });
+    expect(kinds(run.update(0.1, van(0, 0, 0)))).toEqual(["objective"]);
+    // speeding through the first work zone: a star
+    cs = run.update(0.1, van(-301, -900, 28));
+    expect(kinds(cs)).toEqual(["note", "wanted", "note"]);
+    // at the gate with Pam aboard: she's off through it, and paid
+    const gate = { x: -1571, y: -3851 + 14 };
+    cs = run.update(0.1, van(gate.x, gate.y, 5));
+    expect(kinds(cs)).toEqual(["stow", "say"]);
+    expect(kinds(run.advance(facts()))).toEqual(["passed"]);
+  });
+
+  it("Rope Drop: not without Pam", () => {
+    const run = new MissionRun(load("pam_1"));
+    run.start(facts());
+    run.advance(facts());
+    run.advance(facts(), 1);
+    const gate = { x: -1571, y: -3851 + 14 };
+    run.update(
+      0.1,
+      facts({
+        players: [{ x: 0, y: 0, car: "van", air: 0 }],
+        cars: { van: { x: 0, y: 0, wrecked: false, stopped: false } },
+      }),
+    );
+    const cs = run.update(
+      0.1,
+      facts({
+        players: [{ ...gate, car: "van", air: 0 }],
+        cars: { van: { ...gate, wrecked: false, stopped: false } },
+        npcs: pamAt(218, 802),
+      }),
+    );
+    expect(cs).toEqual([]);
+    expect(run.state).toBe("running");
+  });
+
+  it("Blackout Dates: the loud way smashes the toll gates, then the police", () => {
+    const run = new MissionRun(load("pam_3"));
+    run.start(facts());
+    run.advance(facts());
+    let cs = run.advance(facts(), 1); // "The other way."
+    expect(kinds(cs)).toEqual(["spawnCar", "spawnNpcs", "scenery", "say"]);
+    cs = run.advance(facts());
+    expect(kinds(cs)).toEqual(["objective"]);
+    const van = (x: number, y: number, speed: number, stars = 0) =>
+      facts({
+        players: [{ x, y, car: "van", air: 0 }],
+        cars: { van: { x, y, wrecked: false, stopped: false, speed } },
+        npcs: pamAt(x, y),
+        stars,
+      });
+    run.update(0.1, van(0, 0, 0));
+    // the toll plaza (park_lot dx 0, dy 38: the test map has no rotations)
+    cs = run.update(0.1, van(-1408, -3680 + 38, 20));
+    expect(kinds(cs)).toEqual(["wanted", "objective"]);
+    cs = run.update(0.1, van(-1571, -3851 + 6, 4, 2));
+    expect(kinds(cs)).toEqual(["stow", "say"]);
+    cs = run.advance(facts({ stars: 2 }));
+    expect(kinds(cs)).toEqual(["objective"]);
+    run.update(0.1, facts({ stars: 2 }));
+    expect(kinds(run.update(0.1, facts({ stars: 0 })))).toEqual(["say"]);
+    expect(kinds(run.advance(facts()))).toEqual(["passed"]);
+  });
+
+  it("Blackout Dates: the quiet way fails if a guard sees you", () => {
+    const run = new MissionRun(load("pam_3"));
+    run.start(facts());
+    run.advance(facts());
+    let cs = run.advance(facts(), 0);
+    expect(kinds(cs)).toEqual(["spawnCar", "spawnNpcs", "say"]);
+    run.advance(facts()); // enter the van
+    const back = { x: -1715, y: -4463 + 112 };
+    const inVan = facts({
+      players: [{ ...back, car: "van", air: 0 }],
+      cars: { van: { ...back, wrecked: false, stopped: false } },
+      npcs: pamAt(back.x, back.y),
+    });
+    run.update(0.1, inVan);
+    cs = run.update(0.1, inVan);
+    expect(kinds(cs)).toEqual([
+      "spawnNpcs",
+      "spawnNpcs",
+      "spawnNpcs",
+      "spawnNpcs",
+      "objective",
+    ]);
+    // a guard right in front of you
+    cs = run.update(
+      0.1,
+      facts({
+        players: [{ x: 0, y: 0, car: null, air: 0 }],
+        npcs: { guards: [{ x: 0, y: -8, h: Math.PI / 2 }] },
+      }),
+    );
+    expect(kinds(cs)).toEqual(["failed"]);
   });
 });
