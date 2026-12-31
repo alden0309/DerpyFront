@@ -90,6 +90,23 @@ export class SkyRig {
     u.rayleigh.value = 1.6;
     u.mieCoefficient.value = 0.004;
     u.mieDirectionalG.value = 0.8;
+    // at night the scattering model goes a muddy brown: a Florida night
+    // instead, deep navy overhead and a hazy glow of city light low down
+    u.uNight = env.uNight;
+    const mat = this.sky.material;
+    mat.fragmentShader = mat.fragmentShader
+      .replace("void main() {", "uniform float uNight;\nvoid main() {")
+      .replace(
+        "gl_FragColor = vec4( texColor, 1.0 );",
+        `gl_FragColor = vec4( texColor, 1.0 );
+        {
+          vec3 zen = vec3(0.0024, 0.0050, 0.0175);
+          vec3 low = vec3(0.034, 0.030, 0.050);
+          vec3 night = mix(low, zen, smoothstep(-0.02, 0.4, direction.y));
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, night, smoothstep(0.35, 0.95, uNight));
+        }`,
+      );
+    mat.needsUpdate = true;
     scene.add(this.sky);
     scene.fog = this.fog;
     this.sun.castShadow = !!shadows;

@@ -57,6 +57,8 @@ function patch(
     afterEmissive?: string;
     /** After the sky's reflection is gathered (iblIrradiance, radiance). */
     afterLightsMaps?: string;
+    /** After the normal is set up (view space): bumps. */
+    afterNormal?: string;
   },
 ): void {
   m.onBeforeCompile = (shader) => {
@@ -91,6 +93,12 @@ function patch(
       f = f.replace(
         "#include <emissivemap_fragment>",
         `#include <emissivemap_fragment>\n${fragment.afterEmissive}`,
+      );
+    }
+    if (fragment.afterNormal) {
+      f = f.replace(
+        "#include <normal_fragment_maps>",
+        `#include <normal_fragment_maps>\n${fragment.afterNormal}`,
       );
     }
     if (fragment.afterLightsMaps) {
@@ -166,6 +174,20 @@ varying vec3 vDpL;
 varying vec3 vDpS;
 varying vec3 vDpLN;
 float dpWin; float dpLit; float dpRough;
+// the wall's relief (m): panes set back, frames and sills standing out
+float dpH;
+// a bump from that relief, from its screen-space slope (view space)
+vec3 dpBump(vec3 pos, vec3 n, float h) {
+  vec3 dpx = dFdx(pos);
+  vec3 dpy = dFdy(pos);
+  float dhx = dFdx(h);
+  float dhy = dFdy(h);
+  vec3 r1 = cross(dpy, n);
+  vec3 r2 = cross(n, dpx);
+  float det = dot(dpx, r1);
+  vec3 grad = sign(det) * (dhx * r1 + dhy * r2);
+  return normalize(abs(det) * n - grad);
+}
 vec3 dpLitCol;
 // 1 inside [a, b] (soft by the pixel's footprint), 0 outside
 float dpBand(float x, float a, float b, float w) {
@@ -338,6 +360,10 @@ float dpBand(float x, float a, float b, float w) {
           c *= mix(0.8, 1.0, smoothstep(0.0, 0.7, v) + roof);
           c *= 1.0 - uWet * 0.25 * facade;
           diffuseColor.rgb = c;
+          // relief: panes and shop glass set back, frames and sills proud,
+          // a recessed door, the garage decks deep
+          dpH = facade * (-0.1 * pane + 0.035 * (win - pane) + 0.05 * sill - 0.08 * shopGlass - 0.12 * door);
+          if (st == 0 || st == 8) dpH = facade * -0.15 * pane;
           dpWin = max(max(pane, shopGlass), door * 0.3) * (st == 8 ? 0.0 : 1.0);
           dpRough = mix(0.88, 0.14, dpWin);
           if (roof > 0.5) dpRough = 0.92;
@@ -348,6 +374,7 @@ float dpBand(float x, float a, float b, float w) {
         }
       `,
       afterRoughness: "roughnessFactor = dpRough;",
+      afterNormal: "normal = dpBump(-vViewPosition, normal, dpH);",
       afterEmissive:
         "totalEmissiveRadiance += dpLit * uNight * dpLitCol * 0.85;",
       // the sky in the glass (not on the walls), less where it's lit inside
